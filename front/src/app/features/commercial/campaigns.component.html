@@ -1,0 +1,318 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-commercial-nav section="campaigns" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Campañas comerciales"
+  description="Agrupa pedidos de conciertos, temporadas especiales y ventas generales. Asociar una campaña a un pedido es siempre opcional."
+>
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving()" (click)="openForm()">
+      <span aria-hidden="true">＋</span> Nueva campaña
+    </cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError() && !error()) {
+  <p class="inline-alert" role="alert">{{ permissionError() }}</p>
+}
+
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen de campañas">
+    <cx-stat-card class="compact-mobile uniform" label="Activas" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Planificadas" [value]="list.stats.planned">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Finalizadas" tone="neutral" [value]="list.stats.finished">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M9 12l2 2 4-4" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar campaña"
+        placeholder="Buscar campaña por nombre o descripción..."
+        maxlength="120"
+        [value]="query().search"
+        [disabled]="saving()"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select
+      #statusFilter
+      aria-label="Estado de campaña"
+      [value]="query().status"
+      [disabled]="saving()"
+      (change)="filterStatus(statusFilter.value)"
+    >
+      <option value="">Estado: Todas</option>
+      <option value="ACTIVE">Activa</option>
+      <option value="PLANNED">Planificada</option>
+      <option value="FINISHED">Finalizada</option>
+      <option value="INACTIVE">Inactiva</option>
+    </select>
+
+    <cx-button
+      variant="secondary"
+      [disabled]="saving() || !hasFilters()"
+      (click)="clearFilters()"
+    >
+      Limpiar filtros
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron mostrar las campañas" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando campañas…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <section class="campaigns-grid" aria-label="Campañas comerciales">
+          @for (item of list.items; track item.id) {
+            <article
+              class="campaign-card"
+              [class.selected]="detailCampaign()?.id === item.id"
+              (click)="openDetail(item)"
+            >
+              <div class="card-head">
+                <cx-badge [tone]="statusTone(item)">{{ badgeLabel(item) }}</cx-badge>
+                <div class="card-head-right">
+                  <span class="mono subtext">{{ item.ordersCount }} pedidos</span>
+                  <div (click)="$event.stopPropagation()">
+                    <cx-action-menu
+                      [menuId]="'campaign-' + item.id"
+                      [label]="'Acciones para ' + item.name"
+                      [actions]="actions(item)"
+                      (selected)="selectAction($event, item)"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-body">
+                <h2>{{ item.name }}</h2>
+                <span class="mono subtext">{{ dateRangeLabel(item) }}</span>
+                @if (item.description) {
+                  <p class="desc">{{ item.description }}</p>
+                }
+              </div>
+
+              <div class="card-footer">
+                <span class="detail-link">Ver detalle y pedidos</span>
+                <span aria-hidden="true">→</span>
+              </div>
+            </article>
+          }
+        </section>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.total ? 'No hay campañas que coincidan' : 'Aún no hay campañas comerciales'"
+          [description]="list.stats.total ? 'Prueba con otro término o estado.' : 'Crea campañas opcionales como conciertos, temporadas o pedidos generales.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de campañas"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading() || saving()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select
+            #pageSizeSelect
+            [value]="query().pageSize"
+            [disabled]="saving()"
+            (change)="changePageSize(pageSizeSelect.value)"
+          >
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando campañas…" /></div>
+  }
+</cx-card>
+
+<cx-drawer
+  [open]="!!detailCampaign()"
+  [title]="detailCampaign() ? 'Detalle de campaña: ' + detailCampaign()!.name : 'Detalle de campaña'"
+  class="campaign-detail-drawer"
+  (closed)="detailCampaign.set(null)"
+>
+  @if (detailCampaign(); as active) {
+    <div class="detail-drawer-body">
+      <div class="detail-meta">
+        <div class="detail-title-row">
+          <cx-badge [tone]="statusTone(active)">{{ badgeLabel(active) }}</cx-badge>
+          <span class="mono subtext">{{ dateRangeLabel(active) }}</span>
+          <span class="mono subtext">· {{ active.ordersCount }} pedidos</span>
+        </div>
+        <p class="detail-desc">{{ active.description || 'Sin descripción registrada.' }}</p>
+      </div>
+
+      <div class="detail-orders">
+        <h3>Pedidos asociados</h3>
+        <cx-table>
+          <table aria-label="Pedidos asociados a la campaña">
+            <thead>
+              <tr>
+                <th scope="col"># Pedido</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Responsable</th>
+                <th scope="col">Total</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </cx-table>
+        <cx-empty-state
+          title="Aún no hay pedidos asociados a esta campaña"
+          description="Los pedidos vinculados a esta campaña y su responsable aparecerán aquí."
+        />
+      </div>
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" (click)="detailCampaign.set(null)">Cerrar</cx-button>
+    @if (canManage() && detailCampaign(); as active) {
+      <cx-button (click)="editFromDetail(active)">Editar campaña</cx-button>
+    }
+  </div>
+</cx-drawer>
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!editor()"
+  [title]="drawerTitle()"
+  [centered]="editor()?.kind === 'status' || editor()?.kind === 'discard'"
+  [class.campaign-form-drawer]="editor()?.kind === 'form'"
+  (closed)="requestClose()"
+>
+  @if (editor(); as state) {
+    @if (state.kind === 'form') {
+      <form id="campaign-form" class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-input label="Nombre de la campaña *">
+            <input
+              data-drawer-focus
+              formControlName="name"
+              required
+              maxlength="160"
+              placeholder="Ej. Shakira 2027, Morat 2026 o Pedidos generales"
+              (input)="nameConflict.set('')"
+            />
+          </cx-input>
+          @if (nameConflict()) {
+            <small class="error field-error" role="alert">{{ nameConflict() }}</small>
+          }
+
+          <cx-input label="Descripción">
+            <textarea
+              formControlName="description"
+              maxlength="1000"
+              rows="3"
+              placeholder="Productos destacados, evento o notas de la campaña..."
+            ></textarea>
+          </cx-input>
+
+          <label class="switch-row">
+            <span>
+              <strong>Campaña permanente (sin fecha límite)</strong>
+              <small>Ideal para ventas regulares o pedidos generales.</small>
+            </span>
+            <input type="checkbox" role="switch" formControlName="isPermanent" (change)="onPermanentChange()" />
+          </label>
+
+          @if (!form.controls.isPermanent.value) {
+            <div class="field-row">
+              <cx-input label="Fecha de inicio">
+                <input type="date" formControlName="startDate" />
+              </cx-input>
+              <cx-input label="Fecha de fin">
+                <input type="date" formControlName="endDate" />
+              </cx-input>
+            </div>
+          }
+
+          <cx-select label="Estado *" formControlName="status">
+            <option value="ACTIVE">Activa</option>
+            <option value="PLANNED">Planificada</option>
+            <option value="FINISHED">Finalizada</option>
+            <option value="INACTIVE">Inactiva</option>
+          </cx-select>
+        </fieldset>
+
+        @if (formError()) {
+          <p class="error" role="alert">{{ formError() }}</p>
+        }
+      </form>
+    } @else if (state.kind === 'status') {
+      <div class="editor">
+        <p>
+          ¿Confirmas cambiar el estado de <strong>{{ state.item.name }}</strong> a
+          <strong>{{ statusLabel(state.nextStatus) }}</strong>? Se conservarán todas las referencias históricas de pedidos.
+        </p>
+        @if (formError()) {
+          <p class="error" role="alert">{{ formError() }}</p>
+        }
+      </div>
+    } @else {
+      <div class="editor">
+        <p>Tienes cambios sin guardar en el formulario de campaña. ¿Deseas descartarlos?</p>
+      </div>
+    }
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (editor(); as state) {
+      @if (state.kind === 'form') {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="requestClose()">Cancelar</cx-button>
+        <cx-button type="submit" formId="campaign-form" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : state.item ? 'Guardar cambios' : 'Guardar campaña' }}
+        </cx-button>
+      } @else if (state.kind === 'status') {
+        <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="editor.set(null)">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="primary"
+          [class.danger]="state.nextStatus === 'INACTIVE'"
+          [disabled]="saving()"
+          (click)="submit()"
+        >
+          {{ saving() ? 'Guardando…' : 'Confirmar' }}
+        </button>
+      } @else {
+        <button type="button" class="secondary" data-drawer-focus (click)="resumeForm(state.item)">
+          Seguir editando
+        </button>
+        <button type="button" class="primary danger" (click)="discardChanges()">
+          Descartar
+        </button>
+      }
+    }
+  </div>
+</cx-drawer>

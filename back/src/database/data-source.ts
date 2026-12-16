@@ -32,6 +32,22 @@ import {
   InventoryMovement,
   InventoryMovementLine,
 } from '../modules/inventory/inventory-movement.entity';
+import {
+  Client,
+  ClientAddress,
+  ClientContact,
+} from '../modules/commercial/client.entity';
+import { Campaign } from '../modules/commercial/campaign.entity';
+import {
+  Order,
+  OrderDocumentSequence,
+  OrderEvent,
+  OrderLine,
+} from '../modules/commercial/order.entity';
+import {
+  OrderCustomizationAttachment,
+  OrderLineCustomization,
+} from '../modules/commercial/order-customization.entity';
 
 export default new DataSource({
   type: 'postgres',
@@ -71,6 +87,16 @@ export default new DataSource({
     InventoryBalance,
     InventoryMovement,
     InventoryMovementLine,
+    Client,
+    ClientAddress,
+    ClientContact,
+    Campaign,
+    OrderDocumentSequence,
+    Order,
+    OrderLine,
+    OrderEvent,
+    OrderLineCustomization,
+    OrderCustomizationAttachment,
   ],
   migrations: ['src/database/migrations/*.ts'],
   synchronize: false,

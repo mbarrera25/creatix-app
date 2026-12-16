@@ -1,0 +1,248 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-commercial-nav section="clients" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Clientes"
+  description="Directorio de compradores, contactos de WhatsApp, direcciones y estado en tu empresa."
+>
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving()" (click)="openCreate()">
+      <span aria-hidden="true">＋</span> Nuevo cliente
+    </cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError() && !error()) {
+  <p class="inline-alert" role="alert">{{ permissionError() }}</p>
+}
+
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen de clientes">
+    <cx-stat-card class="compact-mobile uniform" label="Total clientes" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M3 19a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 19a4.5 4.5 0 0 1 5-4.4" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Activos" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Inactivos" tone="neutral" [value]="list.stats.inactive">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M8.5 12h7" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar cliente"
+        placeholder="Buscar por nombre, documento o teléfono..."
+        maxlength="120"
+        [value]="query().search"
+        [disabled]="saving()"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select
+      #statusFilter
+      aria-label="Filtrar por estado"
+      [value]="query().status"
+      [disabled]="saving()"
+      (change)="filterStatus(statusFilter.value)"
+    >
+      <option value="">Estado: Todos</option>
+      <option value="active">Activo</option>
+      <option value="inactive">Inactivo</option>
+    </select>
+
+    <cx-button
+      variant="secondary"
+      [disabled]="saving() || !hasFilters()"
+      (click)="clearFilters()"
+    >
+      Limpiar filtros
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron mostrar los clientes" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando clientes…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <div class="desktop-table">
+          <cx-table>
+            <table aria-label="Clientes">
+              <thead>
+                <tr>
+                  <th scope="col" [attr.aria-sort]="query().sort === '-name' ? 'descending' : query().sort === 'name' ? 'ascending' : null">
+                    <button type="button" class="sort-btn" [disabled]="loading() || saving()" (click)="toggleSort('name')">
+                      Nombre <span aria-hidden="true">{{ query().sort === '-name' ? '↓' : '↑' }}</span>
+                    </button>
+                  </th>
+                  <th scope="col">Documento</th>
+                  <th scope="col">WhatsApp</th>
+                  <th scope="col">Pedidos</th>
+                  <th scope="col">Saldo pendiente</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="actions-column">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of list.items; track item.id) {
+                  <tr>
+                    <th scope="row">
+                      <a class="client-link" [routerLink]="[clientsPath, item.id]">{{ item.fullName }}</a>
+                      @if (item.instagram || item.email) {
+                        <div class="subtext">
+                          {{ item.instagram || item.email }}
+                        </div>
+                      }
+                    </th>
+                    <td class="mono">{{ item.documentDisplay || 'Sin documento' }}</td>
+                    <td class="mono">{{ item.whatsapp || item.phone || '—' }}</td>
+                    <td class="mono">{{ item.ordersCount }}</td>
+                    <td class="mono" [class.has-pending]="item.pendingBalancesByCurrency.length > 0">
+                      {{ pendingSummary(item) }}
+                    </td>
+                    <td>
+                      <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+                        {{ item.isActive ? 'Activo' : 'Inactivo' }}
+                      </cx-badge>
+                    </td>
+                    <td class="actions-column">
+                      <cx-action-menu
+                        [menuId]="'client-' + item.id"
+                        [label]="'Acciones para ' + item.fullName"
+                        [actions]="actions(item)"
+                        (selected)="selectAction($event, item)"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        </div>
+
+        <section class="mobile-cards" aria-label="Lista de clientes">
+          @for (item of list.items; track item.id) {
+            <article class="client-card">
+              <div class="card-top">
+                <div class="card-identity">
+                  <a class="client-link" [routerLink]="[clientsPath, item.id]">{{ item.fullName }}</a>
+                  <span class="mono subtext">
+                    {{ item.whatsapp || item.phone || 'Sin teléfono' }} · {{ item.ordersCount }} pedidos
+                  </span>
+                </div>
+                <div class="card-right">
+                  <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+                    {{ item.isActive ? 'Activo' : 'Inactivo' }}
+                  </cx-badge>
+                  <cx-action-menu
+                    [menuId]="'client-mobile-' + item.id"
+                    [label]="'Acciones para ' + item.fullName"
+                    [actions]="actions(item)"
+                    (selected)="selectAction($event, item)"
+                  />
+                </div>
+              </div>
+              <div class="card-bottom">
+                <span class="subtext">Saldo pendiente</span>
+                <span class="mono" [class.has-pending]="item.pendingBalancesByCurrency.length > 0">
+                  {{ pendingSummary(item) }}
+                </span>
+              </div>
+            </article>
+          }
+        </section>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.total ? 'No hay clientes que coincidan' : 'Aún no hay clientes registrados'"
+          [description]="list.stats.total ? 'Prueba con otro término de búsqueda o estado.' : 'Registra el primer cliente para gestionar sus direcciones, contactos y pedidos.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de clientes"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading() || saving()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select
+            #pageSizeSelect
+            [value]="query().pageSize"
+            [disabled]="saving()"
+            (change)="changePageSize(pageSizeSelect.value)"
+          >
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando clientes" /></div>
+  }
+</cx-card>
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<app-client-form-drawer
+  [open]="drawerOpen()"
+  [client]="editingClient()"
+  (closed)="drawerOpen.set(false); editingClient.set(null)"
+  (saved)="onClientSaved($event)"
+/>
+
+<cx-drawer
+  [open]="!!statusTarget()"
+  [title]="statusTarget()?.isActive ? 'Desactivar cliente' : 'Activar cliente'"
+  [centered]="true"
+  (closed)="statusTarget.set(null)"
+>
+  @if (statusTarget(); as target) {
+    <div class="confirm-body">
+      <p>
+        {{
+          target.isActive
+            ? 'El cliente "' + target.fullName + '" dejará de aparecer como activo en nuevos pedidos, conservando su historial y referencias.'
+            : 'El cliente "' + target.fullName + '" volverá a estar activo para nuevos pedidos.'
+        }}
+      </p>
+      @if (statusError()) {
+        <p class="error" role="alert">{{ statusError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    @if (statusTarget(); as target) {
+      <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="statusTarget.set(null)">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="primary"
+        [class.danger]="target.isActive"
+        [disabled]="saving()"
+        (click)="confirmStatusToggle()"
+      >
+        {{ saving() ? 'Guardando…' : target.isActive ? 'Desactivar' : 'Activar' }}
+      </button>
+    }
+  </div>
+</cx-drawer>

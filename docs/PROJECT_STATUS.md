@@ -3,7 +3,11 @@
 ## Estado general
 
 - El código, las pruebas y la documentación se versionan en `main`. [Repositorio de Creatix](https://github.com/mbarrera25/creatix-app).
-- Sprint actual: 4, Inventario MVP (Ola 4).
+- Sprint actual: 5, Gestión comercial (Olas 1, 2 y 3 en `IN_REVIEW`).
+- Ola 3 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-056 · Personalizaciones y archivos adjuntos por pedido](sprints/sprint-05/CRX-056.md) (`CREAT-45`) y [CRX-057 · Cálculo de importes, descuentos y monedas](sprints/sprint-05/CRX-057.md) (`CREAT-46`) con múltiples personalizaciones por línea/unidad, límites dimensionales, archivos privados `ORIGINAL`/`PRINTABLE`, descuentos por línea y generales en `BigInt`, y snapshot de tasa de cambio con `ExchangeRatesService` ([ADR-0018](decisions/ADR-0018-personalizaciones-adjuntos-descuentos-y-monedas.md)).
+- Ola 2 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-054 · Modelo y creación de pedidos](sprints/sprint-05/CRX-054.md) (`CREAT-43`) y [CRX-055 · Líneas, productos, variantes y cantidades](sprints/sprint-05/CRX-055.md) (`CREAT-44`) con colaboración multiusuario, creador inmutable, responsable reasignable y soporte de direcciones de agencia de envíos (MRW, Zoom, etc.) ([ADR-0017](decisions/ADR-0017-modelo-de-pedidos-y-colaboracion-multiusuario.md)).
+- Ola 1 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-051 · Clientes](sprints/sprint-05/CRX-051.md) (`CREAT-40`), [CRX-052 · Direcciones y contactos](sprints/sprint-05/CRX-052.md) (`CREAT-41`) y [CRX-053 · Campañas comerciales](sprints/sprint-05/CRX-053.md) (`CREAT-42`) ([ADR-0016](decisions/ADR-0016-gestion-comercial-clientes-y-campanas.md)).
+- Sprint 4, Inventario MVP (Olas 1–4 en `IN_REVIEW`).
 - Ola 1 Sprint 4 en `IN_REVIEW`. [CRX-037 · Almacenes por sucursal](sprints/sprint-04/CRX-037.md).
 - Ola 2 Sprint 4 en `IN_REVIEW`. Incorpora [CRX-038 · Ubicaciones internas](sprints/sprint-04/CRX-038.md) y [CRX-039 · Modelo de existencias por variante](sprints/sprint-04/CRX-039.md).
 - Ola 3 Sprint 4 en `IN_REVIEW`. Incorpora [CRX-040 · Motor de movimientos de inventario](sprints/sprint-04/CRX-040.md) y congela el contrato transaccional para Ola 4 y Ola 5 ([ADR-0014](decisions/ADR-0014-motor-de-movimientos-de-inventario.md)).
@@ -121,6 +125,11 @@
 ## Verificación
 
 Cada entrega deja backend y frontend reiniciados en el entorno local, con comprobación de disponibilidad y pasos de prueba manual. [Regla de entrega](../AGENTS.md) · [Prueba manual de categorías](sprints/sprint-02/CRX-012.md#qué-probar-manualmente).
+
+### Sprint 5
+
+- Ola 2 (`CREAT-43`, `CREAT-44`) + ajustes de revisión Ola 1 (estilos de formularios, detalle de campaña en `cx-drawer` bajo demanda y direcciones de agencias de envíos MRW/Zoom/etc.). Migraciones `1765000000000-AddCommercialOrders` y `1766000000000-AddClientAddressAgencyFields` probadas en `run`, `revert` y reaplicación en PostgreSQL 17. Compilaron NestJS (`nest build`), Angular (`ng build`) y ambas imágenes Docker (`back` y `front`), conservando PostgreSQL. Pasaron ESLint sin errores, 39 pruebas unitarias (10 suites) y las suites E2E `commercial-wave-1.e2e-spec.ts` + `commercial-wave-2.e2e-spec.ts` (4/4 en PostgreSQL 17, incluyendo colaboración multiusuario, reasignación autorizada/no autorizada, creador inmutable, desactivación histórica, existencias y aislamiento multi-tenant). [ADR-0017](decisions/ADR-0017-modelo-de-pedidos-y-colaboracion-multiusuario.md).
+- Ola 1 (`CREAT-40`, `CREAT-41`, `CREAT-42`). Migraciones `1763000000000-AddClientsAndContacts` y `1764000000000-AddCampaigns` probadas en `run`, `revert` y reaplicación en PostgreSQL 17. Compilaron NestJS (`nest build`), Angular (`ng build`) y ambas imágenes Docker (`back` y `front`), manteniendo PostgreSQL y sus datos intactos. Pasaron ESLint sin errores, 37 pruebas unitarias (9 suites) y la suite E2E `commercial-wave-1.e2e-spec.ts` (3/3 en PostgreSQL 17, incluyendo aislamiento multi-tenant, homónimos, principal opcional, snapshot de entrega, fechas de campaña y permisos). `/api/health` devolvió `ok` y `/clientes`, `/campanas` y `/ventas` respondieron HTTP 200. [ADR-0016](decisions/ADR-0016-gestion-comercial-clientes-y-campanas.md).
 
 ### Sprint 4
 

@@ -351,3 +351,60 @@ Los ciclos, duplicados y cambios de tipo con una composición activa devuelven 4
 | `section` | `general`, `attributes`, `variants`, `identifiers`, `customizations`, `dimensions`, `images`, `units` o `components`. |
 
 La respuesta incluye `items`, `total`, `page`, `pageSize` y `totalPages`. Cada fila devuelve `id`, `action`, `label`, `actorName` y `createdAt`. El orden descendente usa fecha e ID. `GET /api/tenants/active/catalogs/products/:id` incorpora `hasComponents` para kit o composición histórica y `canViewHistory` según el acceso de auditoría. [Historia](sprints/sprint-03/CRX-036.md).
+
+
+## Gestión comercial — Ola 1 (Sprint 5)
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/tenants/active/clients` | `OPERATIONS_VIEW` | Lista paginada de clientes con búsqueda por nombre/documento/teléfono/WhatsApp, estado e indicadores |
+| POST | `/api/tenants/active/clients/check-duplicates` | `OPERATIONS_VIEW` | Detecta posibles duplicados (documento, teléfono/WhatsApp, homónimo) sin bloquear el alta |
+| POST | `/api/tenants/active/clients` | `OPERATIONS_MANAGE` | Crea un cliente (incluye alta rápida desde pedidos) con auditoría `CRX-010` |
+| GET | `/api/tenants/active/clients/:id` | `OPERATIONS_VIEW` | Consulta ficha integral del cliente con direcciones y contactos |
+| PATCH | `/api/tenants/active/clients/:id` | `OPERATIONS_MANAGE` | Edita datos del cliente preservando `createdByUserId` inmutable |
+| PATCH | `/api/tenants/active/clients/:id/status` | `OPERATIONS_MANAGE` | Activa o desactiva un cliente conservando referencias históricas |
+| GET | `/api/tenants/active/clients/:clientId/addresses` | `OPERATIONS_VIEW` | Lista direcciones del cliente |
+| POST | `/api/tenants/active/clients/:clientId/addresses` | `OPERATIONS_MANAGE` | Agrega dirección con principal opcional atómico |
+| PATCH | `/api/tenants/active/clients/:clientId/addresses/:addressId` | `OPERATIONS_MANAGE` | Edita dirección o cambia principal |
+| PATCH | `/api/tenants/active/clients/:clientId/addresses/:addressId/status` | `OPERATIONS_MANAGE` | Activa o desactiva dirección (al desactivar limpia `isPrimary`) |
+| GET | `/api/tenants/active/clients/:clientId/contacts` | `OPERATIONS_VIEW` | Lista contactos adicionales del cliente |
+| POST | `/api/tenants/active/clients/:clientId/contacts` | `OPERATIONS_MANAGE` | Agrega contacto con principal opcional atómico |
+| PATCH | `/api/tenants/active/clients/:clientId/contacts/:contactId` | `OPERATIONS_MANAGE` | Edita contacto o cambia principal |
+| PATCH | `/api/tenants/active/clients/:clientId/contacts/:contactId/status` | `OPERATIONS_MANAGE` | Activa o desactiva contacto |
+| GET | `/api/tenants/active/clients/:clientId/delivery-options` | `OPERATIONS_VIEW` | Direcciones/contactos activos y snapshot predeterminado de entrega |
+| GET | `/api/tenants/active/campaigns` | `OPERATIONS_VIEW` | Lista paginada de campañas con filtros de estado, búsqueda y `selectableForOrder` |
+| POST | `/api/tenants/active/campaigns` | `OPERATIONS_MANAGE` | Crea campaña con fechas opcionales o permanente y unicidad por empresa |
+| GET | `/api/tenants/active/campaigns/:id` | `OPERATIONS_VIEW` | Consulta detalle de una campaña |
+| PATCH | `/api/tenants/active/campaigns/:id` | `OPERATIONS_MANAGE` | Edita campaña validando fechas y unicidad |
+| PATCH | `/api/tenants/active/campaigns/:id/status` | `OPERATIONS_MANAGE` | Cambia estado (`PLANNED`, `ACTIVE`, `FINISHED`, `INACTIVE`) |
+
+
+## Gestión comercial — Ola 2 (Sprint 5 · Pedidos)
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/tenants/active/orders/form-options` | `ORDERS_VIEW` | Devuelve catálogos activos (sucursales, canales, modalidades, monedas, campañas), miembros activos y permisos comerciales |
+| GET | `/api/tenants/active/orders/owners` | `ORDERS_VIEW` | Lista miembros activos de la empresa elegibles como responsables |
+| GET | `/api/tenants/active/orders/catalog-variants` | `ORDERS_VIEW` | Busca productos vendibles y variantes activas con SKU y existencias disponibles |
+| GET | `/api/tenants/active/orders` | `ORDERS_VIEW` | Lista paginada de pedidos de la empresa (`scope=all` por defecto, `scope=mine` por responsable, filtro `ownerUserId`, estado, campaña, búsqueda) |
+| POST | `/api/tenants/active/orders` | `ORDERS_MANAGE` | Crea pedido (borrador o confirmado) con numeración única, líneas, snapshots y responsable inicial (asignar a tercero requiere `ORDERS_REASSIGN`) |
+| GET | `/api/tenants/active/orders/:id` | `ORDERS_VIEW` | Consulta detalle del pedido con líneas, stock vivo, snapshots y eventos |
+| PATCH | `/api/tenants/active/orders/:id` | `ORDERS_MANAGE` | Edita cabecera y/o líneas sin alterar creador ni responsable |
+| POST | `/api/tenants/active/orders/:id/confirm` | `ORDERS_MANAGE` | Confirma un borrador validando líneas y requisitos de entrega |
+| PATCH | `/api/tenants/active/orders/:id/owner` | `ORDERS_REASSIGN` | Reasigna el responsable actual a un miembro activo de la empresa conservando creador inmutable y auditoría |
+
+
+## Personalizaciones, archivos privados y tasa de cambio en Pedidos (Ola 3)
+
+Prefijo `/api/tenants/active/orders`. JWT, empresa activa y permisos comerciales (`ORDERS_VIEW` para lectura/descarga, `ORDERS_MANAGE` para escritura). [ADR-0018](decisions/ADR-0018-personalizaciones-adjuntos-descuentos-y-monedas.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /resolve-rate` | Recibe `currencyId` y opcional `orderDate`. Resuelve y devuelve la tasa vigente contra moneda base usando `ExchangeRatesService`. |
+| `GET /products/:productId/customization-rules` | Reglas y límites dimensionales (cm) activos de `product_customizations`. |
+| `GET /:orderId/lines/:lineId/customizations` | Lista personalizaciones y metadatos de archivos privados de una línea. |
+| `PUT /:orderId/lines/:lineId/customizations` | Guarda múltiples personalizaciones por línea/unidad validando restricciones cm del producto y preservando archivos de IDs existentes. |
+| `PATCH /:orderId/lines/:lineId/customizations/:customizationId/approval` | Cambia `approvalStatus` (`PENDING`, `APPROVED`, `CHANGES_REQUESTED`) con auditoría. |
+| `POST /:orderId/lines/:lineId/customizations/:customizationId/attachments` | Sube archivo privado `ORIGINAL` o `PRINTABLE` (`multipart/form-data`, máx. 15 MB, PNG/JPG/WEBP/SVG/PDF/AI/EPS). |
+| `GET /:orderId/lines/:lineId/customizations/:customizationId/attachments/:attachmentId/download` | Descarga autorizada (`Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`). |
+| `DELETE /:orderId/lines/:lineId/customizations/:customizationId/attachments/:attachmentId` | Eliminación lógica del adjunto con limpieza de bytes y auditoría. |

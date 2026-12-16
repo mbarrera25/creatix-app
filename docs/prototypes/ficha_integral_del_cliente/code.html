@@ -1,0 +1,390 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ficha del Cliente — Creatix · Cielo Print</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-bright': '#7C3AED',
+        'cyan-bright': '#14B8A6',
+        'primary-tint': '#F3E8FF',
+        'on-primary-tint': '#5B21B6',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'light-primary': '#420093',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#5B21B6',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006781',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#8FDFFF',
+        'light-on-secondary-container': '#004D62',
+        'light-tertiary': '#552400',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#783600',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E8DFF2',
+        'light-on-surface-variant': '#4A4453',
+        'light-outline': '#7B7485',
+        'light-outline-variant': '#CCC3D6',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#D3BBFF',
+        'dark-primary': '#D3BBFF',
+        'dark-on-primary': '#3F008D',
+        'dark-primary-container': '#5B21B6',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#81D1F0',
+        'dark-on-secondary': '#003544',
+        'dark-secondary-container': '#006F8A',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB68B',
+        'dark-on-tertiary': '#522300',
+        'dark-tertiary-container': '#783600',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#4A4453',
+        'dark-on-surface-variant': '#CCC3D6',
+        'dark-outline': '#958E9F',
+        'dark-outline-variant': '#4A4453',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#713DCC',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Application Bar -->
+  <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin py-3">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="#inicio" class="flex items-center gap-gutter-sm rounded-DEFAULT">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-gradient-to-br from-light-primary to-light-secondary text-light-on-primary shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">layers</span>
+          </span>
+          <span class="font-headline text-headline-md text-light-on-surface tracking-tight">creatix</span>
+        </a>
+        <div class="hidden sm:flex items-center gap-gutter-sm px-3 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+          <span class="w-7 h-7 rounded-DEFAULT bg-gradient-to-br from-primary-bright to-cyan-bright shrink-0" aria-hidden="true"></span>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Empresa activa</span>
+            <span class="font-label text-label-md text-light-on-surface">Cielo Print</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary-tint text-on-primary-tint font-label text-label-md">MB</span>
+        <span class="hidden sm:inline font-label text-label-md text-light-on-surface">Mariana</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-page-margin pt-gutter-lg pb-32 flex flex-col gap-gutter-lg">
+
+    <!-- Breadcrumb & Client Header -->
+    <div class="flex flex-col gap-gutter-sm">
+      <nav aria-label="Ruta de navegación" class="flex items-center gap-gutter-xs text-body-sm text-light-on-surface-variant">
+        <a href="#inicio" class="hover:text-light-primary">Inicio</a>
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">chevron_right</span>
+        <a href="#clientes" class="hover:text-light-primary">Clientes</a>
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">chevron_right</span>
+        <span class="text-light-on-surface font-label text-label-md">Valeria Mendoza</span>
+      </nav>
+
+      <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary-tint text-on-primary-tint font-headline text-headline-md shrink-0">VM</span>
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <h1 class="font-headline text-headline-lg text-light-on-surface">Valeria Mendoza</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Activo</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-md font-body text-body-sm text-light-on-surface-variant">
+              <span>WhatsApp: +58 412 555 0192</span>
+              <span>Instagram: @valemendoza</span>
+              <span>Doc: V-24.819.302</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" class="px-4 py-2 rounded-md bg-primary-tint text-on-primary-tint font-label text-label-md hover:bg-light-surface-variant">Editar cliente</button>
+          <button type="button" class="px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container">Nuevo pedido</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Client KPIs -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+      <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Pedidos realizados</span>
+        <p class="font-headline text-headline-lg tabular-nums text-light-on-surface">4</p>
+      </article>
+      <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Total comprado (EUR)</span>
+        <p class="font-headline text-headline-lg tabular-nums text-light-on-surface">164,00 EUR</p>
+      </article>
+      <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Saldo pendiente</span>
+        <p class="font-headline text-headline-lg tabular-nums text-warning">26,00 EUR</p>
+      </article>
+    </section>
+
+    <!-- 4 Interactive Tabs -->
+    <div class="border-b border-light-outline-variant flex items-center gap-gutter-lg overflow-x-auto">
+      <button type="button" data-tab="info" class="tab-btn pb-2.5 border-b-2 border-primary-bright font-label text-label-md text-on-primary-tint whitespace-nowrap">Información general</button>
+      <button type="button" data-tab="pedidos" class="tab-btn pb-2.5 border-b-2 border-transparent font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Pedidos (4)</button>
+      <button type="button" data-tab="direcciones" class="tab-btn pb-2.5 border-b-2 border-transparent font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Direcciones y contactos</button>
+      <button type="button" data-tab="saldos" class="tab-btn pb-2.5 border-b-2 border-transparent font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Pagos y saldos</button>
+    </div>
+
+    <!-- Tab 1: Información General -->
+    <section id="tab-info" class="tab-panel bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+      <div class="flex flex-col gap-1">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Nombre completo</span>
+        <span class="font-body text-body-md text-light-on-surface">Valeria Mendoza</span>
+      </div>
+      <div class="flex flex-col gap-1">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Documento</span>
+        <span class="font-mono text-mono-md text-light-on-surface">V-24.819.302</span>
+      </div>
+      <div class="flex flex-col gap-1">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Correo electrónico</span>
+        <span class="font-body text-body-md text-light-on-surface">valeria.mendoza@correo.com</span>
+      </div>
+      <div class="flex flex-col gap-1">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Canal habitual</span>
+        <span class="font-body text-body-md text-light-on-surface">WhatsApp · Instagram (@valemendoza)</span>
+      </div>
+      <div class="md:col-span-2 flex flex-col gap-1 pt-gutter-sm border-t border-light-outline-variant">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Observaciones</span>
+        <span class="font-body text-body-md text-light-on-surface">Prefiere entrega en horario de la tarde y confirmación previa por WhatsApp.</span>
+      </div>
+    </section>
+
+    <!-- Tab 2: Pedidos -->
+    <section id="tab-pedidos" hidden class="tab-panel bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm overflow-hidden">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-light-outline-variant bg-light-surface-container-low/50">
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant"># Pedido</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Campaña</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Total</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Saldo</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Estado</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-light-outline-variant">
+          <tr>
+            <td class="py-3 px-4 font-mono text-mono-md text-on-primary-tint">#CP-1048</td>
+            <td class="py-3 px-4 font-body text-body-sm">Shakira 2027</td>
+            <td class="py-3 px-4 font-mono text-mono-md tabular-nums">51,00 EUR</td>
+            <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-warning">26,00 EUR</td>
+            <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">En producción</span></td>
+          </tr>
+          <tr>
+            <td class="py-3 px-4 font-mono text-mono-md text-on-primary-tint">#CP-1019</td>
+            <td class="py-3 px-4 font-body text-body-sm">Morat 2026</td>
+            <td class="py-3 px-4 font-mono text-mono-md tabular-nums">45,00 EUR</td>
+            <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-success">0,00 EUR</td>
+            <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">Entregado</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Tab 3: Direcciones y Contactos -->
+    <section id="tab-direcciones" hidden class="tab-panel grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+      <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm flex flex-col gap-1">
+        <span class="font-label text-label-md text-light-on-surface">Dirección principal (Delivery)</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant">Av. Francisco de Miranda, Edif. Parque Cristal, Piso 4, Los Palos Grandes, Caracas.</span>
+      </article>
+      <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm flex flex-col gap-1">
+        <span class="font-label text-label-md text-light-on-surface">Contacto alternativo de recepción</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant">Camila Mendoza (Hermana) · +58 414 555 8810</span>
+      </article>
+    </section>
+
+    <!-- Tab 4: Pagos y Saldos -->
+    <section id="tab-saldos" hidden class="tab-panel bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm overflow-hidden">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-light-outline-variant bg-light-surface-container-low/50">
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Fecha</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Pedido</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Método</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Importe</th>
+            <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Referencia</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-light-outline-variant">
+          <tr>
+            <td class="py-3 px-4 font-mono text-mono-sm">15/12/2026</td>
+            <td class="py-3 px-4 font-mono text-mono-md text-on-primary-tint">#CP-1048</td>
+            <td class="py-3 px-4 font-body text-body-sm">Zelle / Efectivo EUR</td>
+            <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-success">25,00 EUR</td>
+            <td class="py-3 px-4 font-mono text-mono-sm text-light-on-surface-variant">REF-90218</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </main>
+
+  <!-- Bottom Floating Navigation Dock -->
+  <nav aria-label="Navegación principal Creatix" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-3xl w-[94%] sm:w-auto">
+    <div class="flex items-center justify-around sm:justify-center gap-gutter-sm sm:gap-gutter-md px-5 py-2.5 rounded-full bg-gradient-to-r from-light-primary to-light-secondary text-light-on-primary shadow-xl">
+      <a href="#inicio" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+        <span class="font-label text-label-sm">Inicio</span>
+      </a>
+      <a href="#pedidos" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+        <span class="font-label text-label-sm">Pedidos</span>
+      </a>
+      <a href="#campanas" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">campaign</span>
+        <span class="font-label text-label-sm">Campañas</span>
+      </a>
+      <a href="#clientes" aria-current="page" class="flex flex-col items-center gap-0.5 px-3.5 py-1 rounded-full bg-light-surface-container-lowest text-light-primary shadow-sm">
+        <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">group</span>
+        <span class="font-label text-label-sm">Clientes</span>
+      </a>
+      <a href="#config" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+        <span class="font-label text-label-sm">Ajustes</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll('.tab-btn');
+      const panels = document.querySelectorAll('.tab-panel');
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          buttons.forEach(b => {
+            b.classList.remove('border-primary-bright', 'font-label', 'text-label-md', 'text-on-primary-tint');
+            b.classList.add('border-transparent', 'font-body', 'text-body-md', 'text-light-on-surface-variant');
+          });
+          btn.classList.add('border-primary-bright', 'font-label', 'text-label-md', 'text-on-primary-tint');
+          btn.classList.remove('border-transparent', 'font-body', 'text-body-md', 'text-light-on-surface-variant');
+          panels.forEach(p => { p.hidden = p.id !== 'tab-' + target; });
+        });
+      });
+    })();
+  </script>
+
+
+
+</body></html>

@@ -1,0 +1,592 @@
+<cx-breadcrumb [items]="breadcrumbs()" />
+
+<header class="page-head">
+  <div class="head-left">
+    <a class="back-btn" [routerLink]="ordersPath" aria-label="Volver a pedidos">←</a>
+    <div>
+      <h1>{{ existingOrder() ? 'Pedido ' + existingOrder()!.orderNumber : 'Registrar nuevo pedido' }}</h1>
+      <p>Completa los datos comerciales, asigna responsable y agrega productos del catálogo en un solo flujo.</p>
+    </div>
+  </div>
+  @if (existingOrder(); as order) {
+    <cx-badge [tone]="order.status === 'CONFIRMED' ? 'success' : order.status === 'CANCELLED' ? 'error' : 'warning'">
+      {{ statusLabel(order.status) }}
+    </cx-badge>
+  }
+</header>
+
+@if (error()) {
+  <cx-card>
+    <div role="alert">
+      <cx-empty-state title="No se pudo cargar el formulario de pedido" [description]="error()" />
+    </div>
+    <div class="retry-wrap">
+      <cx-button variant="secondary" (click)="initPage()">Volver a intentar</cx-button>
+    </div>
+  </cx-card>
+} @else if (loading()) {
+  <cx-card><div role="status"><cx-empty-state title="Cargando catálogos y opciones…" /></div></cx-card>
+} @else if (options(); as opts) {
+  @if (existingOrder(); as order) {
+    <nav class="order-tabs" aria-label="Secciones del pedido">
+      <button type="button" [class.active]="activeTab() === 'details'" (click)="activeTab.set('details')">
+        Detalle y productos
+      </button>
+      <button type="button" [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">
+        Historial ({{ order.events.length }})
+      </button>
+    </nav>
+  }
+
+  @if (activeTab() === 'history' && existingOrder(); as order) {
+    <cx-card>
+      <div class="section-body">
+        <div class="section-head">
+          <h2>Historial de actividad del pedido</h2>
+          <span class="mono subtext">{{ order.events.length }} eventos</span>
+        </div>
+        @if (order.events.length) {
+          <ul class="history-list">
+            @for (ev of order.events; track ev.id) {
+              <li class="history-item">
+                <cx-avatar [name]="ev.actor.fullName" />
+                <div class="history-content">
+                  <strong>{{ ev.summary }}</strong>
+                  <span class="subtext">
+                    por {{ ev.actor.fullName }} · {{ formatDateTime(ev.createdAt) }}
+                  </span>
+                  @if (ev.previousOwner && ev.newOwner) {
+                    <span class="subtext">
+                      Responsable: {{ ev.previousOwner.fullName }} → {{ ev.newOwner.fullName }}
+                    </span>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <cx-empty-state
+            title="Sin eventos registrados"
+            description="Los cambios, confirmaciones y reasignaciones aparecerán aquí."
+          />
+        }
+      </div>
+    </cx-card>
+  } @else {
+  <div class="order-layout">
+    <div class="main-col">
+      <cx-card>
+        <form [formGroup]="form" class="section-body" novalidate>
+          <div class="section-head">
+            <h2>1. Datos generales del pedido</h2>
+            @if (existingOrder(); as order) {
+              <span class="mono subtext">{{ order.orderNumber }}</span>
+            } @else {
+              <span class="mono subtext">Numeración automática</span>
+            }
+          </div>
+
+          <div class="client-row">
+            <div class="client-picker">
+              <label class="field-label">Cliente *</label>
+              @if (selectedClient(); as client) {
+                <div class="selected-pill">
+                  <div>
+                    <strong>{{ client.fullName }}</strong>
+                    <span class="subtext mono">
+                      {{ client.whatsapp || client.phone || 'Sin teléfono' }}
+                      @if (client.documentDisplay) { · {{ client.documentDisplay }} }
+                    </span>
+                  </div>
+                  @if (!isReadOnly()) {
+                    <button type="button" class="link-btn" (click)="clearClient()">Cambiar</button>
+                  }
+                </div>
+              } @else {
+                <input
+                  #clientSearchInput
+                  type="search"
+                  class="text-input"
+                  placeholder="Buscar cliente por nombre, documento o WhatsApp..."
+                  [value]="clientSearch()"
+                  [disabled]="isReadOnly()"
+                  (input)="onClientSearch(clientSearchInput.value)"
+                />
+                @if (clientResults().length) {
+                  <ul class="suggestions" role="listbox" aria-label="Clientes encontrados">
+                    @for (c of clientResults(); track c.id) {
+                      <li>
+                        <button type="button" (click)="selectClient(c)">
+                          <strong>{{ c.fullName }}</strong>
+                          <span class="subtext mono">{{ c.whatsapp || c.phone || c.documentDisplay || 'Sin contacto' }}</span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            </div>
+            @if (!isReadOnly()) {
+              <cx-button variant="secondary" (click)="quickClientOpen.set(true)">＋ Cliente rápido</cx-button>
+            }
+          </div>
+
+          <div class="grid-3">
+            <cx-select label="Campaña (opcional)" formControlName="campaignId">
+              <option value="">Sin campaña (venta directa)</option>
+              @for (cp of opts.campaigns; track cp.id) {
+                <option [value]="cp.id">{{ cp.name }}</option>
+              }
+            </cx-select>
+
+            <cx-select label="Sucursal *" formControlName="branchId">
+              <option value="">Selecciona sucursal</option>
+              @for (b of opts.branches; track b.id) {
+                <option [value]="b.id">{{ b.name }}</option>
+              }
+            </cx-select>
+
+            <div class="field-stack">
+              <cx-select
+                [label]="existingOrder()?.status === 'CONFIRMED' ? 'Canal de venta *' : 'Canal de venta (para confirmar)'"
+                formControlName="salesChannelId"
+              >
+                <option value="">Sin definir (solo borrador)</option>
+                @for (ch of opts.salesChannels; track ch.id) {
+                  <option [value]="ch.id">{{ ch.name }}</option>
+                }
+              </cx-select>
+              @if (!opts.salesChannels.length) {
+                <a class="catalog-hint" [routerLink]="salesChannelsPath">Sin canales activos · Configurar en Catálogos</a>
+              }
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <cx-input label="Fecha pedido *">
+              <input type="date" formControlName="orderDate" [readonly]="isReadOnly()" (change)="onCurrencyOrDateChanged()" />
+            </cx-input>
+
+            <cx-input [label]="selectedDeliveryMethod()?.requiresDate ? 'Entrega estimada *' : 'Entrega estimada'">
+              <input type="date" formControlName="estimatedDeliveryDate" [readonly]="isReadOnly()" />
+            </cx-input>
+
+            <cx-select label="Moneda *" formControlName="currencyId" (change)="onCurrencyOrDateChanged()">
+              @for (cur of opts.currencies; track cur.id) {
+                <option [value]="cur.id">{{ cur.code }} ({{ cur.symbol }})</option>
+              }
+            </cx-select>
+
+            <div class="field-stack">
+              <cx-select
+                [label]="existingOrder()?.status === 'CONFIRMED' ? 'Modalidad de entrega *' : 'Modalidad de entrega (para confirmar)'"
+                formControlName="deliveryMethodId"
+              >
+                <option value="">Sin definir (solo borrador)</option>
+                @for (dm of opts.deliveryMethods; track dm.id) {
+                  <option [value]="dm.id">{{ dm.name }}</option>
+                }
+              </cx-select>
+              @if (!opts.deliveryMethods.length) {
+                <a class="catalog-hint" [routerLink]="deliveryMethodsPath">Sin modalidades activas · Configurar en Catálogos</a>
+              }
+            </div>
+          </div>
+
+          @if (selectedClient()) {
+            <div class="grid-2">
+              <cx-select [label]="selectedDeliveryMethod()?.requiresAddress ? 'Dirección de entrega *' : 'Dirección de entrega (opcional)'" formControlName="deliveryAddressId">
+                <option value="">Sin dirección específica</option>
+                @for (addr of clientAddresses(); track addr.id) {
+                  <option [value]="addr.id">
+                    {{ addr.addressType === 'AGENCY' ? '[' + addr.courierAgency + '] ' : '' }}{{ addr.label }} — {{ addr.addressLine }}
+                  </option>
+                }
+              </cx-select>
+
+              <cx-select label="Contacto de recepción (opcional)" formControlName="deliveryContactId">
+                <option value="">Contacto principal del cliente</option>
+                @for (ct of clientContacts(); track ct.id) {
+                  <option [value]="ct.id">{{ ct.name }}{{ ct.roleOrRelation ? ' (' + ct.roleOrRelation + ')' : '' }}</option>
+                }
+              </cx-select>
+            </div>
+          }
+
+          <div class="owner-box">
+            <div class="owner-info">
+              <span class="field-label">Responsable comercial del pedido</span>
+              @if (existingOrder(); as order) {
+                <div class="actor-row">
+                  <cx-avatar [name]="order.owner.fullName" />
+                  <div>
+                    <strong>{{ order.owner.fullName }}</strong>
+                    <span class="subtext">Creador original: {{ order.createdBy.fullName }}</span>
+                  </div>
+                </div>
+              } @else if (canReassign()) {
+                <select class="text-input" formControlName="ownerUserId" aria-label="Responsable del pedido">
+                  @for (member of opts.owners; track member.id) {
+                    <option [value]="member.id">{{ member.fullName }} ({{ member.role }})</option>
+                  }
+                </select>
+              } @else if (selectedOwnerOption(); as selfOwner) {
+                <div class="actor-row">
+                  <cx-avatar [name]="selfOwner.fullName" />
+                  <div>
+                    <strong>{{ selfOwner.fullName }}</strong>
+                    <span class="subtext">Asignado automáticamente como creador</span>
+                  </div>
+                </div>
+              }
+            </div>
+            @if (existingOrder() && canReassign()) {
+              <cx-button variant="secondary" [disabled]="saving()" (click)="openReassign()">
+                Reasignar responsable
+              </cx-button>
+            }
+          </div>
+
+          <cx-input label="Observaciones del pedido">
+            <textarea formControlName="notes" rows="2" maxlength="1500" placeholder="Notas de empaque, horario o indicaciones del cliente..."></textarea>
+          </cx-input>
+        </form>
+      </cx-card>
+
+      <cx-card>
+        <div class="section-body">
+          <div class="section-head">
+            <div>
+              <h2>2. Productos y variantes del pedido</h2>
+              <p class="subtext">Agrega artículos vendibles del catálogo, define cantidad y precio unitario editable, y consulta existencias.</p>
+            </div>
+            <span class="mono subtext">{{ lines().length }} líneas · {{ totalUnits() }} uds.</span>
+          </div>
+
+          @if (!isReadOnly()) {
+            <div class="catalog-box">
+              <input
+                #catInput
+                type="search"
+                class="text-input"
+                aria-label="Buscar producto en catálogo"
+                placeholder="Buscar producto por nombre, código o SKU..."
+                [value]="catalogSearch()"
+                (input)="onCatalogSearch(catInput.value)"
+              />
+              @if (loadingCatalog()) {
+                <span class="subtext">Buscando catálogo…</span>
+              } @else if (catalogResults().length) {
+                <div class="catalog-list">
+                  @for (item of catalogResults(); track item.variantId) {
+                    <div class="catalog-item">
+                      <div class="catalog-meta">
+                        <strong>{{ item.productName }}</strong>
+                        <span class="subtext">
+                          {{ item.variantLabel }} · {{ item.productCode }}@if (item.sku) { · SKU {{ item.sku }} }
+                        </span>
+                        <div class="badges">
+                          <cx-badge [tone]="item.customizable ? 'primary' : 'neutral'">
+                            {{ item.customizable ? 'Personalizable' : 'Listo para venta' }}
+                          </cx-badge>
+                          <cx-badge [tone]="item.stockStatus === 'IN_STOCK' ? 'success' : item.stockStatus === 'OUT_OF_STOCK' ? 'warning' : 'neutral'">
+                            {{ stockLabel(item) }}
+                          </cx-badge>
+                        </div>
+                      </div>
+                      <cx-button variant="secondary" (click)="addVariantLine(item)">＋ Agregar</cx-button>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="subtext">No hay productos vendibles que coincidan con la búsqueda.</p>
+              }
+            </div>
+          }
+
+          @if (lines().length) {
+            <div class="lines-list">
+              @for (line of lines(); track line.localId) {
+                <article class="line-card">
+                  <div class="line-top">
+                    <div class="line-id">
+                      <strong>{{ line.productName }}</strong>
+                      <span class="subtext">{{ line.variantLabel }} · {{ line.productCode }}@if (line.sku) { · {{ line.sku }} }</span>
+                      <div class="badges">
+                        <cx-badge [tone]="line.requiresCustomization ? 'primary' : 'neutral'">
+                          {{ line.requiresCustomization ? 'Con personalización' : 'Listo para venta' }}
+                        </cx-badge>
+                        <cx-badge [tone]="line.stockStatus === 'IN_STOCK' ? 'success' : line.stockStatus === 'OUT_OF_STOCK' ? 'warning' : 'neutral'">
+                          {{ stockLabel(line) }}
+                        </cx-badge>
+                      </div>
+                    </div>
+                    @if (!isReadOnly()) {
+                      <button type="button" class="remove-btn" (click)="removeLine(line.localId)">Eliminar</button>
+                    }
+                  </div>
+
+                  <div class="line-controls">
+                    <label>
+                      <span>Cantidad</span>
+                      <input
+                        #qtyInput
+                        type="number"
+                        min="0.0001"
+                        step="1"
+                        class="text-input mono"
+                        [value]="line.quantity"
+                        [disabled]="isReadOnly()"
+                        (input)="updateLine(line.localId, { quantity: qtyInput.value })"
+                      />
+                    </label>
+                    <label>
+                      <span>Precio unit. ({{ selectedCurrencyCode() }})</span>
+                      <input
+                        #priceInput
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="text-input mono"
+                        [value]="line.unitPrice"
+                        [disabled]="isReadOnly()"
+                        (input)="updateLine(line.localId, { unitPrice: priceInput.value })"
+                      />
+                    </label>
+                    <label>
+                      <span>Desc. línea ({{ selectedCurrencyCode() }})</span>
+                      <input
+                        #discInput
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="text-input mono"
+                        [value]="line.lineDiscountAmount"
+                        [disabled]="isReadOnly()"
+                        (input)="updateLine(line.localId, { lineDiscountAmount: discInput.value })"
+                      />
+                    </label>
+                    <div class="line-sub">
+                      <span class="subtext">Subtotal neto</span>
+                      <strong class="mono">{{ lineSubtotal(line) }} {{ selectedCurrencyCode() }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="line-bottom">
+                    @if (line.isCustomizable) {
+                      <div class="custom-bar">
+                        <label class="inline-check">
+                          <input
+                            #customCheck
+                            type="checkbox"
+                            [checked]="line.requiresCustomization"
+                            [disabled]="isReadOnly()"
+                            (change)="updateLine(line.localId, { requiresCustomization: customCheck.checked })"
+                          />
+                          <span>Esta línea lleva personalización</span>
+                        </label>
+                        @if (line.requiresCustomization) {
+                          <div class="custom-actions">
+                            <span class="subtext mono">
+                              {{ line.customizations.length }} pers. · {{ attachmentsCountOf(line) }} arch.
+                            </span>
+                            <cx-button variant="secondary" [disabled]="saving()" (click)="openCustomizations(line)">
+                              Personalizaciones y archivos
+                            </cx-button>
+                          </div>
+                        }
+                      </div>
+                    }
+                    <input
+                      #noteInput
+                      type="text"
+                      class="text-input"
+                      maxlength="500"
+                      placeholder="Observaciones de esta línea (talla especial, notas de estampado...)"
+                      [value]="line.notes"
+                      [disabled]="isReadOnly()"
+                      (input)="updateLine(line.localId, { notes: noteInput.value })"
+                    />
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <cx-empty-state
+              title="Sin productos agregados"
+              description="Busca y agrega productos del catálogo arriba. Puedes guardar borrador o agregar líneas para confirmar el pedido."
+            />
+          }
+        </div>
+      </cx-card>
+    </div>
+
+    <aside class="summary-col">
+      <cx-card>
+        <div class="summary-body">
+          <div class="section-head">
+            <h2>Resumen económico</h2>
+            <cx-badge tone="primary">{{ selectedCurrencyCode() }}</cx-badge>
+          </div>
+
+          <div class="totals">
+            <div class="total-row">
+              <span class="subtext">Subtotal bruto ({{ totalUnits() }} uds.)</span>
+              <span class="mono">{{ formatAmount(grossSubtotalNumeric()) }} {{ selectedCurrencyCode() }}</span>
+            </div>
+            <div class="total-row">
+              <span class="subtext">Descuentos por línea</span>
+              <span class="mono">-{{ formatAmount(lineDiscountsNumeric()) }} {{ selectedCurrencyCode() }}</span>
+            </div>
+            <label class="discount-input-row">
+              <span class="subtext">Descuento general ({{ selectedCurrencyCode() }})</span>
+              <input
+                #ordDiscIn
+                type="number"
+                min="0"
+                step="0.01"
+                class="compact-input mono"
+                [value]="orderDiscountAmount()"
+                [disabled]="isReadOnly()"
+                (input)="orderDiscountAmount.set(ordDiscIn.value)"
+              />
+            </label>
+            <div class="total-row">
+              <span class="subtext">Total descuentos</span>
+              <span class="mono">-{{ formatAmount(totalDiscountsNumeric()) }} {{ selectedCurrencyCode() }}</span>
+            </div>
+            <div class="total-row grand">
+              <strong>Total del pedido</strong>
+              <strong class="mono">{{ formatAmount(totalNumeric()) }} {{ selectedCurrencyCode() }}</strong>
+            </div>
+          </div>
+
+          @if (opts.baseCurrencyCode && opts.baseCurrencyCode !== selectedCurrencyCode()) {
+            <div class="rate-box">
+              <div class="total-row">
+                <span class="subtext">Tasa ({{ selectedCurrencyCode() }} → {{ opts.baseCurrencyCode }})</span>
+                <strong class="mono">{{ appliedRateValue() || 'Sin tasa' }}</strong>
+              </div>
+              @if (appliedRateDate()) {
+                <span class="subtext">Vigencia: {{ formatDateTime(appliedRateDate()!) }} · {{ appliedRateSource() }}</span>
+              }
+              @if (!isReadOnly()) {
+                <label class="discount-input-row">
+                  <span class="subtext">Tasa manual (opcional)</span>
+                  <input
+                    #rateIn
+                    type="number"
+                    min="0.00000001"
+                    step="0.0001"
+                    class="compact-input mono"
+                    placeholder="Automática"
+                    [value]="manualRateOverride()"
+                    (input)="manualRateOverride.set(rateIn.value)"
+                  />
+                </label>
+              }
+              @if (baseTotalNumeric() !== null) {
+                <div class="total-row">
+                  <span class="subtext">Equivalente base</span>
+                  <strong class="mono">{{ formatAmount(baseTotalNumeric()!) }} {{ opts.baseCurrencyCode }}</strong>
+                </div>
+              }
+            </div>
+          }
+
+          @if (formError()) {
+            <p class="error" role="alert">{{ formError() }}</p>
+          }
+
+          @if (!isReadOnly()) {
+            <div class="summary-actions">
+              @if (!existingOrder() || existingOrder()!.status === 'DRAFT') {
+                <cx-button [disabled]="saving()" (click)="saveOrder(true)">
+                  {{ saving() ? 'Procesando…' : 'Confirmar pedido' }}
+                </cx-button>
+                <cx-button variant="secondary" [disabled]="saving()" (click)="saveOrder(false)">
+                  {{ saving() ? 'Guardando…' : 'Guardar borrador' }}
+                </cx-button>
+              } @else {
+                <cx-button [disabled]="saving()" (click)="saveOrder(false)">
+                  {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+                </cx-button>
+              }
+            </div>
+          }
+        </div>
+      </cx-card>
+    </aside>
+  </div>
+  }
+}
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<app-client-form-drawer
+  [open]="quickClientOpen()"
+  [quickMode]="true"
+  (closed)="quickClientOpen.set(false)"
+  (saved)="onQuickClientCreated($event)"
+/>
+
+@if (options(); as opts) {
+  <app-order-customization-drawer
+    [open]="!!customizationLine()"
+    [readOnly]="isReadOnly()"
+    [orderId]="existingOrder()?.id ?? null"
+    [lineId]="customizationLine()?.id ?? null"
+    [productId]="customizationLine()?.productId ?? null"
+    [lineTitle]="customizationLine() ? customizationLine()!.productName + ' · ' + customizationLine()!.variantLabel : ''"
+    [lineQuantity]="customizationLine() ? (+customizationLine()!.quantity || 1) : 1"
+    [initialCustomizations]="customizationLine()?.customizations ?? []"
+    [techniques]="opts.techniques"
+    [locations]="opts.locations"
+    (closed)="customizationLine.set(null)"
+    (saved)="onLineCustomizationsSaved($event)"
+  />
+}
+
+<cx-drawer
+  [open]="reassignOpen()"
+  title="Reasignar responsable del pedido"
+  [centered]="true"
+  (closed)="reassignOpen.set(false)"
+>
+  @if (options(); as opts) {
+    <div class="reassign-body">
+      <p class="subtext">El creador original del pedido se conserva como dato inmutable de auditoría.</p>
+      <label class="field-label">Nuevo responsable activo *</label>
+      <select
+        #ownerSel
+        class="text-input"
+        data-drawer-focus
+        [value]="reassignOwnerId()"
+        (change)="reassignOwnerId.set(ownerSel.value)"
+      >
+        @for (member of opts.owners; track member.id) {
+          <option [value]="member.id">{{ member.fullName }} ({{ member.role }})</option>
+        }
+      </select>
+      <label class="field-label">Motivo (opcional)</label>
+      <input
+        #reasonInput
+        type="text"
+        class="text-input"
+        maxlength="300"
+        placeholder="Ej. Cambio de turno o reasignación comercial"
+        [value]="reassignReason()"
+        (input)="reassignReason.set(reasonInput.value)"
+      />
+      @if (reassignError()) {
+        <p class="error" role="alert">{{ reassignError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="reassignOpen.set(false)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitReassign()">
+      {{ saving() ? 'Guardando…' : 'Confirmar reasignación' }}
+    </cx-button>
+  </div>
+</cx-drawer>

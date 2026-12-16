@@ -1,5 +1,54 @@
 # Contexto de la última sesión
 
+## 2026-12-16 · Sprint 5 · Ola 3 (CREAT-45, CREAT-46)
+
+Se implementó la **Ola 3** del Sprint 5 directamente en `main`, actualizando `CREAT-45` y `CREAT-46` en Jira a `en revision`. [ADR-0018](decisions/ADR-0018-personalizaciones-adjuntos-descuentos-y-monedas.md).
+
+- **Base de datos:** migración `1768000000000-AddOrderCustomizationsAndPricing` (probada en `run`/`revert`/reaplicación, 38 migraciones aplicadas) extendiendo `orders` con desglose de descuentos y snapshot de moneda/tasa, y creando `order_line_customizations` y `order_customization_attachments`.
+- **Backend (`CommercialModule` + `CatalogsModule`):**
+  - `OrderCustomizationsService` y endpoints `/api/tenants/active/orders/products/:productId/customization-rules`, `/:orderId/lines/:lineId/customizations`, `/approval`, y `/attachments` (carga multipart <= 15 MB, MIME allowlist, SHA-256, descarga autorizada privada `Cache-Control: private, no-store`, eliminación).
+  - `OrdersService` actualizado para preservar UUID de líneas al editar (evitando borrar personalizaciones/archivos), calcular descuentos por línea y generales en `BigInt`, y resolver/snapshotting de tasa de cambio con `ExchangeRatesService.resolve(...)` (`GET /resolve-rate`).
+- **Frontend:** `OrderCustomizationDrawerComponent` (múltiples personalizaciones, modo por unidad, validación de límites cm, aprobación, carga/descarga privada original e imprimible, badge *Mesa DTF · Preparado*) e integración de descuentos y tasa de cambio en `OrderEditorComponent`.
+- **Verificación:** migración (`run`/`revert`/reaplicación), ESLint 0 errores, `nest build`, `ng build`, 40 unitarias (10 suites), E2E `commercial-wave-1` + `commercial-wave-2` + `commercial-wave-3` (6/6 en PostgreSQL 17), Docker Compose (`back` y `front` reconstruidos conservando `postgres`), `/api/health` = `ok` y HTTP 200 en `/pedidos` y `/pedidos/nuevo`.
+
+## 2026-12-16 · Sprint 5 · Ola 2 (CREAT-43, CREAT-44) y ajustes de revisión Ola 1
+
+Se implementó la **Ola 2** del Sprint 5 directamente en `main` junto con los ajustes solicitados durante la revisión de Ola 1, actualizando `CREAT-43` y `CREAT-44` en Jira a `en revision`. [ADR-0017](decisions/ADR-0017-modelo-de-pedidos-y-colaboracion-multiusuario.md).
+
+- **Ajustes de revisión Ola 1:**
+  - Estilos oficiales Creatix aplicados a todas las cajas de texto y textareas de los formularios comerciales.
+  - Detalle de campaña movido a `cx-drawer` bajo demanda (solo aparece al hacer clic en una campaña o en *Ver detalle*).
+  - Migración `1766000000000-AddClientAddressAgencyFields`: soporte para direcciones de tipo **Agencia de envíos** (`STANDARD | AGENCY`, `courierAgency` ej. MRW/Zoom/Tealca/Domesa y `agencyBranch`), preservadas en el `deliverySnapshot` del pedido.
+- **Base de datos Ola 2:**
+  - Migración `1765000000000-AddCommercialOrders` (`order_document_sequences`, `orders`, `order_lines`, `order_events`), probada en `run`, `revert` y reaplicación en PostgreSQL 17.
+- **Backend (`CommercialModule`):**
+  - `CommercialAuthorizationService` separando permisos comerciales (`ORDERS_VIEW`, `ORDERS_MANAGE`, `ORDERS_REASSIGN`, `ORDERS_PAYMENTS_MANAGE`, `ORDERS_PAYMENTS_REVERSE`, `ORDERS_DELIVERIES_MANAGE`, `ORDERS_PRODUCTION_MANAGE`, `ORDERS_CANCEL`) sobre los roles existentes sin alterar `TENANT_PERMISSION_MATRIX`.
+  - `CREAT-43` / [CRX-054](sprints/sprint-05/CRX-054.md) y `CREAT-44` / [CRX-055](sprints/sprint-05/CRX-055.md): `/api/tenants/active/orders` (`GET /form-options`, `GET /owners`, `GET /catalog-variants`, `GET /`, `POST /`, `GET /:id`, `PATCH /:id`, `POST /:id/confirm`, `PATCH /:id/owner`), numeración secuencial por empresa, aritmética decimal exacta `BigInt` (`order-decimal.ts`), consulta de existencias en vivo sin reservas avanzadas, snapshots comerciales inmutables, `createdByUserId` inmutable, `ownerUserId` reasignable con historial en `order_events` y `CRX-010`, y aislamiento multi-tenant.
+- **Frontend:**
+  - `/pedidos` (`OrdersComponent`): listado operativo compartido con **Todos los pedidos** por defecto, **Mis pedidos** por `ownerUserId`, filtro por responsable, avatar/nombre del responsable en tabla desktop y tarjetas móviles, y reasignación autorizada.
+  - `/pedidos/nuevo` y `/pedidos/:id/editar` (`OrderEditorComponent`): pantalla única en 2 columnas con resumen económico sticky, alta rápida reutilizando `ClientFormDrawerComponent`, selector de responsable autorizado y buscador de catálogo con stock disponible.
+  - En `/clientes/:id` se habilitó el botón **＋ Nuevo pedido** enlazado a `/pedidos/nuevo?clientId=...`.
+- **Ajustes de revisión Ola 2:**
+  - Migración `1767000000000-MakeOrderChannelAndDeliveryNullableForDrafts` (probada en `run`/`revert`/reaplicación): `salesChannelId`, `deliveryMethodId` y `deliveryMethodSnapshot` opcionales en borrador (`DRAFT`) y obligatorios al confirmar (`CONFIRMED`) y en pedidos confirmados, con enlaces directos a Catálogos cuando falten registros activos.
+  - Historial de actividad del pedido retirado del resumen económico y movido a la pestaña dedicada **Historial** en `/pedidos/:id/editar`.
+- **Verificación:** migraciones (`run`/`revert`/reaplicación, 37 aplicadas), ESLint sin errores, `nest build`, `ng build`, 39 unitarias (10 suites), E2E `commercial-wave-2` (2/2 en PostgreSQL 17), Docker Compose recreado conservando `postgres`, `/api/health` = `ok` y HTTP 200 en `/pedidos`, `/pedidos/nuevo`, `/clientes` y `/campanas`.
+
+## 2026-12-16 · Sprint 5 · Ola 1 (CREAT-40, CREAT-41, CREAT-42)
+
+Se implementó la **Ola 1** del Sprint 5 (Gestión comercial) trabajando directamente en `main` conforme a la autorización de Mariana, con Jira actualizado a `en revision` para revisión. [ADR-0016](decisions/ADR-0016-gestion-comercial-clientes-y-campanas.md).
+
+- **Base de datos:**
+  - Migración `1763000000000-AddClientsAndContacts`: tablas `clients`, `client_addresses` y `client_contacts` con clave única compuesta `(tenantId, id)`, FKs compuestas, índices de búsqueda/duplicados (sin bloquear homónimos), índices únicos parciales para principal activo opcional y columnas `createdByUserId` / `updatedByUserId`.
+  - Migración `1764000000000-AddCampaigns`: tabla `campaigns` con unicidad normalizada por empresa, validación `endDate >= startDate`, soporte `isPermanent` y estados `PLANNED | ACTIVE | FINISHED | INACTIVE`.
+  - Ambas migraciones fueron verificadas en `run`, `revert` y reaplicación en PostgreSQL 17.
+- **Backend (`CommercialModule`):**
+  - `CREAT-40` / [CRX-051](sprints/sprint-05/CRX-051.md): `/api/tenants/active/clients` (CRUD paginado, búsqueda por nombre sin acentos/documento/teléfono/WhatsApp, documento opcional, `POST /check-duplicates` no bloqueante, alta reutilizable, auditoría `CRX-010`, permisos `OPERATIONS_VIEW`/`OPERATIONS_MANAGE` y aislamiento multi-tenant).
+  - `CREAT-41` / [CRX-052](sprints/sprint-05/CRX-052.md): `/api/tenants/active/clients/:clientId/addresses`, `/contacts`, `/delivery-options` y método exportado `ClientsService.buildDeliverySnapshot(...)` para pedidos y entregas de Olas 2 y 4.
+  - `CREAT-42` / [CRX-053](sprints/sprint-05/CRX-053.md): `/api/tenants/active/campaigns` (CRUD paginado, validación de fechas/permanentes, filtro `selectableForOrder`, auditoría `CRX-010` y aislamiento multi-tenant).
+- **Frontend:**
+  - `CommercialNavComponent` (`Clientes | Campañas`) bajo el acceso **Ventas** de la barra inferior de 7 opciones (`/ventas` → `/clientes`), `ClientFormDrawerComponent` reutilizable para alta rápida desde pedidos (Ola 2), `/clientes` (tabla desktop + tarjetas 390px + drawer), `/clientes/:id` (ficha integral con 4 pestañas y CRUD de direcciones/contactos) y `/campanas` (tarjetas responsive, detalle y drawer). Sin datos hardcodeados en pedidos/saldos futuros; columna **Responsable** contemplada en las tablas de pedidos asociados.
+- **Verificación:** ESLint sin errores, `nest build`, `ng build`, 37 pruebas unitarias (9 suites), E2E `commercial-wave-1.e2e-spec.ts` (3/3 sobre PostgreSQL 17), Docker Compose recreado (`back` y `front` conservando `postgres`), `/api/health` = `ok` y HTTP 200 en `/clientes`, `/campanas` y `/ventas`.
+
 ## 2026-12-16 · Sprint 4 · Ola 4 MVP (CREAT-30, 31, 33, 36, 37)
 
 Se completó **Ola 4 MVP** de Inventario conforme al alcance simplificado (excluyendo las tareas del backlog `CREAT-32`, `CREAT-34`, `CREAT-35` y `CREAT-38`, y conservando íntegramente Olas 1–3). [ADR-0015](decisions/ADR-0015-operaciones-mvp-de-inventario-ola-4.md).

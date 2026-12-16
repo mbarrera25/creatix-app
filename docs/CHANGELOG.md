@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-16 · Sprint 5 · Ola 3 (CRX-056 y CRX-057)
+
+- Se implementa **Ola 3** de Gestión comercial ([ADR-0018](decisions/ADR-0018-personalizaciones-adjuntos-descuentos-y-monedas.md)):
+  - [Personalizaciones y archivos adjuntos por pedido](sprints/sprint-05/CRX-056.md) (`CREAT-45`): múltiples personalizaciones por línea y por unidad (`unitIndex`), validación de restricciones dimensionales en cm contra el producto, aprobación, archivos privados `ORIGINAL` y `PRINTABLE` con descarga autorizada, preparación de datos para Mesa DTF y `OrderCustomizationDrawerComponent`.
+  - [Cálculo de importes, descuentos y monedas](sprints/sprint-05/CRX-057.md) (`CREAT-46`): descuentos editables por línea y generales del pedido, cálculo autoritativo en backend con `BigInt` y snapshot de moneda + tasa de cambio integrado con `ExchangeRatesService`.
+
+## 2026-12-16 · Sprint 5 · Ola 2 (CRX-054 y CRX-055) y ajustes Ola 1
+
+- Se implementa **Ola 2** de Gestión comercial ([ADR-0017](decisions/ADR-0017-modelo-de-pedidos-y-colaboracion-multiusuario.md)):
+  - [Modelo y creación de pedidos](sprints/sprint-05/CRX-054.md) (`/pedidos`, `/pedidos/nuevo`, `/pedidos/:id/editar`) con numeración única por empresa, colaboración multiusuario (`createdByUserId` inmutable, `ownerUserId` reasignable, **Todos** por defecto y **Mis pedidos** por responsable), permisos comerciales separados y auditoría `order_events` + `CRX-010`.
+  - [Detalle de productos, variantes y cantidades](sprints/sprint-05/CRX-055.md) con búsqueda de catálogo vendible, consulta de existencias sin reservas avanzadas, diferenciación personalizable vs listo para venta, precio unitario editable, cálculo exacto `BigInt` y snapshots comerciales inmutables.
+- Ajustes sobre Ola 2 (revisión): `salesChannelId` y `deliveryMethodId` ahora son opcionales al guardar un pedido en borrador y obligatorios al confirmar (migración `1767000000000-MakeOrderChannelAndDeliveryNullableForDrafts`), con enlaces directos a Configuración cuando falten catálogos activos; el historial de actividad del pedido pasó a su propia pestaña **Historial** fuera del resumen económico.
+- Ajustes sobre Ola 1: estilos oficiales de inputs en todos los formularios comerciales, detalle de campaña en `cx-drawer` bajo demanda y soporte para direcciones de agencias de envíos (MRW, Zoom, Tealca, Domesa, etc.) con preservación en snapshot de entrega.
+
+## 2026-12-16 · Sprint 5 · Ola 1 (CRX-051, CRX-052 y CRX-053)
+
+- Se implementa el módulo comercial `CommercialModule` y las vistas de **Ola 1** del Sprint 5 ([ADR-0016](decisions/ADR-0016-gestion-comercial-clientes-y-campanas.md)):
+  - [Gestión de clientes](sprints/sprint-05/CRX-051.md) (`/clientes` y `/clientes/:id`), con búsqueda por nombre/documento/teléfono, documento opcional, detección no bloqueante de duplicados/homónimos y `ClientFormDrawerComponent` reutilizable para alta rápida desde pedidos.
+  - [Direcciones y contactos del cliente](sprints/sprint-05/CRX-052.md) en `/clientes/:id`, con múltiples registros, principal opcional bajo bloqueo transaccional y contrato `buildDeliverySnapshot` para Olas 2 y 4.
+  - [Campañas comerciales](sprints/sprint-05/CRX-053.md) (`/campanas`), con fechas, campañas permanentes, estados, filtros y asociación opcional a pedidos.
+  - Navegación comercial (`CommercialNavComponent`) integrada bajo **Ventas** en la barra inferior flotante de 7 opciones.
+
 ## 2026-12-16 · Sprint 4 · Ola 4 MVP (CRX-041, CRX-042, CRX-044, CRX-047 y CRX-048)
 
 - Se implementa **Ola 4 MVP** de Inventario sobre el motor transaccional de Ola 3 ([ADR-0015](decisions/ADR-0015-operaciones-mvp-de-inventario-ola-4.md)):

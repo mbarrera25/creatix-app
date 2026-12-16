@@ -9,6 +9,7 @@ import { TenantsModule } from './modules/tenants/tenants.module';
 import { CatalogsModule } from './modules/catalogs/catalogs.module';
 import { ProductsModule } from './modules/products/products.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { CommercialModule } from './modules/commercial/commercial.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { InventoryModule } from './modules/inventory/inventory.module';
     CatalogsModule,
     ProductsModule,
     InventoryModule,
+    CommercialModule,
   ],
   controllers: [AppController],
   providers: [AppService],

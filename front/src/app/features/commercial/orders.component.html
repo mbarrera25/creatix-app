@@ -1,0 +1,248 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Pedidos"
+  description="Pedidos compartidos de la empresa activa. Filtra por Todos, Mis pedidos o por responsable asignado."
+>
+  @if (canManage()) {
+    <a class="new-order-btn" [routerLink]="newOrderPath">＋ Nuevo pedido</a>
+  }
+</cx-page-header>
+
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen de pedidos">
+    <cx-stat-card class="compact-mobile uniform" label="Total pedidos" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Confirmados" tone="success" [value]="list.stats.confirmed">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Borradores" tone="neutral" [value]="list.stats.draft">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<nav class="scope-tabs" aria-label="Alcance de pedidos">
+  <button type="button" [class.active]="query().scope === 'all'" (click)="setScope('all')">
+    Todos los pedidos
+  </button>
+  <button type="button" [class.active]="query().scope === 'mine'" (click)="setScope('mine')">
+    Mis pedidos
+  </button>
+</nav>
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchInput
+        type="search"
+        aria-label="Buscar pedido"
+        placeholder="Buscar por número o cliente..."
+        maxlength="120"
+        [value]="query().search"
+        (input)="search(searchInput.value)"
+      />
+    </label>
+
+    @if (options(); as opts) {
+      <select
+        #ownerSel
+        aria-label="Filtrar por responsable"
+        [value]="query().ownerUserId"
+        (change)="filterOwner(ownerSel.value)"
+      >
+        <option value="">Responsable: Todos</option>
+        @for (member of opts.owners; track member.id) {
+          <option [value]="member.id">{{ member.fullName }}</option>
+        }
+      </select>
+
+      <select
+        #campSel
+        aria-label="Filtrar por campaña"
+        [value]="query().campaignId"
+        (change)="filterCampaign(campSel.value)"
+      >
+        <option value="">Campaña: Todas</option>
+        @for (cp of opts.campaigns; track cp.id) {
+          <option [value]="cp.id">{{ cp.name }}</option>
+        }
+      </select>
+    }
+
+    <select
+      #statusSel
+      aria-label="Filtrar por estado"
+      [value]="query().status"
+      (change)="filterStatus(statusSel.value)"
+    >
+      <option value="">Estado: Todos</option>
+      <option value="DRAFT">Borrador</option>
+      <option value="CONFIRMED">Confirmado</option>
+      <option value="DELIVERED">Entregado</option>
+      <option value="CANCELLED">Cancelado</option>
+    </select>
+
+    <cx-button variant="secondary" [disabled]="!hasFilters()" (click)="clearFilters()">
+      Limpiar
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron cargar los pedidos" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando pedidos…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <div class="desktop-table">
+          <cx-table>
+            <table aria-label="Pedidos">
+              <thead>
+                <tr>
+                  <th scope="col"># Pedido</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Campaña</th>
+                  <th scope="col">Responsable</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="actions-column">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of list.items; track item.id) {
+                  <tr>
+                    <td class="mono">
+                      <a class="order-link" [routerLink]="[ordersPath, item.id, 'editar']">{{ item.orderNumber }}</a>
+                      <div class="subtext">{{ item.orderDate }}</div>
+                    </td>
+                    <th scope="row">
+                      <strong>{{ item.clientName }}</strong>
+                      <div class="subtext">{{ item.linesCount }} líneas · {{ item.totalUnits }} uds.</div>
+                    </th>
+                    <td>{{ item.campaignName || 'Venta directa' }}</td>
+                    <td>
+                      <div class="owner-cell">
+                        <cx-avatar [name]="item.owner.fullName" />
+                        <span>{{ item.owner.fullName }}</span>
+                      </div>
+                    </td>
+                    <td class="mono"><strong>{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong></td>
+                    <td>
+                      <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                    </td>
+                    <td class="actions-column">
+                      <cx-action-menu
+                        [menuId]="'order-' + item.id"
+                        [label]="'Acciones para ' + item.orderNumber"
+                        [actions]="actions(item)"
+                        (selected)="selectAction($event, item)"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        </div>
+
+        <section class="mobile-cards" aria-label="Lista móvil de pedidos">
+          @for (item of list.items; track item.id) {
+            <article class="order-card">
+              <div class="card-top">
+                <div>
+                  <a class="order-link mono" [routerLink]="[ordersPath, item.id, 'editar']">{{ item.orderNumber }}</a>
+                  <div class="client-name">{{ item.clientName }}</div>
+                  <div class="subtext">{{ item.campaignName || 'Venta directa' }} · {{ item.linesCount }} líneas</div>
+                </div>
+                <div class="card-right">
+                  <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                  <cx-action-menu
+                    [menuId]="'order-mob-' + item.id"
+                    [label]="'Acciones para ' + item.orderNumber"
+                    [actions]="actions(item)"
+                    (selected)="selectAction($event, item)"
+                  />
+                </div>
+              </div>
+              <div class="card-bottom">
+                <div class="owner-cell">
+                  <cx-avatar [name]="item.owner.fullName" />
+                  <span class="subtext">{{ item.owner.fullName }}</span>
+                </div>
+                <strong class="mono">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+              </div>
+            </article>
+          }
+        </section>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.total ? 'No hay pedidos que coincidan' : 'Aún no hay pedidos registrados'"
+          [description]="list.stats.total ? 'Prueba cambiando el alcance o los filtros activos.' : 'Crea el primer pedido para tu empresa con productos y variantes del catálogo.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de pedidos"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading() || saving()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select #ps [value]="query().pageSize" (change)="changePageSize(ps.value)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando pedidos…" /></div>
+  }
+</cx-card>
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!reassignTarget()"
+  title="Reasignar responsable"
+  [centered]="true"
+  (closed)="reassignTarget.set(null)"
+>
+  @if (reassignTarget(); as target) {
+    <div class="reassign-body">
+      <p class="subtext">Pedido <strong>{{ target.orderNumber }}</strong> · Creador original: {{ target.createdBy.fullName }}</p>
+      @if (options(); as opts) {
+        <label class="field-label">Nuevo responsable activo *</label>
+        <select #ownerPick class="field-control" data-drawer-focus [value]="reassignOwnerId()" (change)="reassignOwnerId.set(ownerPick.value)">
+          @for (member of opts.owners; track member.id) {
+            <option [value]="member.id">{{ member.fullName }} ({{ member.role }})</option>
+          }
+        </select>
+      }
+      <label class="field-label">Motivo (opcional)</label>
+      <input #reasonPick type="text" class="field-control" maxlength="300" [value]="reassignReason()" (input)="reassignReason.set(reasonPick.value)" />
+      @if (reassignError()) {
+        <p class="error" role="alert">{{ reassignError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="reassignTarget.set(null)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitReassign()">
+      {{ saving() ? 'Guardando…' : 'Confirmar' }}
+    </cx-button>
+  </div>
+</cx-drawer>

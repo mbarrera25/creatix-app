@@ -1,0 +1,160 @@
+<cx-drawer
+  [open]="open()"
+  [title]="title()"
+  [centered]="confirmDiscard()"
+  [class.client-form-drawer]="!confirmDiscard()"
+  (closed)="requestClose()"
+>
+  @if (!confirmDiscard()) {
+    <form id="client-drawer-form" class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset class="editor-fields" [disabled]="saving()">
+        <cx-input label="Nombre y apellido *">
+          <input
+            data-drawer-focus
+            formControlName="fullName"
+            required
+            maxlength="180"
+            placeholder="Ej. Valeria Mendoza"
+            (input)="scheduleDuplicateCheck()"
+            [attr.aria-invalid]="fieldError('fullName') ? 'true' : null"
+          />
+        </cx-input>
+        @if (fieldError('fullName'); as message) {
+          <small class="error field-error" role="alert">{{ message }}</small>
+        }
+
+        <div class="field-row">
+          <cx-select
+            label="Tipo de documento (opcional)"
+            formControlName="documentType"
+            (change)="scheduleDuplicateCheck()"
+          >
+            <option value="V">Cédula (V)</option>
+            <option value="E">Extranjero (E)</option>
+            <option value="J">RIF Jurídico (J)</option>
+            <option value="G">Gobierno (G)</option>
+            <option value="P">Pasaporte (P)</option>
+            <option value="OTHER">Otro</option>
+          </cx-select>
+
+          <cx-input label="Número de documento">
+            <input
+              formControlName="documentNumber"
+              maxlength="40"
+              placeholder="Ej. 24.819.302"
+              (input)="scheduleDuplicateCheck()"
+            />
+          </cx-input>
+        </div>
+
+        <div class="field-row">
+          <cx-input label="WhatsApp">
+            <input
+              type="tel"
+              formControlName="whatsapp"
+              maxlength="40"
+              placeholder="+58 412 555 0192"
+              (input)="scheduleDuplicateCheck()"
+            />
+          </cx-input>
+
+          <cx-input label="Teléfono">
+            <input
+              type="tel"
+              formControlName="phone"
+              maxlength="40"
+              placeholder="+58 212 555 0100"
+              (input)="scheduleDuplicateCheck()"
+            />
+          </cx-input>
+        </div>
+
+        <div class="field-row">
+          <cx-input label="Correo electrónico">
+            <input
+              type="email"
+              formControlName="email"
+              maxlength="160"
+              placeholder="cliente@correo.com"
+              [attr.aria-invalid]="fieldError('email') ? 'true' : null"
+            />
+          </cx-input>
+
+          <cx-input label="Instagram">
+            <input
+              formControlName="instagram"
+              maxlength="80"
+              placeholder="@usuario"
+            />
+          </cx-input>
+        </div>
+        @if (fieldError('email'); as message) {
+          <small class="error field-error" role="alert">{{ message }}</small>
+        }
+
+        <cx-input label="Observaciones">
+          <textarea
+            formControlName="notes"
+            maxlength="1000"
+            rows="3"
+            placeholder="Preferencias de entrega, horario o notas internas..."
+          ></textarea>
+        </cx-input>
+
+        @if (duplicates().length) {
+          <section class="duplicate-alert" role="status" aria-live="polite">
+            <div class="duplicate-head">
+              <strong>Posibles clientes similares encontrados</strong>
+              <small>Puedes continuar guardando si se trata de un cliente distinto o un homónimo.</small>
+            </div>
+            <ul>
+              @for (match of duplicates(); track match.id) {
+                <li>
+                  <div class="dup-main">
+                    <a [routerLink]="[clientsBase, match.id]" (click)="closed.emit()">{{ match.fullName }}</a>
+                    <span class="dup-meta">
+                      {{ match.documentDisplay || 'Sin documento' }}
+                      @if (match.whatsapp || match.phone) {
+                        · {{ match.whatsapp || match.phone }}
+                      }
+                    </span>
+                  </div>
+                  <div class="dup-reasons">
+                    @for (reason of match.reasons; track reason) {
+                      <cx-badge tone="warning">{{ reasonLabel(reason) }}</cx-badge>
+                    }
+                    @if (!match.isActive) {
+                      <cx-badge tone="neutral">Inactivo</cx-badge>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </fieldset>
+
+      @if (formError()) {
+        <p class="error" role="alert">{{ formError() }}</p>
+      }
+    </form>
+  } @else {
+    <div class="editor">
+      <p>Tienes cambios sin guardar en el formulario del cliente. ¿Deseas descartarlos?</p>
+    </div>
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (!confirmDiscard()) {
+      <cx-button variant="secondary" [disabled]="saving()" (click)="requestClose()">Cancelar</cx-button>
+      <cx-button type="submit" formId="client-drawer-form" [disabled]="saving()">
+        {{ saving() ? 'Guardando…' : client() ? 'Guardar cambios' : 'Guardar cliente' }}
+      </cx-button>
+    } @else {
+      <button type="button" class="secondary" data-drawer-focus (click)="confirmDiscard.set(false)">
+        Seguir editando
+      </button>
+      <button type="button" class="primary danger" (click)="discard()">Descartar</button>
+    }
+  </div>
+</cx-drawer>

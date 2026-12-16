@@ -12,6 +12,8 @@ import { cancellationReturnReasonsRoute } from '../../core/services/cancellation
 import { personalizationTechniquesRoute } from '../../core/services/personalization-techniques.service';
 import { unitsOfMeasureRoute } from '../../core/services/units-of-measure.service';
 import { productsRoute } from '../../core/services/products.service';
+import { clientsRoute } from '../../core/services/clients.service';
+import { campaignsRoute } from '../../core/services/campaigns.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -69,6 +71,16 @@ export class MainLayoutComponent {
   ];
   activeRoute() {
     const route=this.router.url.split('?')[0];
+    if (
+      route === clientsRoute ||
+      route.startsWith(clientsRoute + '/') ||
+      route === campaignsRoute ||
+      route.startsWith(campaignsRoute + '/')
+    ) {
+      return '/ventas';
+    }
+    if (route === '/pedidos' || route.startsWith('/pedidos/')) return '/pedidos';
+    if (route.startsWith('/inventario/')) return '/inventario';
     return route.startsWith('/configuracion/') || route === productsRoute || route.startsWith(productsRoute + '/')
       || ['/mi-empresa','/usuarios','/perfil','/sucursales','/auditoria','/configuracion','/roles-permisos'].includes(route)
       ? '/configuracion' : route;

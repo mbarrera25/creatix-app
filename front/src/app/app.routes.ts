@@ -22,6 +22,9 @@ import {
   inventoryOverviewRoute,
   inventoryStockRoute,
 } from './core/services/inventory-operations.service';
+import { clientsRoute } from './core/services/clients.service';
+import { campaignsRoute } from './core/services/campaigns.service';
+import { ordersRoute } from './core/services/orders.service';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -50,7 +53,9 @@ export const routes: Routes = [
           { path: 'historial', loadComponent: () => import('./features/products/product-history.component').then(m => m.ProductHistoryComponent) },
         ],
       },
-      { path: 'pedidos', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Pedidos', icon: 'P' } },
+      { path: ordersRoute.slice(1), loadComponent: () => import('./features/commercial/orders.component').then(m => m.OrdersComponent) },
+      { path: `${ordersRoute.slice(1)}/nuevo`, loadComponent: () => import('./features/commercial/order-editor.component').then(m => m.OrderEditorComponent) },
+      { path: `${ordersRoute.slice(1)}/:id/editar`, loadComponent: () => import('./features/commercial/order-editor.component').then(m => m.OrderEditorComponent) },
       { path: 'produccion', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Producción', icon: 'PR' } },
       { path: 'inventario', pathMatch: 'full', redirectTo: 'inventario/existencias' },
       { path: inventoryOverviewRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-overview.component').then(m => m.InventoryOverviewComponent) },
@@ -61,7 +66,10 @@ export const routes: Routes = [
       { path: inventoryAdjustmentsRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-adjustments.component').then(m => m.InventoryAdjustmentsComponent) },
       { path: inventoryConsumptionsRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-consumptions.component').then(m => m.InventoryConsumptionsComponent) },
       { path: inventoryKardexRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-kardex.component').then(m => m.InventoryKardexComponent) },
-      { path: 'ventas', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Ventas', icon: 'V' } },
+      { path: 'ventas', pathMatch: 'full', redirectTo: clientsRoute.slice(1) },
+      { path: clientsRoute.slice(1), loadComponent: () => import('./features/commercial/clients.component').then(m => m.ClientsComponent) },
+      { path: `${clientsRoute.slice(1)}/:id`, loadComponent: () => import('./features/commercial/client-detail.component').then(m => m.ClientDetailComponent) },
+      { path: campaignsRoute.slice(1), loadComponent: () => import('./features/commercial/campaigns.component').then(m => m.CampaignsComponent) },
       { path: 'reportes', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Reportes', icon: 'R' } },
       { path: 'mi-empresa', loadComponent: () => import('./features/my-company/my-company.component').then(m => m.MyCompanyComponent) },
       { path: 'usuarios', loadComponent: () => import('./features/team/team.component').then(m => m.TeamComponent) },

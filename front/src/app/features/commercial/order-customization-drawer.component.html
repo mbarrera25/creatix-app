@@ -1,0 +1,262 @@
+<cx-drawer
+  [open]="open()"
+  [title]="'Personalizaciones · ' + lineTitle()"
+  (closed)="closed.emit()"
+>
+  <div class="drawer-body">
+    <div class="drawer-top">
+      <div class="meta-pills">
+        <cx-badge tone="primary">{{ lineQuantity() }} uds.</cx-badge>
+        <cx-badge tone="neutral">Mesa DTF · Preparado</cx-badge>
+      </div>
+      @if (!readOnly()) {
+        <cx-button variant="secondary" (click)="addItem()">＋ Agregar personalización</cx-button>
+      }
+    </div>
+
+    @if (lineQuantity() > 1 && !readOnly()) {
+      <label class="unit-toggle">
+        <input
+          #perUnitChk
+          type="checkbox"
+          [checked]="perUnitMode()"
+          (change)="togglePerUnit(perUnitChk.checked)"
+        />
+        <span>Configurar diseños distintos por unidad (Unidad 1 a {{ unitIndices().length }})</span>
+      </label>
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    @if (feedback()) {
+      <p class="feedback" role="status">{{ feedback() }}</p>
+    }
+
+    @if (items().length) {
+      <div class="cust-list">
+        @for (item of items(); track item.localId; let idx = $index) {
+          <article class="cust-card">
+            <header class="cust-head">
+              <div class="cust-title">
+                <strong>Personalización #{{ idx + 1 }}</strong>
+                <cx-badge [tone]="approvalTone(item.approvalStatus)">
+                  {{ approvalLabel(item.approvalStatus) }}
+                </cx-badge>
+                @if (item.dtfReady) {
+                  <cx-badge tone="success">Listo DTF</cx-badge>
+                }
+              </div>
+              @if (!readOnly()) {
+                <button type="button" class="remove-btn" (click)="removeItem(item.localId)">Quitar</button>
+              }
+            </header>
+
+            <div class="cust-grid">
+              <label>
+                <span>Técnica *</span>
+                <select
+                  #techSel
+                  [value]="item.techniqueId"
+                  [disabled]="readOnly()"
+                  (change)="updateItem(item.localId, { techniqueId: techSel.value })"
+                >
+                  <option value="">Selecciona técnica</option>
+                  @for (t of techniques(); track t.id) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label>
+                <span>Ubicación *</span>
+                <select
+                  #locSel
+                  [value]="item.locationId"
+                  [disabled]="readOnly()"
+                  (change)="updateItem(item.localId, { locationId: locSel.value })"
+                >
+                  <option value="">Selecciona ubicación</option>
+                  @for (l of locations(); track l.id) {
+                    <option [value]="l.id">{{ l.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label>
+                <span>Ancho (cm)</span>
+                <input
+                  #wIn
+                  type="number"
+                  min="0.1"
+                  step="0.1"
+                  class="mono"
+                  placeholder="Ej. 8"
+                  [value]="item.widthCm"
+                  [disabled]="readOnly()"
+                  (input)="updateItem(item.localId, { widthCm: wIn.value })"
+                />
+              </label>
+
+              <label>
+                <span>Alto (cm)</span>
+                <input
+                  #hIn
+                  type="number"
+                  min="0.1"
+                  step="0.1"
+                  class="mono"
+                  placeholder="Ej. 8"
+                  [value]="item.heightCm"
+                  [disabled]="readOnly()"
+                  (input)="updateItem(item.localId, { heightCm: hIn.value })"
+                />
+              </label>
+
+              <label>
+                <span>Impresiones *</span>
+                <input
+                  #pIn
+                  type="number"
+                  min="1"
+                  step="1"
+                  class="mono"
+                  [value]="item.printCount"
+                  [disabled]="readOnly()"
+                  (input)="updateItem(item.localId, { printCount: +pIn.value || 1 })"
+                />
+              </label>
+
+              <label>
+                <span>Aprobación</span>
+                <select
+                  #appSel
+                  [value]="item.approvalStatus"
+                  [disabled]="readOnly()"
+                  (change)="updateItem(item.localId, { approvalStatus: $any(appSel.value) })"
+                >
+                  <option value="PENDING">Por aprobar</option>
+                  <option value="APPROVED">Aprobado</option>
+                  <option value="CHANGES_REQUESTED">Con cambios</option>
+                </select>
+              </label>
+
+              @if (perUnitMode()) {
+                <label>
+                  <span>Unidad asignada</span>
+                  <select
+                    #unitSel
+                    [value]="item.unitIndex ?? 1"
+                    [disabled]="readOnly()"
+                    (change)="updateItem(item.localId, { unitIndex: +unitSel.value })"
+                  >
+                    @for (u of unitIndices(); track u) {
+                      <option [value]="u">Unidad {{ u }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
+
+            @if (ruleHintFor(item); as hint) {
+              <p class="rule-hint">Límites del producto: {{ hint }}</p>
+            }
+
+            <label class="notes-field">
+              <span>Observaciones de diseño / producción</span>
+              <input
+                #notesIn
+                type="text"
+                maxlength="500"
+                placeholder="Ej. Alinear a 4 cm del cuello, quitar fondo blanco..."
+                [value]="item.notes"
+                [disabled]="readOnly()"
+                (input)="updateItem(item.localId, { notes: notesIn.value })"
+              />
+            </label>
+
+            <div class="files-grid">
+              <div class="file-col">
+                <div class="file-head">
+                  <strong>Archivo original</strong>
+                  @if (!readOnly()) {
+                    <label class="upload-btn">
+                      {{ uploadingId() === item.id ? 'Subiendo…' : 'Subir original' }}
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,.svg,.pdf,.ai,.eps"
+                        [disabled]="saving() || uploadingId() === item.id"
+                        (change)="onUploadFile(item, 'ORIGINAL', $event)"
+                      />
+                    </label>
+                  }
+                </div>
+                @for (att of attachmentsOf(item, 'ORIGINAL'); track att.id) {
+                  <div class="file-row">
+                    <span class="file-name" [title]="att.originalFileName">
+                      {{ att.originalFileName }} ({{ formatBytes(att.sizeBytes) }})
+                    </span>
+                    <div class="file-actions">
+                      <button type="button" class="link-btn" (click)="downloadFile(item, att)">Descargar</button>
+                      @if (!readOnly()) {
+                        <button type="button" class="link-btn danger" (click)="deleteFile(item, att)">Eliminar</button>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <span class="subtext">Sin archivo original adjunto</span>
+                }
+              </div>
+
+              <div class="file-col">
+                <div class="file-head">
+                  <strong>Versión imprimible</strong>
+                  @if (!readOnly()) {
+                    <label class="upload-btn">
+                      {{ uploadingId() === item.id ? 'Subiendo…' : 'Subir imprimible' }}
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,.svg,.pdf,.ai,.eps"
+                        [disabled]="saving() || uploadingId() === item.id"
+                        (change)="onUploadFile(item, 'PRINTABLE', $event)"
+                      />
+                    </label>
+                  }
+                </div>
+                @for (att of attachmentsOf(item, 'PRINTABLE'); track att.id) {
+                  <div class="file-row">
+                    <span class="file-name" [title]="att.originalFileName">
+                      {{ att.originalFileName }} ({{ formatBytes(att.sizeBytes) }})
+                    </span>
+                    <div class="file-actions">
+                      <button type="button" class="link-btn" (click)="downloadFile(item, att)">Descargar</button>
+                      @if (!readOnly()) {
+                        <button type="button" class="link-btn danger" (click)="deleteFile(item, att)">Eliminar</button>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <span class="subtext">Pendiente archivo listo para impresión</span>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <cx-empty-state
+        title="Sin personalizaciones configuradas"
+        description="Agrega una o varias personalizaciones (ej. pecho y espalda) con técnica, ubicación, medidas en cm y archivos privados."
+      />
+    }
+  </div>
+
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="closed.emit()">Cerrar</cx-button>
+    @if (!readOnly()) {
+      <cx-button [disabled]="saving()" (click)="persist(true)">
+        {{ saving() ? 'Guardando…' : 'Guardar personalizaciones' }}
+      </cx-button>
+    }
+  </div>
+</cx-drawer>

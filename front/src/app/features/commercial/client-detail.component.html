@@ -1,0 +1,429 @@
+<cx-breadcrumb [items]="breadcrumbs()" />
+<app-commercial-nav section="clients" />
+
+@if (error()) {
+  <cx-card>
+    <div role="alert">
+      <cx-empty-state title="No se pudo cargar la ficha del cliente" [description]="error()" />
+    </div>
+    <div class="retry-wrap">
+      <cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button>
+    </div>
+  </cx-card>
+} @else if (client(); as item) {
+  <cx-card class="hero-card">
+    <div class="hero">
+      <div class="hero-identity">
+        <cx-avatar [name]="item.fullName" />
+        <div class="hero-meta">
+          <div class="hero-title-row">
+            <h1>{{ item.fullName }}</h1>
+            <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+              {{ item.isActive ? 'Activo' : 'Inactivo' }}
+            </cx-badge>
+          </div>
+          <div class="hero-sub">
+            @if (item.whatsapp) {
+              <span>WhatsApp: <strong>{{ item.whatsapp }}</strong></span>
+            }
+            @if (item.instagram) {
+              <span>Instagram: <strong>{{ item.instagram }}</strong></span>
+            }
+            <span>Doc: <strong>{{ item.documentDisplay || 'Sin documento' }}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      @if (canManage()) {
+        <div class="hero-actions">
+          <cx-button variant="secondary" (click)="editClientOpen.set(true)">
+            Editar cliente
+          </cx-button>
+          <a class="new-order-link" [routerLink]="['/pedidos/nuevo']" [queryParams]="{ clientId: item.id }">
+            ＋ Nuevo pedido
+          </a>
+        </div>
+      }
+    </div>
+  </cx-card>
+
+  <section class="stats" aria-label="Resumen del cliente">
+    <cx-stat-card class="compact-mobile uniform" label="Pedidos realizados" [value]="item.ordersCount">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Direcciones activas" [value]="activeAddressesCount()">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Contactos activos" tone="success" [value]="activeContactsCount()">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 19a7 7 0 0 1 14 0" /></svg>
+    </cx-stat-card>
+  </section>
+
+  <nav class="detail-tabs" aria-label="Secciones de la ficha del cliente">
+    <button type="button" [class.active]="activeTab() === 'info'" (click)="activeTab.set('info')">
+      Información general
+    </button>
+    <button type="button" [class.active]="activeTab() === 'addresses'" (click)="activeTab.set('addresses')">
+      Direcciones y contactos ({{ activeAddressesCount() + activeContactsCount() }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
+      Pedidos ({{ item.ordersCount }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+      Pagos y saldos
+    </button>
+  </nav>
+
+  @if (activeTab() === 'info') {
+    <cx-card>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Nombre completo</span>
+          <span class="value">{{ item.fullName }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Documento</span>
+          <span class="value mono">{{ item.documentDisplay || 'Sin documento registrado' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">WhatsApp</span>
+          <span class="value mono">{{ item.whatsapp || '—' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Teléfono</span>
+          <span class="value mono">{{ item.phone || '—' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Correo electrónico</span>
+          <span class="value">{{ item.email || '—' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Instagram</span>
+          <span class="value">{{ item.instagram || '—' }}</span>
+        </div>
+        <div class="info-item full">
+          <span class="label">Observaciones</span>
+          <span class="value">{{ item.notes || 'Sin observaciones registradas.' }}</span>
+        </div>
+      </div>
+    </cx-card>
+  } @else if (activeTab() === 'addresses') {
+    <div class="relations-grid">
+      <cx-card>
+        <div class="section-head">
+          <div>
+            <h2>Direcciones de entrega</h2>
+            <p>Múltiples direcciones para selección en pedidos y snapshot inmutable de entrega.</p>
+          </div>
+          @if (canManage()) {
+            <cx-button variant="secondary" (click)="openAddressForm()">＋ Nueva dirección</cx-button>
+          }
+        </div>
+
+        @if (item.addresses.length) {
+          <div class="item-list">
+            @for (addr of item.addresses; track addr.id) {
+              <article class="relation-card" [class.inactive]="!addr.isActive">
+                <div class="relation-head">
+                  <div class="relation-title">
+                    <strong>{{ addr.label }}</strong>
+                    <div class="badges">
+                      @if (addr.addressType === 'AGENCY') {
+                        <cx-badge tone="info">Agencia · {{ addr.courierAgency }}</cx-badge>
+                      }
+                      @if (addr.isPrimary) {
+                        <cx-badge tone="primary">Principal</cx-badge>
+                      }
+                      <cx-badge [tone]="addr.isActive ? 'success' : 'neutral'">
+                        {{ addr.isActive ? 'Activa' : 'Inactiva' }}
+                      </cx-badge>
+                    </div>
+                  </div>
+                  @if (canManage()) {
+                    <cx-action-menu
+                      [menuId]="'addr-' + addr.id"
+                      [label]="'Acciones para ' + addr.label"
+                      [actions]="addressActions(addr)"
+                      (selected)="selectAddressAction($event, addr)"
+                    />
+                  }
+                </div>
+                @if (addr.agencyBranch) {
+                  <p class="relation-meta"><strong>Sucursal / Código:</strong> {{ addr.agencyBranch }}</p>
+                }
+                <p class="relation-body">{{ addr.addressLine }}</p>
+                @if (addressMeta(addr); as meta) {
+                  <p class="relation-meta">{{ meta }}</p>
+                }
+                @if (addr.deliveryNotes) {
+                  <p class="relation-note">Nota de entrega: {{ addr.deliveryNotes }}</p>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <cx-empty-state
+            title="Sin direcciones registradas"
+            description="Agrega direcciones de envío o retiro para reutilizarlas en los pedidos del cliente."
+          />
+        }
+      </cx-card>
+
+      <cx-card>
+        <div class="section-head">
+          <div>
+            <h2>Contactos adicionales</h2>
+            <p>Personas autorizadas para recepción, coordinación de entregas o compras.</p>
+          </div>
+          @if (canManage()) {
+            <cx-button variant="secondary" (click)="openContactForm()">＋ Nuevo contacto</cx-button>
+          }
+        </div>
+
+        @if (item.contacts.length) {
+          <div class="item-list">
+            @for (ct of item.contacts; track ct.id) {
+              <article class="relation-card" [class.inactive]="!ct.isActive">
+                <div class="relation-head">
+                  <div class="relation-title">
+                    <strong>{{ ct.name }}</strong>
+                    @if (ct.roleOrRelation) {
+                      <span class="role-tag">({{ ct.roleOrRelation }})</span>
+                    }
+                    <div class="badges">
+                      @if (ct.isPrimary) {
+                        <cx-badge tone="primary">Principal</cx-badge>
+                      }
+                      <cx-badge [tone]="ct.isActive ? 'success' : 'neutral'">
+                        {{ ct.isActive ? 'Activo' : 'Inactivo' }}
+                      </cx-badge>
+                    </div>
+                  </div>
+                  @if (canManage()) {
+                    <cx-action-menu
+                      [menuId]="'ct-' + ct.id"
+                      [label]="'Acciones para ' + ct.name"
+                      [actions]="contactActions(ct)"
+                      (selected)="selectContactAction($event, ct)"
+                    />
+                  }
+                </div>
+                <p class="relation-meta mono">
+                  {{ contactMeta(ct) }}
+                </p>
+                @if (ct.notes) {
+                  <p class="relation-note">{{ ct.notes }}</p>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <cx-empty-state
+            title="Sin contactos adicionales"
+            description="Agrega contactos alternativos para recepción o coordinación de pedidos."
+          />
+        }
+      </cx-card>
+    </div>
+  } @else if (activeTab() === 'orders') {
+    <cx-card>
+      <cx-table>
+        <table aria-label="Pedidos del cliente">
+          <thead>
+            <tr>
+              <th scope="col"># Pedido</th>
+              <th scope="col">Campaña</th>
+              <th scope="col">Responsable</th>
+              <th scope="col">Total</th>
+              <th scope="col">Saldo</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </cx-table>
+      <cx-empty-state
+        title="Aún no hay pedidos asociados"
+        description="Los pedidos del cliente y su responsable asignado aparecerán aquí al habilitar la gestión de pedidos."
+      />
+    </cx-card>
+  } @else {
+    <cx-card>
+      <cx-empty-state
+        title="Sin pagos ni saldos registrados"
+        description="El historial de abonos y saldos por moneda del cliente se mostrará aquí al habilitar el registro de pagos."
+      />
+    </cx-card>
+  }
+
+  <app-client-form-drawer
+    [open]="editClientOpen()"
+    [client]="item"
+    (closed)="editClientOpen.set(false)"
+    (saved)="onClientEdited($event)"
+  />
+} @else {
+  <cx-card>
+    <div role="status"><cx-empty-state title="Cargando ficha del cliente…" /></div>
+  </cx-card>
+}
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!subEditor()"
+  [title]="subDrawerTitle()"
+  [centered]="subEditor()?.kind === 'address-status' || subEditor()?.kind === 'contact-status'"
+  [class.sub-form-drawer]="subEditor()?.kind === 'address' || subEditor()?.kind === 'contact'"
+  (closed)="subEditor.set(null)"
+>
+  @if (subEditor(); as state) {
+    @if (state.kind === 'address') {
+      <form id="address-form" class="editor" [formGroup]="addressForm" (ngSubmit)="submitAddress()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-select label="Tipo de dirección *" formControlName="addressType">
+            <option value="STANDARD">Domicilio / Oficina (Delivery)</option>
+            <option value="AGENCY">Agencia de envíos (MRW, Zoom, Tealca, etc.)</option>
+          </cx-select>
+
+          @if (addressForm.controls.addressType.value === 'AGENCY') {
+            <div class="field-row">
+              <cx-input label="Agencia de envíos *">
+                <input
+                  formControlName="courierAgency"
+                  list="courier-agencies-list"
+                  maxlength="80"
+                  placeholder="MRW, Zoom, Tealca, Domesa..."
+                />
+                <datalist id="courier-agencies-list">
+                  @for (agency of courierAgencies; track agency) {
+                    <option [value]="agency"></option>
+                  }
+                </datalist>
+              </cx-input>
+              <cx-input label="Sucursal / Código de agencia">
+                <input
+                  formControlName="agencyBranch"
+                  maxlength="120"
+                  placeholder="Ej. Chacaíto · Cód. 0105"
+                />
+              </cx-input>
+            </div>
+          }
+
+          <cx-input label="Etiqueta *">
+            <input data-drawer-focus formControlName="label" required maxlength="80" [placeholder]="addressForm.controls.addressType.value === 'AGENCY' ? 'Ej. MRW Chacaíto' : 'Ej. Dirección principal (Delivery)'" />
+          </cx-input>
+          <cx-input [label]="addressForm.controls.addressType.value === 'AGENCY' ? 'Dirección de la agencia *' : 'Dirección completa *'">
+            <textarea formControlName="addressLine" required maxlength="500" rows="3" placeholder="Avenida, edificio, piso, urbanización..."></textarea>
+          </cx-input>
+          <cx-input label="Punto de referencia">
+            <input formControlName="reference" maxlength="255" placeholder="Ej. Frente a la estación del metro" />
+          </cx-input>
+          <div class="field-row">
+            <cx-input label="Ciudad">
+              <input formControlName="city" maxlength="100" placeholder="Ej. Caracas" />
+            </cx-input>
+            <cx-input label="Estado / Región">
+              <input formControlName="state" maxlength="100" placeholder="Ej. Miranda" />
+            </cx-input>
+          </div>
+          <cx-input label="Notas de entrega">
+            <textarea formControlName="deliveryNotes" maxlength="1000" rows="2" placeholder="Horario preferido o instrucciones para el repartidor"></textarea>
+          </cx-input>
+          <label class="switch-row">
+            <span>
+              <strong>Marcar como dirección principal (opcional)</strong>
+              <small>Se preselecciona al crear un nuevo pedido para este cliente.</small>
+            </span>
+            <input type="checkbox" role="switch" formControlName="isPrimary" />
+          </label>
+        </fieldset>
+        @if (subFormError()) {
+          <p class="error" role="alert">{{ subFormError() }}</p>
+        }
+      </form>
+    } @else if (state.kind === 'contact') {
+      <form id="contact-form" class="editor" [formGroup]="contactForm" (ngSubmit)="submitContact()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-input label="Nombre completo *">
+            <input data-drawer-focus formControlName="name" required maxlength="150" placeholder="Ej. Camila Mendoza" />
+          </cx-input>
+          <cx-input label="Relación o cargo">
+            <input formControlName="roleOrRelation" maxlength="80" placeholder="Ej. Hermana, Recepción, Compras" />
+          </cx-input>
+          <div class="field-row">
+            <cx-input label="WhatsApp">
+              <input type="tel" formControlName="whatsapp" maxlength="40" placeholder="+58 414 555 8810" />
+            </cx-input>
+            <cx-input label="Teléfono">
+              <input type="tel" formControlName="phone" maxlength="40" placeholder="+58 212 555 0100" />
+            </cx-input>
+          </div>
+          <cx-input label="Correo electrónico">
+            <input type="email" formControlName="email" maxlength="160" placeholder="contacto@correo.com" />
+          </cx-input>
+          <cx-input label="Observaciones">
+            <textarea formControlName="notes" maxlength="1000" rows="2" placeholder="Notas de recepción o disponibilidad"></textarea>
+          </cx-input>
+          <label class="switch-row">
+            <span>
+              <strong>Marcar como contacto principal (opcional)</strong>
+              <small>Se sugiere automáticamente en las entregas de este cliente.</small>
+            </span>
+            <input type="checkbox" role="switch" formControlName="isPrimary" />
+          </label>
+        </fieldset>
+        @if (subFormError()) {
+          <p class="error" role="alert">{{ subFormError() }}</p>
+        }
+      </form>
+    } @else {
+      <div class="editor">
+        <p>
+          {{
+            state.kind === 'address-status'
+              ? state.item.isActive
+                ? 'Esta dirección dejará de mostrarse para nuevos pedidos, conservando los snapshots históricos.'
+                : 'Esta dirección volverá a estar disponible para nuevos pedidos.'
+              : state.item.isActive
+                ? 'Este contacto dejará de mostrarse para nuevos pedidos, conservando los snapshots históricos.'
+                : 'Este contacto volverá a estar disponible para nuevos pedidos.'
+          }}
+        </p>
+        @if (subFormError()) {
+          <p class="error" role="alert">{{ subFormError() }}</p>
+        }
+      </div>
+    }
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (subEditor(); as state) {
+      @if (state.kind === 'address') {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="subEditor.set(null)">Cancelar</cx-button>
+        <cx-button type="submit" formId="address-form" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : state.item ? 'Guardar cambios' : 'Guardar dirección' }}
+        </cx-button>
+      } @else if (state.kind === 'contact') {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="subEditor.set(null)">Cancelar</cx-button>
+        <cx-button type="submit" formId="contact-form" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : state.item ? 'Guardar cambios' : 'Guardar contacto' }}
+        </cx-button>
+      } @else {
+        <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="subEditor.set(null)">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="primary"
+          [class.danger]="state.item.isActive"
+          [disabled]="saving()"
+          (click)="confirmSubStatus()"
+        >
+          {{ saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+        </button>
+      }
+    }
+  </div>
+</cx-drawer>

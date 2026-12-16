@@ -1,0 +1,52 @@
+.client-form-drawer { --cx-drawer-width: 520px; --cx-drawer-body-flex: 1; }
+input:not([type='checkbox']), select, textarea { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--cx-border); border-radius: 9px; background: #fff; color: #334155; font: inherit; box-sizing: border-box; }
+textarea { min-height: 80px; resize: vertical; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+.editor { display: grid; gap: 14px; }
+.editor-fields { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-error { margin-top: -8px; }
+.error { margin: 0; color: var(--cx-error); font-size: 12px; }
+
+.duplicate-alert {
+  padding: 12px;
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+  background: #fffbeb;
+  display: grid;
+  gap: 10px;
+}
+.duplicate-head { display: grid; gap: 2px; }
+.duplicate-head strong { font-size: 13px; color: #92400e; }
+.duplicate-head small { font-size: 12px; color: #78350f; }
+.duplicate-alert ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.duplicate-alert li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #fde68a;
+}
+.dup-main { display: grid; gap: 2px; }
+.dup-main a { font-size: 13px; font-weight: 700; color: var(--cx-primary); text-decoration: none; }
+.dup-main a:hover { text-decoration: underline; }
+.dup-meta { font-size: 12px; color: var(--cx-text-secondary); }
+.dup-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.drawer-actions { display: flex; justify-content: flex-end; gap: 10px; width: 100%; }
+.drawer-actions button.secondary,
+.drawer-actions button.primary {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drawer-actions button.secondary { border: 1px solid var(--cx-border); background: #fff; color: var(--cx-dark); }
+.drawer-actions button.primary.danger { border: 0; background: var(--cx-error); color: #fff; }
+
+@media (max-width: 600px) {
+  .field-row { grid-template-columns: 1fr; }
+}
