@@ -1,0 +1,100 @@
+<app-catalog-records-view
+  [page]="this"
+  title="Productos"
+  description="Administra artículos, servicios y sus modalidades de operación."
+  idPrefix="product"
+  [sortable]="true"
+  [breadcrumbItems]="breadcrumbs"
+  [showDescription]="false"
+  [alwaysShowActions]="true"
+  [editorReady]="!!options()"
+  [additionalColumns]="['Tipo', 'Abastecimiento', 'Control de inventario']"
+  [additionalFilters]="typeFilter"
+  [additionalCells]="productCells"
+  [additionalFields]="productEditor"
+/>
+
+<ng-template #typeFilter>
+  <select #filter aria-label="Filtrar por tipo" [value]="query().type ?? ''" [disabled]="saving()"
+    (change)="changeQuery({ type: filter.value || undefined, page: 1 })">
+    <option value="">Todos los tipos</option>
+    @for (type of productTypes | keyvalue; track type.key) {
+      <option [value]="type.key">{{ type.value }}</option>
+    }
+  </select>
+</ng-template>
+
+<ng-template #productCells let-item>
+  @let product = asProduct(item);
+  <td>{{ productTypes[product.type] }}</td>
+  <td>{{ supplyPreferences[product.supplyPreference] }}</td>
+  <td>{{ inventoryControls[product.inventoryControl] }}</td>
+</ng-template>
+
+<ng-template #productEditor>
+  <div class="product-fields" [formGroup]="productFields">
+    <label><span id="product-type-label">Tipo</span>
+      <select formControlName="type" aria-labelledby="product-type-label">
+        @for (type of productTypes | keyvalue; track type.key) {
+          <option [value]="type.key">{{ type.value }}</option>
+        }
+      </select>
+    </label>
+    @if (options(); as references) {
+      <label><span id="product-category-label">Categoría</span>
+        <select formControlName="categoryId" aria-labelledby="product-category-label">
+          <option value="">Sin categoría</option>
+          @if (detail()?.category; as category) {
+            @if (!category.isActive) { <option [value]="category.id">{{ category.name }} (inactiva)</option> }
+          }
+          @for (category of references.categories; track category.id) {
+            <option [value]="category.id">{{ category.name }} · {{ category.code }}</option>
+          }
+        </select>
+      </label>
+      <label><span id="product-base-unit-label">Unidad base *</span>
+        <select formControlName="baseUnitId" aria-labelledby="product-base-unit-label" required
+          [attr.aria-invalid]="productFields.controls.baseUnitId.touched && productFields.controls.baseUnitId.invalid ? 'true' : null"
+          [attr.aria-describedby]="productFields.controls.baseUnitId.touched && productFields.controls.baseUnitId.invalid ? 'product-base-unit-error' : null">
+          <option value="">Selecciona una unidad</option>
+          @if (detail()?.baseUnit; as unit) {
+            @if (!unit.isActive) { <option [value]="unit.id">{{ unit.name }} (inactiva)</option> }
+          }
+          @for (unit of references.units; track unit.id) {
+            <option [value]="unit.id">{{ unit.name }} ({{ unit.symbol }})</option>
+          }
+        </select>
+      </label>
+      @if (productFields.controls.baseUnitId.touched && productFields.controls.baseUnitId.invalid) {
+        <small id="product-base-unit-error" class="error" role="alert">Selecciona la unidad base.</small>
+      }
+    } @else if (optionError()) {
+      <p class="error" role="alert">No se pudieron cargar las categorías y unidades.</p>
+      <cx-button variant="secondary" (click)="retryOptions()">Volver a intentar</cx-button>
+    } @else {
+      <p role="status">Cargando categorías y unidades…</p>
+    }
+    <cx-input label="Material"><input formControlName="material" maxlength="100" /></cx-input>
+    <label><span id="product-supply-label">Abastecimiento preferido</span>
+      <select formControlName="supplyPreference" aria-labelledby="product-supply-label" aria-describedby="product-supply-hint">
+        @for (preference of supplyPreferences | keyvalue; track preference.key) {
+          <option [value]="preference.key">{{ preference.value }}</option>
+        }
+      </select>
+      <small id="product-supply-hint">Esta preferencia orienta el abastecimiento. Puedes guardar el producto sin existencias.</small>
+    </label>
+    <label><span id="product-inventory-label">Control de inventario</span>
+      <select formControlName="inventoryControl" aria-labelledby="product-inventory-label">
+        @for (control of inventoryControls | keyvalue; track control.key) {
+          <option [value]="control.key">{{ control.value }}</option>
+        }
+      </select>
+    </label>
+    <fieldset class="capabilities">
+      <legend>Capacidades</legend>
+      @for (capability of capabilities | keyvalue; track capability.key) {
+        <label><input type="checkbox" [formControlName]="capability.key" /> {{ capability.value }}</label>
+      }
+    </fieldset>
+  </div>
+</ng-template>

@@ -1,0 +1,33 @@
+<app-catalog-records-view [page]="this" title="Modalidades de entrega"
+  description="Configura las opciones de entrega disponibles para los pedidos de tu empresa."
+  idPrefix="delivery" [additionalColumns]="['Requisitos']" [additionalCells]="requirementsCell"
+  [additionalFields]="requirementsFields"
+  deactivationMessage="La modalidad dejará de estar disponible para nuevos pedidos y conservará sus referencias históricas." />
+
+<ng-template #requirementsCell let-item>
+  <td>
+    <div class="requirements">
+      @for (requirement of enabledRequirements(item); track requirement.key) {
+        <cx-badge tone="primary">{{ requirement.badge }}</cx-badge>
+      } @empty {
+        <span>—</span>
+      }
+    </div>
+  </td>
+</ng-template>
+
+<ng-template #requirementsFields>
+  <div class="requirement-options" [formGroup]="requirements">
+    @for (requirement of requirementFields; track requirement.key) {
+      <label class="requirement-option">
+        <span>
+          <strong [id]="'delivery-label-' + requirement.key">{{ requirement.label }}</strong>
+          <small [id]="'delivery-help-' + requirement.key">{{ requirement.description }}</small>
+        </span>
+        <input type="checkbox" role="switch" [formControlName]="requirement.key"
+          [attr.aria-labelledby]="'delivery-label-' + requirement.key"
+          [attr.aria-describedby]="'delivery-help-' + requirement.key" />
+      </label>
+    }
+  </div>
+</ng-template>

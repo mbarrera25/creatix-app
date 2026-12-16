@@ -1,0 +1,163 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Unidades de medida"
+  description="Administra las unidades estándar y comerciales y su equivalencia con la unidad base.">
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving()" (click)="openForm()"><span aria-hidden="true">＋</span> Nueva unidad</cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError() && !error()) { <p role="alert">{{ permissionError() }}</p> }
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen del catálogo de unidades">
+    <cx-stat-card class="compact-mobile" label="Total de unidades" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Unidades activas" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Unidades inactivas" tone="neutral" [value]="list.stats.inactive">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m6 18 12-12" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <div class="unit-filters">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #searchQuery type="search" aria-label="Buscar unidad" placeholder="Buscar por nombre, código o símbolo" maxlength="100"
+          [value]="query().search" [disabled]="saving()" (input)="search(searchQuery.value)" />
+      </label>
+      <select #dimensionFilter aria-label="Filtrar por magnitud" [value]="query().dimension" [disabled]="saving()" (change)="filterDimension(dimensionFilter.value)">
+        <option value="">Todas las magnitudes</option>
+        @for (dimension of dimensions; track dimension[0]) { <option [value]="dimension[0]">{{ dimension[1] }}</option> }
+      </select>
+      <select #originFilter aria-label="Filtrar por origen" [value]="query().origin" [disabled]="saving()" (change)="filterOrigin(originFilter.value)">
+        <option value="">Todos los orígenes</option><option value="STANDARD">Estándar</option><option value="COMPANY">Empresa</option>
+      </select>
+      <select #statusFilter aria-label="Filtrar por estado" [value]="query().status" [disabled]="saving()" (change)="filterStatus(statusFilter.value)">
+        <option value="">Todos los estados</option><option value="active">Activo</option><option value="inactive">Inactivo</option>
+      </select>
+    </div>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert"><cx-empty-state title="No se pudo mostrar el catálogo" [description]="error()" /></div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Unidades de medida">
+            <thead><tr>
+              <th scope="col" aria-sort="ascending">Unidad</th><th scope="col">Código / símbolo</th>
+              <th scope="col">Magnitud</th><th scope="col">Equivalencia base</th>
+              <th scope="col">Origen</th><th scope="col">Estado</th>
+              @if (canManage()) { <th scope="col" class="actions-column">Acciones</th> }
+            </tr></thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <th scope="row">
+                    <div class="unit-name">
+                      <span class="unit-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+                      </span>
+                      <strong>{{ item.name }}</strong>
+                    </div>
+                  </th>
+                  <td class="unit-code">{{ item.code }} <small>{{ item.symbol }}</small></td>
+                  <td>{{ dimensionLabels[item.dimension] }}</td>
+                  <td>
+                    @if (base(item.dimension); as unitBase) { {{ equivalence(item.symbol, item.conversionFactor, unitBase.symbol) }} }
+                  </td>
+                  <td><cx-badge [tone]="item.origin === 'STANDARD' ? 'info' : 'neutral'">{{ item.origin === 'STANDARD' ? 'Estándar' : 'Empresa' }}</cx-badge></td>
+                  <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                  @if (canManage()) {
+                    <td class="actions-column">
+                      @if (item.origin === 'COMPANY') {
+                        <cx-action-menu [menuId]="'unit-' + item.id" [label]="'Acciones de ' + item.name"
+                          [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                      } @else {
+                        <span class="read-only">Solo lectura</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state [title]="list.stats.total ? 'No hay unidades que coincidan' : 'Aún no hay unidades'"
+          [description]="list.stats.total ? 'Prueba con otra búsqueda o filtro.' : 'Las unidades de tu empresa aparecerán aquí.'" />
+      }
+      <cx-pagination label="Paginación de unidades" [page]="list.page" [totalPages]="list.totalPages" [summary]="summary()"
+        [busy]="loading() || saving()" (pageChange)="changeQuery({ page: $event })">
+        <label class="page-size">Por página
+          <select #pageSize [value]="query().pageSize" [disabled]="saving()" (change)="changePageSize(pageSize.value)">
+            <option value="10">10</option><option value="20">20</option><option value="50">50</option>
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando unidades" /></div>
+  }
+</cx-card>
+
+<aside class="notice catalog-notice">
+  <strong><span aria-hidden="true">ⓘ</span> Unidades compatibles</strong>
+  <p>Las conversiones se realizan entre unidades de la misma magnitud. Las unidades estándar son de solo lectura.</p>
+</aside>
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer [open]="!!editor()" [title]="title()" [centered]="editor()?.kind === 'status'" (closed)="close()">
+  @if (editor()?.kind === 'form') {
+    <span drawer-icon class="unit-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+    </span>
+  }
+  @if (editor(); as state) {
+    @if (state.kind === 'form') {
+      <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <p>Define una unidad comercial y su equivalencia con la unidad base.</p>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-input label="Nombre de la unidad *"><input data-drawer-focus formControlName="name" required maxlength="80" placeholder="Ej. Caja de 24"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? 'true' : null" /></cx-input>
+          <cx-input label="Código *"><input formControlName="code" required maxlength="20" placeholder="Ej. CX24"
+            [attr.aria-invalid]="form.controls.code.touched && form.controls.code.invalid ? 'true' : null" /></cx-input>
+          <cx-input label="Símbolo *"><input formControlName="symbol" required maxlength="15" placeholder="Ej. caja" /></cx-input>
+          <cx-select label="Magnitud *" formControlName="dimension">
+            @for (dimension of dimensions; track dimension[0]) { <option [value]="dimension[0]">{{ dimension[1] }}</option> }
+          </cx-select>
+          @if (selectedBase(); as unitBase) {
+            <p class="base-reference">Unidad base de referencia <strong>{{ unitBase.name }} ({{ unitBase.symbol }})</strong></p>
+          }
+          <cx-input label="Factor de conversión *"><input inputmode="decimal" formControlName="conversionFactor" maxlength="31" required
+            [attr.aria-invalid]="form.controls.conversionFactor.touched && form.controls.conversionFactor.invalid ? 'true' : null" /></cx-input>
+          <div class="notice" role="status">{{ preview() || 'Introduce un factor positivo.' }}</div>
+          <cx-input label="Descripción"><textarea formControlName="description" maxlength="500" placeholder="Descripción opcional"></textarea></cx-input>
+          <cx-select label="Estado" formControlName="isActive"><option value="true">Activo</option><option value="false">Inactivo</option></cx-select>
+        </fieldset>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <cx-button variant="secondary" [disabled]="saving()" (click)="close()">Cancelar</cx-button>
+          <cx-button type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar unidad' }}</cx-button>
+        </div>
+      </form>
+    } @else {
+      <form class="editor" (submit)="$event.preventDefault(); submit()">
+        <p>{{ state.item.isActive ? 'La unidad dejará de estar disponible para nuevas asociaciones y conservará sus referencias históricas.' : 'La unidad volverá a estar disponible para nuevas asociaciones.' }}</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="close()">{{ state.fields ? 'Volver a editar' : 'Cancelar' }}</button>
+          <button type="submit" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</cx-drawer>

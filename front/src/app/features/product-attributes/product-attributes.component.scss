@@ -1,0 +1,37 @@
+@use '../../shared/styles/catalog-page';
+@use '../../shared/styles/catalog-switch';
+
+cx-drawer { --cx-drawer-width: 470px }
+table { min-width: 680px }
+.attribute-name { display: flex; align-items: center; gap: 10px }
+.attribute-name small { margin-top: 3px; color: var(--cx-text-secondary); overflow-wrap: anywhere; max-width: 420px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.detail-link { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere }
+.detail-link:hover { color: var(--cx-primary); text-decoration: underline }
+.attribute-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: #f1eaff;
+  color: var(--cx-primary);
+  font-weight: 700;
+}
+.drawer-symbol { width: 42px; height: 42px }
+
+.variant-choice, .detail-fields { padding: 14px; border: 1px solid var(--cx-border); border-radius: 11px }
+.variant-choice { display: flex; align-items: center; justify-content: space-between; gap: 14px }
+.variant-choice input { @include catalog-switch.control }
+.variant-choice small { display: block; margin-top: 3px }
+.notice { padding: 14px; border: 1px solid #ede9fe; border-radius: 11px; background: #faf7ff; color: #6d28d9; font-size: 13px; line-height: 1.5 }
+.variant-info { margin-top: 16px }
+.variant-info p { margin: 3px 0 0 }
+.detail-fields { margin: 0; display: grid; gap: 12px; grid-template-columns: 1fr 1fr }
+.detail-fields dt { color: var(--cx-text-secondary); font-size: 12px }
+.detail-fields dd { margin: 4px 0 0; font-weight: 700; overflow-wrap: anywhere }
+.status-message.visible { position: fixed; z-index: 60; right: 16px; bottom: 100px; max-width: calc(100% - 32px); padding: 12px 16px; border-radius: 10px; background: var(--cx-dark); color: #fff }
+
+@media (max-width: 600px) {
+  cx-table-toolbar select { flex: 1 1 calc(50% - 5px); padding-inline: 9px; font-size: 13px }
+}

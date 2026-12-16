@@ -1,0 +1,117 @@
+﻿<div class="directory">
+  <aside class="sidebar">
+    <h1><ng-container *ngTemplateOutlet="icon; context: { $implicit: icons.gear }" />Configuración</h1>
+    <p>Personaliza y administra tu negocio.</p>
+    <div class="search">
+      <ng-container *ngTemplateOutlet="icon; context: { $implicit: icons.search }" />
+      <input #searchInput type="search" aria-label="Buscar configuraciones" placeholder="Buscar configuración…"
+        [value]="query()" (input)="search(searchInput.value)" />
+    </div>
+
+    <nav class="groups" aria-label="Grupos de configuración">
+      @for (group of groups(); track group.id) {
+        <button type="button" (click)="selectGroup(group)" [attr.aria-controls]="searching() ? null : 'settings-' + group.id"
+          [attr.aria-pressed]="!searching() && selected()?.id === group.id">
+          <ng-container *ngTemplateOutlet="icon; context: { $implicit: icons[group.icon] }" />
+          <span>{{ group.label }}</span>
+          <ng-container *ngTemplateOutlet="icon; context: { $implicit: icons.chevron }" />
+        </button>
+      }
+    </nav>
+  </aside>
+
+  <div class="content">
+    <cx-breadcrumb [items]="breadcrumbs()" />
+
+    @if (loading()) {
+      <p role="status">Cargando configuraciones…</p>
+    } @else {
+      @if (failed()) {
+        <div class="notice">
+          <p role="status">No se pudieron consultar los permisos de la empresa activa.</p>
+          <button type="button" (click)="retryAccess()">Reintentar</button>
+        </div>
+      }
+
+      @if (searching()) {
+        <h2 class="results-title">Resultados de búsqueda</h2>
+        <p class="result-status" role="status">{{ resultCount() === 1 ? '1 opción encontrada' : resultCount() + ' opciones encontradas' }}</p>
+        @for (group of results(); track group.id) {
+          <section class="result-group">
+            <h3>{{ group.title }}</h3>
+            <ng-container *ngTemplateOutlet="cards; context: { $implicit: group }" />
+          </section>
+        } @empty {
+          <cx-empty-state title="No encontramos configuraciones" description="Prueba con el nombre de un grupo o con otra palabra." />
+        }
+      } @else {
+        @for (group of groups(); track group.id) {
+          @let active = selected()?.id === group.id;
+          @let expanded = active && !mobileCollapsed();
+          <section class="group" [class.active]="active">
+            <h2 class="accordion-title">
+              <button type="button" [attr.aria-expanded]="expanded" [attr.aria-controls]="'settings-' + group.id"
+                (click)="selectGroup(group, true)">
+                <span class="group-icon"><ng-container *ngTemplateOutlet="icon; context: { $implicit: icons[group.icon] }" /></span>
+                <span class="group-copy">
+                  <strong>{{ group.title }}</strong>
+                  <small>{{ group.description }}</small>
+                  <span class="count">{{ group.options.length }} {{ group.options.length === 1 ? 'opción' : 'opciones' }}</span>
+                </span>
+                <span class="indicator"><ng-container *ngTemplateOutlet="icon; context: { $implicit: icons.chevron }" /></span>
+              </button>
+            </h2>
+
+            <div [id]="'settings-' + group.id" class="group-panel" [class.expanded]="expanded">
+              @if (active) {
+                <div class="hero">
+                  <div>
+                    <h2>{{ group.title }}</h2>
+                    <p>{{ group.description }}</p>
+                  </div>
+                  <svg class="illustration" viewBox="0 0 226 140" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="settings-art-purple" x2="1" y2="1">
+                        <stop stop-color="#c0a0ff" /><stop offset="1" stop-color="#7844e7" />
+                      </linearGradient>
+                    </defs>
+                    <ellipse cx="119" cy="76" rx="100" ry="56" fill="#f0e9ff" />
+                    <circle cx="34" cy="43" r="8" fill="#b5f4ed" />
+                    <circle cx="193" cy="105" r="7" fill="#d6bcff" />
+                    <path d="M183 24v16m-8-8h16M49 104v14m-7-7h14" stroke="#9f76f1" stroke-width="2" stroke-linecap="round" />
+                    <path d="m140 79 43-11 15 12v28l-43 10-15-12z" fill="#9be6de" />
+                    <path d="m155 90 43-10v28l-43 10z" fill="#53cfc3" />
+                    <rect x="69" y="36" width="94" height="75" rx="17" fill="#d7c5fc" transform="rotate(-12 116 74)" />
+                    <rect x="60" y="29" width="94" height="75" rx="17" fill="url(#settings-art-purple)" transform="rotate(-12 107 66)" />
+                    <svg x="85" y="44" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="white"
+                      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path [attr.d]="icons[group.icon]" />
+                    </svg>
+                  </svg>
+                </div>
+                <ng-container *ngTemplateOutlet="cards; context: { $implicit: group }" />
+              }
+            </div>
+          </section>
+        }
+      }
+    }
+  </div>
+</div>
+
+<ng-template #icon let-path>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path [attr.d]="path" />
+  </svg>
+</ng-template>
+
+<ng-template #cards let-group>
+  <div class="cards" [class.pair]="group.options.length === 2">
+    @for (option of group.options; track option.id) {
+      <cx-settings-card [title]="option.title" [description]="option.description" [route]="option.route">
+        <ng-container *ngTemplateOutlet="icon; context: { $implicit: iconPath(option.icon) }" />
+      </cx-settings-card>
+    }
+  </div>
+</ng-template>

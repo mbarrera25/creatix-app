@@ -1,0 +1,248 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header title="Plantillas empresariales"
+  description="Inicializa tus catálogos según la actividad comercial de tu empresa." />
+
+@if (permissionError()) { <p role="alert">{{ permissionError() }}</p> }
+@if (listError()) {
+  <div role="alert"><cx-empty-state title="No se pudieron consultar las plantillas" [description]="listError()" /></div>
+  <cx-button variant="secondary" (click)="loadTemplates()">Volver a intentar</cx-button>
+} @else if (templates(); as list) {
+  <section class="stats" aria-label="Resumen de plantillas">
+    <cx-stat-card class="compact-mobile uniform" label="Plantillas disponibles" [value]="list.stats.available">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Plantillas aplicadas" tone="success" [value]="list.stats.applied">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Aplicaciones realizadas" tone="neutral" [value]="list.stats.applications">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" /></svg>
+    </cx-stat-card>
+  </section>
+  <p class="notice">Puedes combinar plantillas y seleccionar los catálogos que necesitas.</p>
+  <h2>Plantillas disponibles</h2>
+  @if (list.items.length) {
+    <section class="cards" aria-label="Plantillas disponibles">
+      @for (card of list.items; track card.id) {
+        <cx-card>
+          <article class="template-card" [attr.aria-label]="card.name">
+            <div class="card-heading">
+              <span class="template-icon" aria-hidden="true">{{ icons[card.code] ?? '▤' }}</span>
+              <cx-badge [tone]="card.state === 'COMPLETE' ? 'success' : card.state === 'NOT_APPLIED' ? 'neutral' : 'warning'">
+                {{ states[card.state] }}
+              </cx-badge>
+            </div>
+            <h3>{{ card.name }}</h3>
+            <p>{{ card.description }}</p>
+            <small>{{ card.catalogTypes.length }} catálogos · {{ card.totalItems }} elementos</small>
+            <cx-button variant="secondary" (click)="openTemplate(card)">Ver contenido</cx-button>
+          </article>
+        </cx-card>
+      }
+    </section>
+  } @else {
+    <cx-empty-state title="No hay plantillas disponibles" />
+  }
+} @else {
+  <p role="status">Cargando plantillas…</p>
+}
+
+@if (templates()) {
+  <h2>Historial de aplicaciones</h2>
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #search type="search" aria-label="Buscar por plantilla o usuario" placeholder="Buscar plantilla o usuario…"
+          maxlength="100" [value]="query().search" (input)="filter({ search: search.value }, true)" />
+      </label>
+      <select #outcome aria-label="Filtrar por resultado" [value]="query().status" (change)="filter({ status: outcome.value })">
+        <option value="">Todos los resultados</option>
+        @for (result of resultOptions; track result[0]) { <option [value]="result[0]">{{ result[1] }}</option> }
+      </select>
+      <label class="date-filter">Desde <input #from type="date" [value]="query().from" (change)="filter({ from: from.value })" /></label>
+      <label class="date-filter">Hasta <input #to type="date" [value]="query().to" (change)="filter({ to: to.value })" /></label>
+      <cx-button variant="secondary" (click)="clearFilters()" [disabled]="!query().search && !query().status && !query().from && !query().to">
+        Limpiar filtros
+      </cx-button>
+    </cx-table-toolbar>
+    @if (historyError()) {
+      <div role="alert"><cx-empty-state title="No se pudo consultar el historial" [description]="historyError()" /></div>
+      <cx-button class="retry" variant="secondary" (click)="loadHistory()">Volver a intentar</cx-button>
+    } @else {
+      @if (historyLoading()) { <p class="progress" role="status">Consultando historial…</p> }
+      @if (history(); as list) {
+        <section [attr.aria-busy]="historyLoading()" aria-label="Resultados del historial">
+          @if (list.items.length) {
+            <cx-table><table>
+              <thead><tr>
+                <th scope="col">Plantilla</th><th scope="col">Fecha</th><th scope="col">Usuario</th>
+                <th scope="col">Creados</th><th scope="col">Omitidos</th><th scope="col">Resultado</th>
+                <th scope="col" class="actions-column">Acciones</th>
+              </tr></thead>
+              <tbody>
+                @for (row of list.items; track row.id) {
+                  <tr>
+                    <th scope="row"><strong>{{ row.templateName }}</strong></th>
+                    <td class="date">{{ row.startedAt | date:'dd/MM/yyyy HH:mm':'-0400' }}</td>
+                    <td>{{ row.requestedByName }}</td><td>{{ row.createdItems }}</td><td>{{ row.skippedItems }}</td>
+                    <td><cx-badge [tone]="row.status === 'FAILED' ? 'error' : row.status === 'APPLIED' ? 'success' : row.status === 'APPLIED_WITH_CONFLICTS' ? 'warning' : 'neutral'">
+                      {{ resultLabels[row.status] }}
+                    </cx-badge></td>
+                    <td class="actions-column"><cx-action-menu [menuId]="'template-application-' + row.id"
+                      [label]="'Acciones de ' + row.templateName" [actions]="actions" (selected)="openApplication(row)" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table></cx-table>
+          } @else {
+            <cx-empty-state [title]="query().search || query().status || query().from || query().to
+              ? 'No hay aplicaciones que coincidan' : 'Aún no hay aplicaciones'"
+              description="Los resultados de las aplicaciones confirmadas aparecerán aquí." />
+          }
+          <cx-pagination label="Paginación de aplicaciones" [page]="list.page" [totalPages]="list.totalPages"
+            [summary]="historySummary()" [busy]="historyLoading()" (pageChange)="filter({ page: $event })">
+            <label class="page-size">Por página
+              <select #pageSize [value]="query().pageSize" (change)="filter({ pageSize: +pageSize.value })">
+                @for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }
+              </select>
+            </label>
+          </cx-pagination>
+        </section>
+      }
+    }
+  </cx-card>
+}
+
+<div role="status" class="status-message" [class.visible]="feedback()">{{ feedback() }}</div>
+
+@let panel = drawer();
+<cx-drawer [open]="!!panel" [centered]="confirm()" [title]="confirm() ? 'Confirmar aplicación'
+  : panel && panel.kind === 'template' ? panel.card.name : 'Detalle de la aplicación'" (closed)="close()">
+  @if (panel && panel.kind === 'template') {
+    @if (confirm()) {
+      <div class="editor">
+        <p>¿Deseas aplicar {{ panel.card.name }} a los catálogos seleccionados?</p>
+        @if (preview(); as summary) {
+          <p>{{ summary.newItems }} nuevos, {{ summary.existingItems + summary.provisionedItems }} conservados y {{ summary.conflictingItems }} conflictos que se omitirán.</p>
+        }
+        @if (saving()) { <p role="status">Aplicando plantilla…</p> }
+      </div>
+    } @else if (panel.detail; as detail) {
+      <div class="editor">
+        <p>{{ detail.description }}</p>
+        <p>Versión {{ detail.version }}</p>
+        @if (!canManage() && !permissionError()) { <p>Acceso de solo lectura. Puedes consultar el contenido y previsualizarlo.</p> }
+        <div class="card-heading">
+          <h3>Contenido</h3>
+          <button type="button" class="secondary" data-drawer-focus (click)="toggleAll()">
+            {{ selected().length === groups().length ? 'Deseleccionar todo' : 'Seleccionar todo' }}
+          </button>
+        </div>
+        @for (group of groups(); track group.type) {
+          <div class="group">
+            <label>
+              <input type="checkbox" #choice [checked]="selected().includes(group.type)" (change)="toggle(group.type, choice.checked)" />
+              {{ catalogLabels[group.type] }} <small>{{ group.items.length }} elementos</small>
+            </label>
+            <details>
+              <summary tabindex="0">Ver valores</summary>
+              <ul>
+                @for (item of group.items; track item.stableItemKey) {
+                  <li>
+                    <strong>{{ item.itemData.name }}</strong> <small>{{ item.itemData.code }}</small>
+                    @if (item.itemData.type; as type) { <small> · {{ types[type] ?? type }}</small> }
+                    @if (item.itemData.standard) { <small> · Unidad estándar</small> }
+                    @if (item.itemData.symbol) { <small> · {{ item.itemData.symbol }}</small> }
+                    @if (item.itemData.requiresAddress) { <small> · Requiere dirección</small> }
+                    @if (item.itemData.tones; as tones) { <small> · {{ tones.join(', ') }}</small> }
+                    @if (item.dependencyKey; as key) { <small class="block">Requiere {{ key.split(':').at(-1) }}</small> }
+                    @if (planByKey().get(item.stableItemKey); as itemPlan) {
+                      <small class="block" [class.error]="itemPlan.status === 'CONFLICT' || itemPlan.status === 'DEPENDENCY'">
+                        {{ itemStates[itemPlan.status] }}{{ itemPlan.targetName && itemPlan.targetName !== itemPlan.name ? ' · ' + itemPlan.targetName : '' }}
+                        {{ itemPlan.isActive === false ? ' · Inactivo' : '' }} {{ itemPlan.message }}
+                      </small>
+                    }
+                  </li>
+                }
+              </ul>
+            </details>
+          </div>
+        }
+        @for (reference of detail.references | keyvalue; track reference.key) {
+          <details class="group">
+            <summary tabindex="0">{{ reference.key }} · contenido referencial</summary>
+            <p>Este catálogo aún no está disponible en Creatix.</p>
+            <ul>@for (name of reference.value; track name) { <li>{{ name }}</li> }</ul>
+          </details>
+        }
+        <h3>Resumen de aplicación</h3>
+        @if (previewLoading()) { <p role="status">Calculando previsualización…</p> }
+        @if (!selected().length) { <p>Selecciona al menos un catálogo para previsualizarlo.</p> }
+        @if (preview(); as summary) {
+          <dl class="counts" aria-live="polite">
+            <div><dt>Total seleccionado</dt><dd>{{ summary.totalItems }}</dd></div>
+            <div><dt>Nuevos registros</dt><dd>{{ summary.newItems }}</dd></div>
+            <div><dt>Registros existentes</dt><dd>{{ summary.existingItems }}</dd></div>
+            <div><dt>Ya aprovisionados</dt><dd>{{ summary.provisionedItems }}</dd></div>
+            <div><dt>Conflictos</dt><dd>{{ summary.conflictingItems }}</dd></div>
+            <div><dt>Dependencias pendientes</dt><dd>{{ summary.pendingDependencies.length }}</dd></div>
+          </dl>
+          @if (summary.conflictingItems || summary.pendingDependencies.length) {
+            <ul class="issues" aria-label="Conflictos y dependencias">
+              @for (item of summary.items; track item.stableItemKey) {
+                @if (item.status === 'CONFLICT' || item.status === 'DEPENDENCY') { <li><strong>{{ item.name }}</strong> · {{ item.message }}</li> }
+              }
+            </ul>
+          }
+        }
+        <p class="notice">Los registros personalizados de tu empresa no serán sobrescritos. Las monedas y configuraciones financieras no serán modificadas.</p>
+      </div>
+    } @else if (!drawerError()) { <p role="status">Cargando contenido…</p> }
+  } @else if (panel && panel.kind === 'application') {
+    @if (panel.detail; as result) {
+      <div class="editor">
+        <h3>{{ result.templateName }} · Versión {{ result.templateVersion }}</h3>
+        <p>{{ result.startedAt | date:'dd/MM/yyyy HH:mm':'-0400' }} · {{ result.requestedByName }}</p>
+        <p>@for (catalog of result.selectedCatalogs; track catalog; let last = $last) {
+          {{ catalogLabels[catalog] }}{{ last ? '' : ', ' }}
+        }</p>
+        <div><cx-badge [tone]="result.status === 'FAILED' ? 'error' : 'info'">{{ resultLabels[result.status] }}</cx-badge></div>
+        <dl class="counts">
+          <div><dt>Creados</dt><dd>{{ result.createdItems }}</dd></div>
+          <div><dt>Conservados / omitidos</dt><dd>{{ result.skippedItems }}</dd></div>
+          <div><dt>Conflictos</dt><dd>{{ result.conflictingItems }}</dd></div>
+        </dl>
+        @if (result.resultDetail.error) { <p role="alert" class="error">{{ result.resultDetail.error }}</p> }
+        @if (result.resultDetail.items.length) {
+          <ul class="application-items">
+            @for (item of result.resultDetail.items; track item.stableItemKey) {
+              <li><strong>{{ item.name }}</strong>
+                <small>{{ catalogLabels[item.catalogType] }} · {{ itemStates[item.status] }}{{ item.isActive === false ? ' · Inactivo' : '' }}</small>
+                @if (item.targetName && item.targetName !== item.name) { <small>Registro conservado · {{ item.targetName }}</small> }
+                @if (item.message) { <small>{{ item.message }}</small> }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    } @else if (!drawerError()) { <p role="status">Cargando aplicación…</p> }
+  }
+  @if (drawerError()) {
+    <p role="alert" class="error">{{ drawerError() }}</p>
+    @if (panel && panel.kind === 'template') {
+      <cx-button variant="secondary" (click)="openTemplate(panel.card)">Volver a cargar la plantilla</cx-button>
+    } @else if (panel && panel.kind === 'application') {
+      <cx-button variant="secondary" (click)="openApplication(panel.row)">Volver a intentar</cx-button>
+    }
+  }
+  <div drawer-footer class="drawer-actions">
+    <button type="button" class="secondary" [disabled]="saving()" (click)="close()">{{ panel && panel.kind === 'application' ? 'Cerrar' : 'Cancelar' }}</button>
+    @if (panel && panel.kind === 'template') {
+      @if (confirm()) {
+        <button type="button" class="primary" [disabled]="!canApply()" (click)="apply()">{{ saving() ? 'Aplicando…' : 'Confirmar aplicación' }}</button>
+      } @else {
+        <button type="button" class="primary" [disabled]="!canApply()" (click)="confirm.set(true)">Aplicar plantilla</button>
+      }
+    }
+  </div>
+</cx-drawer>

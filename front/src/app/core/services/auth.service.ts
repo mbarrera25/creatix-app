@@ -1,0 +1,104 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+interface AuthResult {
+  accessToken: string;
+  refreshToken: string;
+  user: { firstName: string; lastName: string; email: string };
+  tenant: { id: string; name: string; slug: string } | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  readonly user = signal<AuthResult['user'] | null>(this.restoreUser());
+  readonly tenant = signal<AuthResult['tenant']>(this.restoreTenant());
+
+  isAuthenticated() {
+    return !!localStorage.getItem('creatix_session');
+  }
+
+  async login(email: string, password: string) {
+    try {
+      const result = await firstValueFrom(this.http.post<AuthResult>('http://localhost:3000/api/auth/login', {
+        email,
+        password,
+      }));
+      this.save(result);
+      return;
+    } catch {
+      throw new Error('Correo o contraseña incorrectos');
+    }
+  }
+
+  logout() {
+    localStorage.removeItem('creatix_session');
+    this.user.set(null);
+    this.tenant.set(null);
+    void this.router.navigate(['/login']);
+  }
+
+  private save(result: AuthResult) {
+    localStorage.setItem('creatix_session', JSON.stringify(result));
+    this.user.set(result.user);
+    this.tenant.set(result.tenant);
+  }
+
+  private restoreUser(): AuthResult['user'] | null {
+    try {
+      return JSON.parse(localStorage.getItem('creatix_session') ?? 'null')?.user ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private restoreTenant(): AuthResult['tenant'] {
+    try {
+      return JSON.parse(localStorage.getItem('creatix_session') ?? 'null')?.tenant ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  getAccessToken(): string | null {
+    try {
+      return JSON.parse(localStorage.getItem('creatix_session') ?? 'null')?.accessToken ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async switchTenant(tenantId: string) {
+    const result = await firstValueFrom(this.http.post<AuthResult>('http://localhost:3000/api/auth/switch-tenant', { tenantId }, {
+      headers: { Authorization: `Bearer ${this.getAccessToken()}` },
+    }));
+    this.save(result);
+  }
+
+  async updateProfile(dto: { firstName?: string; lastName?: string; password?: string }) {
+    const result = await firstValueFrom(this.http.patch<{ id: string; email: string; firstName: string; lastName: string | null }>(
+      'http://localhost:3000/api/auth/profile',
+      dto,
+      { headers: { Authorization: `Bearer ${this.getAccessToken()}` } },
+    ));
+    const session = JSON.parse(localStorage.getItem('creatix_session') ?? '{}');
+    localStorage.setItem('creatix_session', JSON.stringify({ ...session, user: result }));
+    this.user.set({ firstName: result.firstName, lastName: result.lastName ?? '', email: result.email });
+  }
+
+  updateTenantName(name: string) {
+    const current = this.tenant();
+    if (!current) return;
+    const updated = { ...current, name };
+    this.tenant.set(updated);
+    try {
+      const session = JSON.parse(localStorage.getItem('creatix_session') ?? '{}');
+      localStorage.setItem('creatix_session', JSON.stringify({ ...session, tenant: updated }));
+    } catch {
+      return;
+    }
+  }
+}

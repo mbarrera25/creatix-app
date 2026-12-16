@@ -1,0 +1,19 @@
+@use '../../shared/styles/catalog-page';
+
+.category { display: flex; align-items: center; gap: 10px }
+.category.child { padding-left: 25px }
+.category strong { overflow-wrap: anywhere }
+.category small { display: block; margin-top: 3px; color: var(--cx-text-secondary) }
+.category-icon, .expand { display: grid; place-items: center; flex-shrink: 0 }
+.category-icon { width: 34px; height: 34px; border-radius: 8px; background: #f1eaff; color: var(--cx-primary) }
+.child .category-icon { width: 28px; height: 28px; background: #f1f5f9; color: #64748b }
+.child .category-icon svg { width: 16px; height: 16px }
+.expand, .expand-space { width: 32px; height: 36px; flex-shrink: 0 }
+.expand { border: 0; border-radius: 8px; background: #fff; color: #64748b }
+.expand:hover { background: #f5f3ff }
+
+.note { margin: 14px 0 0; font-size: 12px; color: var(--cx-text-secondary) }
+.catalog-note { padding: 13px; border: 1px solid #ede9fe; border-radius: 12px; background: #faf7ff }
+.catalog-note strong { color: #6d28d9 }
+.feedback { position: fixed; z-index: 60; right: 16px; bottom: 100px; max-width: calc(100% - 32px) }
+.feedback.visible { padding: 12px 16px; border-radius: 10px; background: var(--cx-dark); color: #fff }

@@ -1,0 +1,84 @@
+:host {
+  display: block;
+  max-width: 1150px;
+  margin-inline: auto;
+}
+
+svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.primary, .secondary {
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--cx-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.secondary { border-color: var(--cx-border); background: #fff; color: #475569 }
+.danger { background: #b91c1c }
+.retry { display: block; margin: 0 auto 20px }
+button:disabled { opacity: .5; cursor: not-allowed }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: 2px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1 1 180px;
+}
+
+.search svg { position: absolute; left: 12px; color: var(--cx-text-secondary); pointer-events: none }
+.search input { width: 100%; padding-left: 38px }
+
+input, select, textarea {
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--cx-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+}
+
+table { width: 100%; min-width: 600px; border-collapse: collapse; text-align: left; font-size: 13px }
+thead th { padding: 13px; background: #fafafd; color: var(--cx-text-secondary); font-size: 12px }
+tbody th, td { padding: 11px 13px; border-top: 1px solid #f0f0f5 }
+tbody th { font-weight: 400 }
+.actions-column { width: 90px; text-align: center }
+
+.summary { display: flex; justify-content: space-between; gap: 10px; padding: 14px; border-top: 1px solid #f0f0f5; font-size: 12px }
+.summary, .editor p, .editor small { color: var(--cx-text-secondary) }
+
+.editor { display: grid; gap: 15px }
+.editor p { margin: 0; line-height: 1.5 }
+.editor small { font-weight: 400 }
+.editor textarea { min-height: 80px; resize: vertical }
+.editor .error { color: #b91c1c }
+.drawer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px }
+
+@media (max-width: 600px) {
+  .stats { gap: 7px }
+  .search { flex-basis: 100% }
+}

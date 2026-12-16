@@ -1,0 +1,29 @@
+@use '../../shared/styles/catalog-switch';
+
+.type-field { display: grid; gap: 8px; color: var(--cx-dark); font-weight: 700 }
+select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--cx-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+}
+select:disabled { background: #f1f5f9; color: #475569 }
+input:focus-visible, select:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px }
+.type-error, .type-help { display: block; margin-top: -8px }
+.type-error { color: #b91c1c }
+.observations-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--cx-border);
+  border-radius: 9px;
+}
+.observations-option input { @include catalog-switch.control }
+.observations-option small { display: block; margin-top: 3px }
+.reason-type, .observations { padding: 11px 13px; border-top: 1px solid #f0f0f5 }

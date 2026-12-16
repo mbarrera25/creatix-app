@@ -1,0 +1,299 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Tasas de cambio"
+  description="Consulta tasas vigentes, registra tasas y revisa el historial de tu empresa.">
+  <div class="header-actions">
+    @if (indicators()) {
+      <cx-button variant="secondary" [disabled]="saving()" (click)="openSettings()">Configuración</cx-button>
+    }
+    @if (canManage()) {
+      <cx-button variant="secondary" [disabled]="saving() || !canSync()" (click)="openConfirm()">Actualizar ahora</cx-button>
+      <cx-button [disabled]="saving() || enabled().length < 2" (click)="openNew()">Nueva tasa</cx-button>
+    }
+  </div>
+</cx-page-header>
+
+@if (permissionError()) { <p role="alert">{{ permissionError() }}</p> }
+@if (summaryError()) {
+  <p role="alert">{{ summaryError() }} <button class="secondary" type="button" (click)="loadIndicators()">Reintentar indicadores</button></p>
+}
+@if (indicators(); as data) {
+  <section class="stats" aria-label="Resumen de tasas">
+    <cx-stat-card class="compact-mobile uniform" label="Modo de sincronización" [value]="modes[data.mode]" tone="info">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m-4 0a7 7 0 0 1 12-5l3 5m-16 0 3 5a7 7 0 0 0 12-5"/></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Última actualización" [value]="data.lastRun ? formatDate(data.lastRun.finishedAt) : 'Pendiente'">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Pares con tasa vigente" [value]="data.currentPairs" tone="success">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-3-3M20 16H5l3 3"/></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Errores de sincronización" [value]="data.lastRun?.errors ?? 0">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 16H3L12 4Zm0 6v4m0 3h.01"/></svg>
+    </cx-stat-card>
+  </section>
+  @if (data.lastRun; as run) {
+    @if (run.errors) {
+      <p class="notice" role="status">{{ runs[run.status] }}.
+        @for (result of run.results; track result.pair) {
+          @if (result.error) { <span>{{ result.pair }} · {{ errorReason(result.error) }}.</span> }
+        }
+      </p>
+    }
+  }
+  <section aria-labelledby="current-rates-title">
+    <h2 id="current-rates-title">Tasas vigentes de proveedores</h2>
+    <div class="current-rates">
+      @for (pair of data.currentRates; track pair.key) {
+        <cx-card>
+          <div class="rate-card">
+            <div class="rate-heading">
+              <strong>{{ pair.key.replace('/', ' → ') }}</strong>
+              <cx-badge [tone]="pair.provider === 'BCV' ? 'info' : 'neutral'">{{ providers[pair.provider] }}</cx-badge>
+            </div>
+            @if (pair.rate; as rate) {
+              <p class="published-rate">{{ rate.rate | exchangeRateDisplay }}</p>
+              <small>Vigencia {{ formatDate(rate.effectiveAt) }}</small>
+              <small>Captura {{ formatDate(rate.capturedAt) }}</small>
+              <button class="rate-link" type="button" (click)="openDetail(rate.id)">Ver detalle</button>
+            } @else {
+              <p class="no-rate">Tasa no disponible</p>
+              <small>{{ pair.enabled ? 'Par configurado' : 'Sin sincronización configurada' }}</small>
+            }
+            @if (pair.provider === 'BINANCE_P2P') { <small>Referencia de mercado P2P</small> }
+          </div>
+        </cx-card>
+      }
+    </div>
+  </section>
+  @if (canManage() && enabled().length < 2) {
+    <p class="notice">Habilita al menos dos monedas en Configuración → Catálogos → Monedas para registrar una tasa.</p>
+  }
+}
+
+<h2 id="history-title">Historial de tasas</h2>
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+      <input #search type="search" aria-label="Buscar tasas" placeholder="Buscar par, proveedor o referencia…"
+        maxlength="100" [value]="query().search" (input)="changeQuery({search: search.value}, true)" />
+    </label>
+    <select #source aria-label="Filtrar moneda origen" [value]="query().sourceCurrencyId"
+      (change)="changeQuery({sourceCurrencyId: source.value})">
+      <option value="">Moneda origen</option>
+      @for (currency of currencies(); track currency.id) { <option [value]="currency.id">{{ currency.code }}</option> }
+    </select>
+    <select #target aria-label="Filtrar moneda destino" [value]="query().targetCurrencyId"
+      (change)="changeQuery({targetCurrencyId: target.value})">
+      <option value="">Moneda destino</option>
+      @for (currency of currencies(); track currency.id) { <option [value]="currency.id">{{ currency.code }}</option> }
+    </select>
+    <select #provider aria-label="Filtrar proveedor" [value]="query().provider" (change)="changeQuery({provider: provider.value})">
+      <option value="">Todos los proveedores</option>
+      @for (option of providerOptions; track option) { <option [value]="option">{{ providers[option] }}</option> }
+    </select>
+    <select #capture aria-label="Filtrar captura" [value]="query().captureMethod" (change)="changeQuery({captureMethod: capture.value})">
+      <option value="">Toda captura</option><option value="MANUAL">Manual</option><option value="AUTOMATIC">Automática</option>
+    </select>
+    <select #status aria-label="Filtrar estado" [value]="query().status" (change)="changeQuery({status: status.value})">
+      <option value="">Todos los estados</option><option value="current">Vigente</option>
+      <option value="historical">Histórica</option><option value="scheduled">Programada</option>
+    </select>
+    <label class="date-filter">Desde <input #from type="date" [value]="query().from" (change)="setDate('from', from.value)" /></label>
+    <label class="date-filter">Hasta <input #to type="date" [value]="query().to" (change)="setDate('to', to.value)" /></label>
+    <select #sort aria-label="Ordenar historial" [value]="query().sort" (change)="changeQuery({sort: sort.value})">
+      <option value="-effectiveAt">Vigencia más reciente</option><option value="effectiveAt">Vigencia más antigua</option>
+      <option value="-createdAt">Registro más reciente</option><option value="createdAt">Registro más antiguo</option>
+      <option value="-rate">Tasa de mayor a menor</option><option value="rate">Tasa de menor a mayor</option>
+      <option value="pair">Par de A a Z</option><option value="-pair">Par de Z a A</option>
+    </select>
+    <cx-button variant="secondary" (click)="clearQuery()">Limpiar filtros</cx-button>
+  </cx-table-toolbar>
+  @if (listError()) {
+    <div role="alert"><cx-empty-state title="No se pudo consultar el historial" [description]="listError()" /></div>
+    <cx-button variant="secondary" class="retry" (click)="loadList()">Volver a intentar</cx-button>
+  } @else {
+    @if (loading()) { <p class="loading" role="status">Consultando historial…</p> }
+    @if (rates(); as result) {
+      <div [attr.aria-busy]="loading()">
+        @if (result.items.length) {
+          <cx-table>
+            <table aria-labelledby="history-title">
+              <thead><tr>
+                <th scope="col">Par monetario</th><th scope="col">Tasa</th><th scope="col">Proveedor</th>
+                <th scope="col">Captura</th><th scope="col">Vigencia</th><th scope="col">Registro</th>
+                <th scope="col">Estado</th><th scope="col" class="actions-column">Acciones</th>
+              </tr></thead>
+              <tbody>
+                @for (item of result.items; track item.id) {
+                  <tr>
+                    <th scope="row"><strong>{{ item.sourceCode }} → {{ item.targetCode }}</strong></th>
+                    <td class="amount">{{ item.rate | exchangeRateDisplay }}</td>
+                    <td>{{ providers[item.provider] }}</td>
+                    <td>{{ methods[item.captureMethod] }}</td>
+                    <td>{{ formatDate(item.effectiveAt) }}</td>
+                    <td>{{ formatDate(item.createdAt) }}</td>
+                    <td><cx-badge [tone]="item.status === 'current' ? 'success' : item.status === 'scheduled' ? 'info' : 'neutral'">{{ states[item.status] }}</cx-badge></td>
+                    <td class="actions-column"><cx-action-menu [menuId]="'rate-' + item.id"
+                      [label]="'Acciones de ' + item.sourceCode + '/' + item.targetCode"
+                      [actions]="actions(item)" (selected)="selectAction($event, item)" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        } @else {
+          <cx-empty-state title="No hay tasas en este listado" description="Puedes ajustar los filtros o registrar una tasa cuando tengas dos monedas habilitadas." />
+        }
+        <cx-pagination label="Paginación de tasas" [page]="result.page" [totalPages]="result.totalPages"
+          [summary]="result.total === 1 ? '1 tasa' : result.total + ' tasas'" [busy]="loading()" (pageChange)="changeQuery({page: $event})">
+          <label class="page-size">Por página
+            <select #size [value]="query().pageSize" (change)="changeQuery({pageSize: +size.value})">
+              <option value="10">10</option><option value="20">20</option><option value="50">50</option>
+            </select>
+          </label>
+        </cx-pagination>
+      </div>
+    }
+  }
+</cx-card>
+
+<div class="toast" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+<cx-drawer [open]="!!drawer()" [title]="title()" [centered]="drawer() === 'confirm'" (closed)="close()">
+  @switch (drawer()) {
+    @case ('new') {
+      <form id="rate-new" class="editor" (ngSubmit)="submit()">
+        <label class="field">Moneda origen
+          <select name="sourceCurrencyId" [ngModel]="draft().sourceCurrencyId" (ngModelChange)="updateDraft({sourceCurrencyId: $event})" required data-drawer-focus>
+            <option value="">Selecciona una moneda</option>
+            @for (currency of enabled(); track currency.id) { <option [value]="currency.id" [disabled]="currency.id === draft().targetCurrencyId">{{ currency.code }} · {{ currency.name }}</option> }
+          </select>
+        </label>
+        <label class="field">Moneda destino
+          <select name="targetCurrencyId" [ngModel]="draft().targetCurrencyId" (ngModelChange)="updateDraft({targetCurrencyId: $event})" required>
+            <option value="">Selecciona una moneda</option>
+            @for (currency of enabled(); track currency.id) { <option [value]="currency.id" [disabled]="currency.id === draft().sourceCurrencyId">{{ currency.code }} · {{ currency.name }}</option> }
+          </select>
+        </label>
+        <label class="field">Tasa
+          <input name="rate" type="text" inputmode="decimal" [ngModel]="draft().rate"
+            (ngModelChange)="updateDraft({rate: $event.replace(',', '.')})" maxlength="31" required />
+          <small>Hasta ocho decimales.</small>
+        </label>
+        <label class="field">Fecha y hora de vigencia
+          <input name="effectiveAt" type="datetime-local" [ngModel]="draft().effectiveAt"
+            (ngModelChange)="updateDraft({effectiveAt: $event})" required />
+          <small>America/Caracas</small>
+        </label>
+        <label class="field">Fuente
+          <select name="rateProvider" [ngModel]="draft().provider" (ngModelChange)="updateDraft({provider: $event})">
+            @for (option of providerOptions; track option) { <option [value]="option">{{ providers[option] }}</option> }
+          </select>
+        </label>
+        <label class="field">Referencia
+          <input name="sourceReference" maxlength="250" [ngModel]="draft().sourceReference" (ngModelChange)="updateDraft({sourceReference: $event})" />
+        </label>
+        <label class="field">Observaciones
+          <textarea name="notes" maxlength="1000" [ngModel]="draft().notes" (ngModelChange)="updateDraft({notes: $event})"></textarea>
+        </label>
+        @if (draft().sourceCurrencyId && draft().targetCurrencyId) {
+          <div class="preview" role="status">
+            @if (draft().rate | exchangeRateDisplay; as formatted) {
+              <strong>1 {{ currencyCode(draft().sourceCurrencyId) }} = {{ formatted }} {{ currencyCode(draft().targetCurrencyId) }}</strong>
+            }
+            <p>
+              Última tasa vigente de {{ providers[draft().provider] }} ·
+              @let rates = preview();
+              @if (!rates) { Consultando… }
+              @else if (rates === 'error') { No fue posible consultar la tasa vigente. }
+              @else if (!rates.manual && !rates.automatic) { Tasa no disponible. }
+              @else {
+                @if (rates.manual; as manual) { {{ manual | exchangeRateDisplay }} · captura manual }
+                @if (rates.manual && rates.automatic) { / }
+                @if (rates.automatic; as automatic) { {{ automatic | exchangeRateDisplay }} · captura automática }
+              }
+            </p>
+          </div>
+        }
+      </form>
+    }
+    @case ('settings') {
+      @if (settings(); as config) {
+        <form class="editor" id="rate-settings" (ngSubmit)="submit()">
+          <label class="field">Modo de sincronización
+            <select name="mode" [disabled]="!canManage()" [ngModel]="draftMode()" (ngModelChange)="draftMode.set($event)" data-drawer-focus>
+              <option value="MANUAL">Manual</option><option value="AUTOMATIC">Automático</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>Pares para sincronizar</legend>
+            @for (pair of config.pairs; track pair.key) {
+              <label class="pair-option">
+                <input type="checkbox" [checked]="draftPairs().includes(pair.key)"
+                  [disabled]="!canManage() || (!pair.eligible && !draftPairs().includes(pair.key))"
+                  (change)="changePair(pair.key, $any($event.target).checked)" />
+                <span><strong>{{ pair.key.replace('/', ' → ') }}</strong> · {{ providers[pair.provider] }}
+                  @if (!pair.eligible) { <small>Habilita ambas monedas para sincronizar.</small> }
+                  @if (pair.lastResult; as result) {
+                    <small>{{ pairStates[result.status] }} · {{ formatDate(result.queriedAt) }}
+                      @if (result.error) { · {{ errorReason(result.error) }} }
+                    </small>
+                  } @else { <small>Sin consultas</small> }
+                </span>
+              </label>
+            }
+          </fieldset>
+          <div class="preview">
+            <strong>Horario programado</strong>
+            <p>{{ formatDays(config.schedule.days) }} · {{ config.schedule.times.join(', ') }}</p>
+            <p>{{ config.schedule.timeZone }} @if (!config.schedule.enabled){ · Programación pausada }</p>
+            <p>Última ejecución · {{ formatDate(config.lastRun?.finishedAt) }}
+              @if (config.lastRun; as run) { · {{ runs[run.status] }} }
+            </p>
+          </div>
+        </form>
+      } @else if (!drawerError()) { <p role="status">Consultando configuración…</p> }
+    }
+    @case ('detail') {
+      @if (detail(); as item) {
+        <dl class="rate-detail">
+          <dt>Par monetario</dt><dd>{{ item.sourceCode }} → {{ item.targetCode }}</dd>
+          <dt>Tasa</dt><dd class="amount">{{ item.rate | exchangeRateDisplay }}</dd>
+          <dt>Estado</dt><dd>{{ states[item.status] }}</dd>
+          <dt>Proveedor</dt><dd>{{ providers[item.provider] }}</dd>
+          <dt>Método de captura</dt><dd>{{ methods[item.captureMethod] }}</dd>
+          <dt>Vigencia</dt><dd>{{ formatDate(item.effectiveAt) }}</dd>
+          <dt>Captura</dt><dd>{{ formatDate(item.capturedAt) }}</dd>
+          <dt>Registro</dt><dd>{{ formatDate(item.createdAt) }}</dd>
+          <dt>Referencia de origen</dt><dd>{{ item.sourceReference ?? '—' }}</dd>
+          <dt>Lectura del proveedor</dt><dd>{{ item.readingId ?? '—' }}</dd>
+          @if (item.metadata?.['validPrices']; as count) {
+            <dt>Muestra P2P</dt><dd>{{ count }} de {{ item.metadata?.['rows'] }} precios solicitados</dd>
+            <dt>Consulta</dt><dd>{{ item.metadata?.['tradeType'] }} · página {{ item.metadata?.['page'] }}</dd>
+          }
+          <dt>Autor del registro</dt><dd>{{ item.createdBy ?? (item.captureMethod === 'AUTOMATIC' ? 'Sincronización de proveedores' : 'Usuario no disponible') }}</dd>
+          <dt>Observaciones</dt><dd>{{ item.notes ?? '—' }}</dd>
+        </dl>
+      } @else if (!drawerError()) { <p role="status">Consultando tasa…</p> }
+    }
+    @case ('confirm') {
+      <p>Consulta los proveedores de los pares configurados para esta empresa.</p>
+      @if (saving()) { <p role="status">Consultando proveedores…</p> }
+    }
+  }
+  @if (drawerError()) { <p class="form-error" role="alert">{{ drawerError() }}</p> }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="close()">
+      {{ drawer() === 'detail' || (drawer() === 'settings' && !canManage()) ? 'Cerrar' : 'Cancelar' }}
+    </cx-button>
+    @if (drawer() === 'new') {
+      <cx-button [disabled]="saving() || !canSaveRate()" (click)="submit()">Guardar</cx-button>
+    }
+    @if (drawer() === 'settings' && settings() && canManage()) {
+      <cx-button [disabled]="saving() || (draftMode() === 'AUTOMATIC' && !draftPairs().length)" (click)="submit()">Guardar</cx-button>
+    }
+    @if (drawer() === 'confirm') {
+      <cx-button [disabled]="saving()" (click)="submit()">Actualizar tasas</cx-button>
+    }
+  </div>
+</cx-drawer>

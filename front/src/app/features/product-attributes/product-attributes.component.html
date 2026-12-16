@@ -1,0 +1,205 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Atributos" description="Define las características y variantes de tus productos.">
+  @if (canManage()) {
+    <button type="button" class="primary" [disabled]="saving()" (click)="openForm()">
+      <span aria-hidden="true">＋</span> Nuevo atributo
+    </button>
+  }
+</cx-page-header>
+
+@if (loading()) {
+  <cx-card><cx-empty-state title="Cargando atributos" /></cx-card>
+} @else if (error()) {
+  <cx-card>
+    <cx-empty-state title="No se pudo mostrar el catálogo" [description]="error()" />
+    <button type="button" class="secondary retry" (click)="retry()">Volver a intentar</button>
+  </cx-card>
+} @else {
+  <section class="stats" aria-label="Resumen de atributos">
+    <cx-stat-card class="compact-mobile" label="Total de atributos" [value]="counts().total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><ng-container [ngTemplateOutlet]="sliders" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Permiten generar variantes" tone="info" [value]="counts().variants">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Atributos activos" tone="success" [value]="counts().active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+    </cx-stat-card>
+  </section>
+
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #query type="search" aria-label="Buscar atributo" placeholder="Buscar atributo..."
+          [value]="search()" (input)="changeFilter('search', query.value)" />
+      </label>
+      <select #type aria-label="Filtrar por tipo" [value]="typeFilter()" (change)="changeFilter('type', type.value)">
+        <option value="">Todos los tipos</option>
+        @for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+      </select>
+      <select #status aria-label="Filtrar por estado" [value]="statusFilter()" (change)="changeFilter('status', status.value)">
+        <option value="">Todos los estados</option>
+        <option value="active">Activo</option>
+        <option value="inactive">Inactivo</option>
+      </select>
+      <select #usage aria-label="Filtrar por uso" [value]="variantFilter()" (change)="changeFilter('variant', usage.value)">
+        <option value="">Todos los usos</option>
+        <option value="descriptive">Descriptivo</option>
+        <option value="variants">Genera variantes</option>
+      </select>
+    </cx-table-toolbar>
+
+    @if (visible().length) {
+      <cx-table>
+        <table aria-label="Atributos de productos">
+          <thead>
+            <tr>
+              <th scope="col">Atributo</th><th scope="col">Código</th><th scope="col">Tipo</th>
+              <th scope="col">Permite variantes</th><th scope="col">Estado</th>
+              @if (hasActions()) { <th scope="col" class="actions-column">Acciones</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of visible(); track item.id) {
+              <tr>
+                <th scope="row">
+                  <div class="attribute-name">
+                    <span class="attribute-icon" aria-hidden="true">{{ typeSymbols[item.type] }}</span>
+                    <div>
+                      <button class="detail-link" type="button" (click)="openDetail(item)">{{ item.name }}</button>
+                      @if (item.description) { <small>{{ item.description }}</small> }
+                    </div>
+                  </div>
+                </th>
+                <td>{{ item.code }}</td>
+                <td><cx-badge tone="neutral">{{ labels[item.type] }}</cx-badge></td>
+                <td><cx-badge [tone]="item.generatesVariants ? 'primary' : 'neutral'">
+                  @if (item.generatesVariants) { <span aria-hidden="true">✓&nbsp;</span> Sí } @else { No }
+                </cx-badge></td>
+                <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                @if (hasActions()) {
+                  <td class="actions-column">
+                    @if (hasRowActions(item)) {
+                      <cx-action-menu [menuId]="'attribute-' + item.id" [label]="'Acciones de ' + item.name"
+                        [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </cx-table>
+    } @else {
+      <cx-empty-state [title]="counts().total ? 'No hay atributos que coincidan' : 'Aún no hay atributos'"
+        [description]="counts().total ? 'Prueba con otra búsqueda o filtro.' : 'Los atributos que se creen aparecerán aquí.'" />
+    }
+    @if (pages() > 1) {
+      <cx-pagination [page]="page()" [totalPages]="pages()" [summary]="summary()" (pageChange)="page.set($event)" />
+    } @else {
+      <div class="summary"><span aria-live="polite">{{ summary() }}</span><span>Catálogo de productos</span></div>
+    }
+  </cx-card>
+  <aside class="notice variant-info">
+    <strong>¿Qué son los atributos de variante?</strong>
+    <p>Permiten diferenciar versiones de un producto, como tallas, colores o acabados. Las variantes se crean al configurar cada producto.</p>
+  </aside>
+}
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<ng-template #sliders>
+  <svg:path d="M4 6h16M4 12h16M4 18h16" />
+  <svg:circle cx="8" cy="6" r="2" fill="white" />
+  <svg:circle cx="15" cy="12" r="2" fill="white" />
+  <svg:circle cx="10" cy="18" r="2" fill="white" />
+</ng-template>
+
+<cx-drawer [open]="!!editor()" [title]="title()" [centered]="editor()?.kind === 'status'" (closed)="close()">
+  @if (editor()?.kind !== 'status') {
+    <span drawer-icon class="attribute-icon drawer-symbol">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><ng-container [ngTemplateOutlet]="sliders" /></svg>
+    </span>
+  }
+  @if (editor(); as selected) {
+    @if (selected.kind === 'form') {
+      <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <p>Configura una característica reutilizable para tus productos.</p>
+        <cx-input label="Nombre del atributo *">
+          <input data-drawer-focus formControlName="name" required maxlength="80" placeholder="Ej. Talla" />
+        </cx-input>
+        <cx-input label="Código *">
+          <input formControlName="code" required maxlength="20" placeholder="Ej. TALLA" />
+        </cx-input>
+        <cx-input label="Tipo de dato *">
+          <select formControlName="type" aria-label="Tipo de dato" aria-describedby="attribute-type-hint">
+            @for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+          </select>
+          <small id="attribute-type-hint">{{ typeHints[selectedType()] }}</small>
+        </cx-input>
+        @if (selectedType() === 'MEASURE') {
+          @if (selected.item?.unit && !selected.item?.unitOfMeasureId) {
+            <p>Unidad histórica «{{ selected.item?.unit }}». Selecciona la unidad activa correspondiente.</p>
+          }
+          <app-unit-of-measure-picker [selectedId]="selectedUnitId()" [selectedLabel]="selectedUnitLabel()"
+            [disabled]="saving()" (selected)="selectUnit($event)" />
+        }
+        <cx-input label="Descripción">
+          <textarea formControlName="description" maxlength="500" placeholder="Describe el propósito del atributo..."></textarea>
+        </cx-input>
+        <label class="variant-choice">
+          <span><strong id="attribute-variant-label">Permite generar variantes</strong>
+            <small id="variant-description">Diferencia versiones de un producto, como tallas, colores o acabados.</small>
+          </span>
+          <input type="checkbox" role="switch" formControlName="generatesVariants"
+            aria-labelledby="attribute-variant-label" aria-describedby="variant-description" />
+        </label>
+        @if (generatesVariants()) {
+          <div class="notice">Podrás usar este atributo para generar variantes al configurar cada producto.</div>
+        }
+        <cx-input label="Estado">
+          <select formControlName="isActive"><option value="true">Activo</option><option value="false">Inactivo</option></select>
+        </cx-input>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+          <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar atributo' }}</button>
+        </div>
+      </form>
+    } @else if (selected.kind === 'detail') {
+      <div class="editor">
+        @if (selected.item.description) { <p>{{ selected.item.description }}</p> }
+        <dl class="detail-fields">
+          <div><dt>Código</dt><dd>{{ selected.item.code }}</dd></div>
+          <div><dt>Tipo de dato</dt><dd>{{ labels[selected.item.type] }}</dd></div>
+          @if (selected.item.unit) {
+            <div><dt>Unidad de medida</dt><dd>{{ selected.item.unit }} @if (!selected.item.unitOfMeasureId) { (pendiente de vincular) }</dd></div>
+          }
+          <div><dt>Permite generar variantes</dt><dd>{{ selected.item.generatesVariants ? 'Sí' : 'No' }}</dd></div>
+          <div>
+            <dt>Estado</dt>
+            <dd><cx-badge [tone]="selected.item.isActive ? 'success' : 'neutral'">{{ selected.item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></dd>
+          </div>
+        </dl>
+        @if (selected.item.type === 'SELECT') {
+          <button class="secondary" type="button" (click)="selectAction('values', selected.item)">Administrar valores</button>
+        }
+        @if (selected.item.type === 'COLOR') {
+          <button class="secondary" type="button" (click)="selectAction('colors', selected.item)">Consultar catálogo de colores</button>
+        }
+      </div>
+    } @else {
+      <form class="editor" (submit)="$event.preventDefault(); submit()">
+        <p>{{ selected.item.isActive ? 'El atributo quedará inactivo y conservará sus referencias históricas.' : 'El atributo volverá a estar activo.' }}</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button data-drawer-focus type="button" class="secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+          <button type="submit" class="primary" [class.danger]="selected.item.isActive" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : selected.item.isActive ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</cx-drawer>

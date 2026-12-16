@@ -1,0 +1,153 @@
+@let model = page();
+@let showActions = model.canManage() || alwaysShowActions();
+<cx-breadcrumb [items]="breadcrumbs()" />
+<cx-page-header class="stack-on-mobile" [title]="title()"
+  [description]="description()">
+  @if (model.canManage()) {
+    <cx-button [disabled]="model.loading() || model.saving()" (click)="model.openForm()"><span aria-hidden="true">＋</span> {{ model.createLabel }}</cx-button>
+  }
+</cx-page-header>
+
+@if (model.permissionError() && !model.error()) { <p role="alert">{{ model.permissionError() }}</p> }
+@if (model.result(); as list) {
+  <section class="stats" [attr.aria-label]="'Resumen del catálogo de ' + model.labels.plural">
+    <cx-stat-card class="compact-mobile uniform" [label]="'Total de ' + model.labels.plural" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" [label]="model.activeLabel + 's'" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" [label]="'In' + model.activeLabel.toLowerCase() + 's'" tone="neutral" [value]="list.stats.inactive">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m6 18 12-12" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input #searchQuery type="search" [attr.aria-label]="'Buscar ' + model.labels.singular" placeholder="Buscar por nombre o código..." maxlength="100"
+        [value]="model.query().search" [disabled]="model.saving()" (input)="model.search(searchQuery.value)" />
+    </label>
+    <select #statusFilter aria-label="Filtrar por estado" [value]="model.query().status" [disabled]="model.saving()" (change)="model.filterStatus(statusFilter.value)">
+      <option value="">Todos los estados</option><option value="active">{{ model.activeLabel + 's' }}</option><option value="inactive">{{ 'In' + model.activeLabel.toLowerCase() + 's' }}</option>
+    </select>
+    @if (additionalFilters(); as filters) { <ng-container [ngTemplateOutlet]="filters" /> }
+    <cx-button variant="secondary" [disabled]="model.saving() || (!model.query().search && !model.query().status && !model.query().type)"
+      (click)="model.clearFilters()">Limpiar filtros</cx-button>
+  </cx-table-toolbar>
+
+  @if (model.error()) {
+    <div role="alert"><cx-empty-state title="No se pudo mostrar el catálogo" [description]="model.error()" /></div>
+    <cx-button class="retry" variant="secondary" (click)="model.load()">Volver a intentar</cx-button>
+  } @else if (model.result(); as list) {
+    @if (model.loading()) { <p class="loading" role="status">Consultando {{ model.labels.plural }}…</p> }
+    <div [attr.aria-busy]="model.loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table [attr.aria-label]="title()">
+            <thead><tr>
+              <th scope="col">Código</th>
+              <th scope="col" [attr.aria-sort]="model.query().sort === '-name' ? 'descending' : 'ascending'">
+                @if (sortable()) {
+                  <button type="button" class="sort-name" [disabled]="model.loading() || model.saving()"
+                    (click)="model.changeQuery({ sort: model.query().sort === '-name' ? 'name' : '-name', page: 1 })">
+                    Nombre <span aria-hidden="true">{{ model.query().sort === '-name' ? '↓' : '↑' }}</span>
+                  </button>
+                } @else { Nombre }
+              </th>
+              @if (showDescription()) { <th scope="col">Descripción</th> }
+              @for (column of additionalColumns(); track column) { <th scope="col">{{ column }}</th> }
+              <th scope="col">Estado</th>
+              @if (showActions) { <th scope="col" class="actions-column">Acciones</th> }
+            </tr></thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <td class="record-code">{{ item.code }}</td>
+                  <th scope="row"><strong>{{ item.name }}</strong></th>
+                  @if (showDescription()) { <td class="description">{{ item.description || '—' }}</td> }
+                  @if (additionalCells(); as cells) {
+                    <ng-container [ngTemplateOutlet]="cells" [ngTemplateOutletContext]="{ $implicit: item }" />
+                  }
+                  <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? model.activeLabel : 'In' + model.activeLabel.toLowerCase() }}</cx-badge></td>
+                  @if (showActions) {
+                    <td class="actions-column">
+                      <cx-action-menu [menuId]="idPrefix() + '-' + item.id" [label]="'Acciones de ' + item.name"
+                        [actions]="model.actions(item)" (selected)="model.selectAction($event, item)" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state [title]="list.stats.total ? 'No hay ' + model.labels.plural + ' que coincidan' : 'Aún no hay ' + model.labels.plural"
+          [description]="list.stats.total ? 'Prueba con otra búsqueda o filtro.' : 'Los registros de tu empresa aparecerán aquí.'" />
+      }
+      <cx-pagination [label]="'Paginación de ' + model.labels.plural" [page]="list.page" [totalPages]="list.totalPages" [summary]="model.summary()"
+        [busy]="model.loading() || model.saving()" (pageChange)="model.changeQuery({ page: $event })">
+        <label class="page-size">Por página
+          <select #pageSize [value]="model.query().pageSize" [disabled]="model.saving()" (change)="model.changePageSize(pageSize.value)">
+            @for (size of model.pageSizes; track size) { <option [value]="size">{{ size }}</option> }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state [title]="'Cargando ' + model.labels.plural" /></div>
+  }
+</cx-card>
+
+<div class="status-message" role="status" [class.visible]="model.feedback()">{{ model.feedback() }}</div>
+
+<cx-drawer [open]="!!model.editor()" [title]="model.title()" [centered]="model.editor()?.kind === 'status'"
+  [class.catalog-form-drawer]="model.editor()?.kind === 'form'" (closed)="model.close()">
+  @if (model.editor(); as state) {
+    @if (state.kind === 'form') {
+      <form [id]="idPrefix() + '-form'" class="editor" [formGroup]="model.form" (ngSubmit)="model.submit()" novalidate>
+        <fieldset class="editor-fields" [disabled]="model.saving()">
+          <cx-input label="Código *"><input formControlName="code" required [maxlength]="model.limits.code"
+            data-drawer-focus (input)="model.clearConflict('code')" [attr.aria-invalid]="model.fieldError('code') ? 'true' : null"
+            [attr.aria-describedby]="model.fieldError('code') ? idPrefix() + '-code-error' : null" /></cx-input>
+          @if (model.fieldError('code'); as message) { <small class="error field-error" [id]="idPrefix() + '-code-error'" role="alert">{{ message }}</small> }
+          <cx-input label="Nombre *"><input formControlName="name" required [maxlength]="model.limits.name"
+            (input)="model.clearConflict('name')" [attr.aria-invalid]="model.fieldError('name') ? 'true' : null"
+            [attr.aria-describedby]="model.fieldError('name') ? idPrefix() + '-name-error' : null" /></cx-input>
+          @if (model.fieldError('name'); as message) { <small class="error field-error" [id]="idPrefix() + '-name-error'" role="alert">{{ message }}</small> }
+          <cx-input label="Descripción"><textarea formControlName="description" [maxlength]="model.limits.description" placeholder="Descripción opcional"
+            [attr.aria-invalid]="model.fieldError('description') ? 'true' : null"
+            [attr.aria-describedby]="model.fieldError('description') ? idPrefix() + '-description-error' : null"></textarea></cx-input>
+          @if (model.fieldError('description'); as message) { <small class="error field-error" [id]="idPrefix() + '-description-error'" role="alert">{{ message }}</small> }
+          @if (additionalFields(); as editorFields) {
+            <ng-container [ngTemplateOutlet]="editorFields" [ngTemplateOutletContext]="{ $implicit: state.item }" />
+          }
+          <cx-select label="Estado" formControlName="isActive"><option value="true">{{ model.activeLabel }}</option><option value="false">{{ 'In' + model.activeLabel.toLowerCase() }}</option></cx-select>
+        </fieldset>
+        @if (model.formError() && !model.conflict() && !model.form.invalid) { <p class="error" role="alert">{{ model.formError() }}</p> }
+      </form>
+    } @else {
+      <div class="editor">
+        <p>{{ state.item.isActive ? deactivationMessage() : 'El registro volverá a estar disponible para nuevas operaciones.' }}</p>
+        @if (model.formError()) { <p class="error" role="alert">{{ model.formError() }}</p> }
+      </div>
+    }
+  }
+  <div drawer-footer class="drawer-actions">
+    @if (model.editor(); as state) {
+      @if (state.kind === 'form') {
+        <cx-button variant="secondary" [disabled]="model.saving()" (click)="model.close()">Cancelar</cx-button>
+        <cx-button type="submit" [formId]="idPrefix() + '-form'" [disabled]="model.saving() || !editorReady()">
+          {{ model.saving() ? 'Guardando…' : state.item ? 'Guardar cambios' : 'Guardar' }}
+        </cx-button>
+      } @else {
+        <button type="button" class="secondary" data-drawer-focus [disabled]="model.saving()" (click)="model.close()">{{ state.fields ? 'Volver a editar' : 'Cancelar' }}</button>
+        <button type="button" class="primary" [class.danger]="state.item.isActive" [disabled]="model.saving()" (click)="model.submit()">
+          {{ model.saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+        </button>
+      }
+    }
+  </div>
+</cx-drawer>

@@ -1,0 +1,197 @@
+<section aria-label="Componentes del kit">
+  <header class="heading">
+    <div><h2>Componentes</h2>
+      @if (kit()) { <p>Composición del kit comercial</p> }
+    </div>
+    @if (canManage() && activeKit()) {
+      <cx-button [disabled]="loading() || saving()" (click)="open({ kind: 'create' })">Agregar componente</cx-button>
+    }
+  </header>
+
+  @if (result(); as list) {
+    @if (kit() || list.stats.total) {
+      <div class="stats">
+        <cx-stat-card class="compact-mobile uniform" label="Componentes" [value]="list.stats.total" />
+        <cx-stat-card class="compact-mobile uniform" label="Activos" tone="success" [value]="list.stats.active" />
+        <cx-stat-card class="compact-mobile uniform" label="Inactivos" tone="neutral" [value]="list.stats.inactive" />
+      </div>
+    }
+  }
+
+  <cx-card>
+    @if (error()) {
+      <div role="alert"><cx-empty-state title="No se pudieron mostrar los componentes" [description]="error()" /></div>
+      <div class="retry"><cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button></div>
+    } @else if (result(); as list) {
+      @if (kit() || list.stats.total) {
+        <cx-table-toolbar>
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+            <input #term type="search" aria-label="Buscar componentes" placeholder="Buscar por producto, código o variante…"
+              maxlength="100" [value]="query().search" (input)="search(term.value)" />
+          </label>
+          <select #filter aria-label="Filtrar componentes por estado" [value]="query().status"
+            (change)="changeQuery({ status: filter.value, page: 1 })">
+            <option value="">Todos los estados</option><option value="active">Activos</option><option value="inactive">Inactivos</option>
+          </select>
+          <cx-button variant="secondary" [disabled]="!query().search && !query().status"
+            (click)="changeQuery({ search: '', status: '', page: 1 })">Limpiar filtros</cx-button>
+        </cx-table-toolbar>
+        @if (loading()) { <p class="progress" role="status">Consultando componentes…</p> }
+        <div [attr.aria-busy]="loading()">
+          @if (list.items.length) {
+            <cx-table>
+              <table aria-label="Componentes del kit">
+                <thead><tr>
+                  <th scope="col" [attr.aria-sort]="query().sort === 'name' ? 'ascending' : 'descending'">
+                    <button type="button" class="sort" (click)="changeQuery({ sort: query().sort === 'name' ? '-name' : 'name', page: 1 })">
+                      Producto / variante <span aria-hidden="true">{{ query().sort === 'name' ? '↑' : '↓' }}</span>
+                    </button>
+                  </th>
+                  <th scope="col">Cantidad</th><th scope="col">Unidad</th><th scope="col">Estado</th>
+                  @if (canManage()) { <th scope="col" class="actions-column">Acciones</th> }
+                </tr></thead>
+                <tbody>
+                  @for (item of list.items; track item.id) {
+                    <tr>
+                      <th scope="row"><strong>{{ item.componentName }}</strong><small>{{ item.componentCode }} @if (item.variantLabel) { · {{ item.variantLabel }} }</small></th>
+                      <td>{{ decimal(item.quantity) }}</td>
+                      <td>{{ item.unitName }} ({{ item.unitSymbol }})</td>
+                      <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                      @if (canManage()) {
+                        <td class="actions-column">
+                          @if (actions(item).length) {
+                            <cx-action-menu [menuId]="'component-' + item.id" [label]="'Acciones de ' + item.componentName"
+                              [actions]="actions(item)" (selected)="act($event, item)" />
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          } @else {
+            <cx-empty-state title="No hay componentes que coincidan"
+              [description]="query().search || query().status ? 'Prueba con otra búsqueda o filtro.' : 'La composición del kit está vacía.'" />
+          }
+          <cx-pagination label="Paginación de componentes" [page]="list.page" [totalPages]="list.totalPages"
+            [summary]="list.total === 1 ? '1 componente' : list.total + ' componentes'" [busy]="loading() || saving()"
+            (pageChange)="changeQuery({ page: $event })">
+            <label class="page-size">Por página
+              <select #size aria-label="Componentes por página" [value]="query().pageSize" (change)="changeQuery({ pageSize: +size.value, page: 1 })">
+                <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+              </select>
+            </label>
+          </cx-pagination>
+        </div>
+      } @else {
+        <cx-empty-state title="Composición disponible para kits" description="El tipo Kit permite asociar productos o variantes." />
+      }
+    } @else {
+      <div role="status"><cx-empty-state title="Cargando componentes…" /></div>
+    }
+  </cx-card>
+</section>
+<div role="status" class="toast" [class.visible]="feedback()">{{ feedback() }}</div>
+
+@let state = drawer();
+<cx-drawer [open]="!!state" [title]="title()" [centered]="state?.kind === 'status'" (closed)="close()">
+  @if (state && (state.kind === 'create' || state.kind === 'edit')) {
+    <div class="editor">
+      @if (state.kind === 'create') {
+        <label>Buscar producto del componente
+          <input #candidate type="search" data-drawer-focus maxlength="100" [value]="candidateSearch()"
+            [disabled]="saving()" (input)="searchCandidates(candidate.value)" />
+        </label>
+        @if (candidatesError()) {
+          <p class="error" role="alert">{{ candidatesError() }}</p>
+          <cx-button variant="secondary" (click)="loadCandidates(1)">Reintentar productos</cx-button>
+        }
+        @if (candidatesLoading()) { <p role="status">Consultando productos…</p> }
+        @if (candidates(); as data) {
+          <label>Producto del componente
+            <select #target [value]="selected()?.id ?? ''" [disabled]="saving() || candidatesLoading()" (change)="selectTarget(target.value)">
+              <option value="">Selecciona un producto</option>
+              @if (selectedOutsidePage(); as current) { <option [value]="current.id">{{ current.label }}</option> }
+              @for (item of data.items; track item.id) { <option [value]="item.id">{{ item.name }} · {{ item.code }}</option> }
+            </select>
+          </label>
+          @if (data.totalPages > 1) {
+            <cx-pagination label="Paginación de productos del componente" [page]="data.page" [totalPages]="data.totalPages"
+              [busy]="candidatesLoading() || saving()" (pageChange)="loadCandidates($event)" />
+          } @else if (!data.items.length && !candidatesLoading()) {
+            <p>No hay otros productos activos para esta búsqueda.</p>
+          }
+        }
+        @if (selected()) {
+          @if (variantsLoading()) { <p role="status">Consultando variantes…</p> }
+          @if (variantsError()) {
+            <p class="error" role="alert">{{ variantsError() }}</p>
+            <cx-button variant="secondary" (click)="loadVariants(1)">Reintentar variantes</cx-button>
+          }
+          @if (variants(); as data) {
+            <label>Variante del componente
+              <select #choice [value]="variant()?.id ?? ''" [disabled]="saving() || variantsLoading()" (change)="selectVariant(choice.value)">
+                <option value="">Producto sin variante específica</option>
+                @if (variantOutsidePage(); as current) { <option [value]="current.id">{{ current.label }}</option> }
+                @for (item of data.items; track item.id) { <option [value]="item.id">{{ item.label }}</option> }
+              </select>
+            </label>
+            @if (data.totalPages > 1) {
+              <cx-pagination label="Paginación de variantes del componente" [page]="data.page" [totalPages]="data.totalPages"
+                [busy]="variantsLoading() || saving()" (pageChange)="loadVariants($event)" />
+            }
+          }
+        }
+      } @else if (state.kind === 'edit') {
+        <p><strong>{{ state.item.componentName }}</strong> @if (state.item.variantLabel) { · {{ state.item.variantLabel }} }</p>
+      }
+      @if (unitsLoading()) { <p role="status">Consultando unidades…</p> }
+      @if (units(); as available) {
+        <label>Unidad
+          <select #unit [value]="chosenUnit()?.id ?? ''" [disabled]="saving() || !available.length" (change)="unitId.set(unit.value)">
+            <option value="">Selecciona una unidad</option>
+            @for (item of available; track item.id) {
+              <option [value]="item.id">{{ item.name }} ({{ item.symbol }}){{ item.equivalenceId ? '' : ' · Unidad base' }}</option>
+            }
+          </select>
+        </label>
+        @if (!available.length) { <p>El componente requiere una unidad base activa.</p> }
+        @if (state.kind === 'edit' && !chosenUnit() && available.length) { <p>Selecciona una unidad disponible para sustituir la anterior.</p> }
+        @if (chosenUnit(); as unit) {
+          @if (unit.equivalenceId) { <p>Factor de Consumo {{ decimal(unit.factor) }}{{ unit.allowsFractional ? '' : ' · Solo cantidades enteras' }}</p> }
+        }
+      }
+      @if (state.kind === 'edit' || selected()) {
+        <label>Cantidad
+          <input #amount type="text" inputmode="decimal" maxlength="31" [value]="quantity()" [disabled]="saving()"
+            [attr.data-drawer-focus]="state.kind === 'edit' ? '' : null" (input)="quantity.set(amount.value)" />
+        </label>
+      }
+    </div>
+  } @else if (state && state.kind === 'status') {
+    <p><strong>{{ state.item.componentName }}</strong> @if (state.item.variantLabel) { · {{ state.item.variantLabel }} }</p>
+    <p>{{ state.item.isActive ? 'Se conservará la composición histórica.' : 'Se volverán a validar el producto, la variante, la unidad y los ciclos.' }}</p>
+  }
+  @if (formError()) {
+    <p class="error" role="alert">{{ formError() }}</p>
+    @if (state && state.kind === 'edit' && !units() && !unitsLoading()) {
+      <cx-button variant="secondary" (click)="loadUnits(state.item.componentProductId)">Reintentar unidades</cx-button>
+    } @else if (state && state.kind === 'create' && !units() && !unitsLoading()) {
+      @if (selected(); as target) {
+        <cx-button variant="secondary" (click)="loadUnits(target.id)">Reintentar unidades</cx-button>
+      }
+    }
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="close()">Cancelar</cx-button>
+    @if (state && (state.kind === 'create' || state.kind === 'edit')) {
+      <cx-button [disabled]="saving() || !ready()" (click)="submit()">Guardar componente</cx-button>
+    } @else if (state && state.kind === 'status') {
+      <button type="button" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()" (click)="submit()">
+        {{ state.item.isActive ? 'Desactivar' : 'Activar' }}
+      </button>
+    }
+  </div>
+</cx-drawer>

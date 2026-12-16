@@ -1,0 +1,158 @@
+<section aria-label="Variantes">
+  <header class="heading">
+    <div>
+      <h2>Variantes</h2>
+      @if (result(); as list) {
+        <p>{{ list.mode === 'SIMPLE' ? 'Producto simple' : 'Producto con variantes' }}</p>
+      }
+    </div>
+    @if (canManage()) {
+      <div class="drawer-actions">
+        <cx-button variant="secondary" [disabled]="loading() || saving()" (click)="open('generate')">Generar variantes</cx-button>
+        <cx-button [disabled]="loading() || saving()" (click)="open('create')">Nueva variante</cx-button>
+      </div>
+    }
+  </header>
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #term type="search" aria-label="Buscar variantes" placeholder="Buscar por atributo o valor…"
+          maxlength="100" [value]="query().search" (input)="search(term.value)" />
+      </label>
+      <select #filter aria-label="Filtrar variantes por estado" [value]="query().status"
+        (change)="changeQuery({ status: filter.value, page: 1 })">
+        <option value="">Todos los estados</option><option value="active">Activas</option><option value="inactive">Inactivas</option>
+      </select>
+      <cx-button variant="secondary" [disabled]="!query().search && !query().status"
+        (click)="changeQuery({ search: '', status: '', page: 1 })">Limpiar filtros</cx-button>
+    </cx-table-toolbar>
+    @if (error()) {
+      <div role="alert"><cx-empty-state title="No se pudieron mostrar las variantes" [description]="error()" /></div>
+      <div class="retry"><cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button></div>
+    } @else if (result(); as list) {
+      @if (loading()) { <p class="progress" role="status">Consultando variantes…</p> }
+      <div [attr.aria-busy]="loading()">
+        @if (list.items.length) {
+          <cx-table>
+            <table aria-label="Variantes">
+              <thead><tr>
+                <th scope="col" [attr.aria-sort]="query().sort === 'name' ? 'ascending' : 'descending'">
+                  <button type="button" class="sort" (click)="changeQuery({ sort: query().sort === 'name' ? '-name' : 'name', page: 1 })">
+                    Combinación <span aria-hidden="true">{{ query().sort === 'name' ? '↑' : '↓' }}</span>
+                  </button>
+                </th>
+                <th scope="col">Estado</th><th scope="col" class="actions-column">Acciones</th>
+              </tr></thead>
+              <tbody>
+                @for (item of list.items; track item.id) {
+                  <tr>
+                    <th scope="row"><strong>{{ item.label }}</strong></th>
+                    <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activa' : 'Inactiva' }}</cx-badge></td>
+                    <td class="actions-column"><cx-action-menu [menuId]="'variant-' + item.id" [label]="'Acciones de ' + item.label"
+                      [actions]="actions(item)" (selected)="act($event, item)" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        } @else {
+          <cx-empty-state title="No hay variantes que coincidan" description="Prueba con otra búsqueda o filtro." />
+        }
+        <cx-pagination label="Paginación de variantes" [page]="list.page" [totalPages]="list.totalPages"
+          [summary]="list.total === 1 ? '1 variante' : list.total + ' variantes'" [busy]="loading() || saving()"
+          (pageChange)="changeQuery({ page: $event })">
+          <label class="page-size"><span id="variants-size-label">Por página</span>
+            <select #size aria-labelledby="variants-size-label" [value]="query().pageSize" (change)="changeQuery({ pageSize: +size.value, page: 1 })">
+              <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+            </select>
+          </label>
+        </cx-pagination>
+      </div>
+    } @else {
+      <div role="status"><cx-empty-state title="Cargando variantes…" /></div>
+    }
+  </cx-card>
+</section>
+<div role="status" class="toast" [class.visible]="feedback()">{{ feedback() }}</div>
+
+@let state = drawer();
+<cx-drawer [open]="!!state" [title]="title()" [centered]="state?.kind === 'status'" (closed)="close()">
+  @if (state) {
+    @if (state.kind === 'create') {
+      @if (axes(); as list) {
+        @if (list.length > 24) {
+          <p>Configura un máximo de 24 atributos que generen variantes.</p>
+        } @else if (list.length) {
+          <div class="editor">
+            @for (axis of list; track axis.id; let first = $first) {
+              <label><span [id]="'axis-' + axis.id">{{ axis.name }}</span>
+                <select #value [attr.aria-labelledby]="'axis-' + axis.id" [value]="selections()[axis.id] || ''"
+                  [attr.data-drawer-focus]="first ? '' : null" [disabled]="saving() || !axis.values.length"
+                  (change)="select(axis.id, value.value)">
+                  <option value="">{{ axis.values.length ? 'Selecciona un valor' : 'Sin valores activos' }}</option>
+                  @for (option of axis.values; track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+                </select>
+              </label>
+            }
+          </div>
+        } @else {
+          <p>Configura al menos un atributo que genere variantes.</p>
+          <a routerLink="../atributos">Ir a Atributos</a>
+        }
+      }
+    } @else if (state.kind === 'generate') {
+      @if (preview(); as data) {
+        @if (!data.total) {
+          <p>Configura atributos que generen variantes y comprueba que cada uno tenga valores activos.</p>
+          <a routerLink="../atributos">Ir a Atributos</a>
+        } @else if (!data.combinations.length) {
+          <p>Todas las combinaciones ya están registradas. Las inactivas se pueden recuperar desde su fila.</p>
+        } @else {
+          <p>{{ data.combinations.length }} disponibles · {{ data.existing }} ya registradas</p>
+          <fieldset class="combinations" [disabled]="saving()">
+            <legend>Selecciona las combinaciones que quieres crear</legend>
+            @for (item of data.combinations; track $index; let first = $first; let index = $index) {
+              <label><input #choice type="checkbox" [checked]="checked().has(index)" [attr.data-drawer-focus]="first ? '' : null"
+                (change)="check(index, choice.checked)" /> {{ item.label }}</label>
+            }
+          </fieldset>
+        }
+      }
+    } @else if (state.kind === 'view') {
+      @if (state.item.isDefault) {
+        <p>La variante predeterminada conserva su identidad cuando el producto pasa a usar combinaciones explícitas.</p>
+      } @else {
+        <dl>
+          @for (choice of state.item.choices; track choice.assignmentId) {
+            <dt>{{ choice.attribute }}</dt><dd>{{ choice.value }} @if (!choice.available) { <cx-badge tone="neutral">No disponible</cx-badge> }</dd>
+          }
+        </dl>
+      }
+    } @else if (state.kind === 'status') {
+      <p>{{ state.item.isActive ? 'La combinación y sus referencias se conservarán.' : 'Se validará que los valores sigan habilitados al activar.' }}</p>
+    }
+  }
+  @if (optionsLoading()) { <p role="status">Cargando opciones…</p> }
+  @if (formError()) {
+    <p class="error" role="alert">{{ formError() }}</p>
+    @if (state?.kind === 'generate' && !saving()) {
+      <cx-button variant="secondary" (click)="open('generate')">Actualizar vista previa</cx-button>
+    }
+    @if (state?.kind === 'create' && !axes() && !saving()) {
+      <cx-button variant="secondary" (click)="open('create')">Volver a intentar</cx-button>
+    }
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="close()">{{ state?.kind === 'view' ? 'Cerrar' : 'Cancelar' }}</cx-button>
+    @if (state?.kind === 'create') {
+      <cx-button [disabled]="saving() || !ready()" (click)="submit()">Guardar variante</cx-button>
+    } @else if (state?.kind === 'generate') {
+      <cx-button [disabled]="saving() || !checked().size" (click)="submit()">Crear seleccionadas ({{ checked().size }})</cx-button>
+    } @else if (state && state.kind === 'status') {
+      <button type="button" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()" (click)="submit()">
+        {{ state.item.isActive ? 'Desactivar' : 'Activar' }}
+      </button>
+    }
+  </div>
+</cx-drawer>

@@ -1,0 +1,154 @@
+<section aria-labelledby="identifiers-heading">
+  <header class="heading">
+    <h2 id="identifiers-heading">SKU y códigos de barras</h2>
+    @if (canManage() && product()?.isActive) {
+      <cx-button variant="secondary" [disabled]="loading() || saving() || !result()?.stats?.missing"
+        (click)="openGeneration()">Generar SKU faltantes</cx-button>
+    }
+  </header>
+
+  @if (result(); as list) {
+    <div class="stats">
+      <cx-stat-card class="compact-mobile uniform" label="Variantes activas" [value]="list.stats.active">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" /></svg>
+      </cx-stat-card>
+      <cx-stat-card class="compact-mobile uniform" label="Con SKU" [value]="list.stats.assigned" tone="success">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+      </cx-stat-card>
+      <cx-stat-card class="compact-mobile uniform" label="Sin SKU" [value]="list.stats.missing" tone="neutral">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+      </cx-stat-card>
+    </div>
+  }
+
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #term type="search" aria-label="Buscar identificadores" placeholder="Buscar variante, SKU o código…"
+          maxlength="100" [value]="query().search" (input)="changeQuery({ search: term.value, page: 1 }, true)" />
+      </label>
+      <select #filter aria-label="Filtrar variantes por estado" [value]="query().status"
+        (change)="changeQuery({ status: filter.value, page: 1 })">
+        <option value="">Todos los estados</option><option value="active">Activas</option><option value="inactive">Inactivas</option>
+      </select>
+      <cx-button variant="secondary" [disabled]="!query().search && !query().status"
+        (click)="changeQuery({ search: '', status: '', page: 1 })">Limpiar filtros</cx-button>
+    </cx-table-toolbar>
+    @if (error()) {
+      <div role="alert"><cx-empty-state title="No se pudieron mostrar los identificadores" [description]="error()" /></div>
+      <div class="retry"><cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button></div>
+    } @else if (result(); as list) {
+      @if (loading()) { <p class="progress" role="status">Consultando identificadores…</p> }
+      <div [attr.aria-busy]="loading()">
+        @if (list.items.length) {
+          <cx-table>
+            <table aria-label="Identificadores de variantes">
+              <thead><tr>
+                <th scope="col" [attr.aria-sort]="query().sort === 'name' ? 'ascending' : 'descending'">
+                  <button type="button" class="sort"
+                    (click)="changeQuery({ sort: query().sort === 'name' ? '-name' : 'name', page: 1 })">
+                    Variante <span aria-hidden="true">{{ query().sort === 'name' ? '↑' : '↓' }}</span>
+                  </button>
+                </th>
+                <th scope="col">SKU</th><th scope="col">Código de barras</th><th scope="col">Estado</th>
+                @if (canManage() && product()?.isActive) { <th scope="col" class="actions-column">Acciones</th> }
+              </tr></thead>
+              <tbody>
+                @for (item of list.items; track item.variantId) {
+                  <tr>
+                    <th scope="row"><strong>{{ item.label }}</strong></th>
+                    <td>{{ item.sku ?? '—' }}</td><td>{{ item.barcode ?? '—' }}</td>
+                    <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activa' : 'Inactiva' }}</cx-badge></td>
+                    @if (canManage() && product()?.isActive) {
+                      <td class="actions-column">
+                        @if (item.isActive) {
+                          <cx-action-menu [menuId]="'identifier-' + item.variantId" [label]="'Acciones de ' + item.label"
+                            [actions]="actions" (selected)="edit(item)" />
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        } @else {
+          <cx-empty-state title="No hay variantes que coincidan" description="Prueba con otra búsqueda o filtro." />
+        }
+        <cx-pagination label="Paginación de identificadores" [page]="list.page" [totalPages]="list.totalPages"
+          [summary]="list.total === 1 ? '1 variante' : list.total + ' variantes'" [busy]="loading() || saving()"
+          (pageChange)="changeQuery({ page: $event })">
+          <label class="page-size">Por página
+            <select #size [value]="query().pageSize" (change)="changeQuery({ pageSize: +size.value, page: 1 })">
+              <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+            </select>
+          </label>
+        </cx-pagination>
+      </div>
+    } @else {
+      <div role="status"><cx-empty-state title="Cargando identificadores…" /></div>
+    }
+  </cx-card>
+</section>
+<div role="status" class="toast" [class.visible]="feedback()">{{ feedback() }}</div>
+
+@let state = drawer();
+<cx-drawer [open]="!!state" [title]="title()" (closed)="close()">
+  @if (state?.kind === 'edit') {
+    <div class="editor">
+      <label>SKU
+        <input #sku type="text" [value]="codes().sku" maxlength="64" [disabled]="saving()" data-drawer-focus
+          (input)="setCode('sku', sku.value)" />
+      </label>
+      <label>Código de barras <small>Opcional</small>
+        <input #barcode type="text" [value]="codes().barcode" maxlength="64" [disabled]="saving()"
+          (input)="setCode('barcode', barcode.value)" />
+      </label>
+      <p>Al sustituir o retirar un código, su valor queda reservado para esta variante.</p>
+    </div>
+  } @else if (state?.kind === 'generate') {
+    <div class="editor">
+      <label>Prefijo
+        <input #prefix type="text" [value]="pattern().prefix" [placeholder]="product()?.code ?? ''" maxlength="31"
+          [disabled]="previewLoading() || saving()" data-drawer-focus (input)="setPattern({ prefix: prefix.value })" />
+        <small>Si lo dejas vacío, se usa el código del producto.</small>
+      </label>
+      <label>Formato
+        <select #format [value]="pattern().format" [disabled]="previewLoading() || saving()"
+          (change)="setPattern({ format: format.value === 'ID' ? 'ID' : 'VALUES' })">
+          <option value="VALUES">Prefijo y valores de variante</option>
+          <option value="ID">Prefijo e ID de variante</option>
+        </select>
+      </label>
+      <cx-button variant="secondary" [disabled]="previewLoading() || saving()" (click)="previewGeneration()">Ver vista previa</cx-button>
+      @if (previewLoading()) { <p role="status">Preparando vista previa…</p> }
+      @if (preview(); as data) {
+        @if (data.items.length) {
+          @if (data.limited) { <p>Hay más de {{ data.limit }} variantes sin SKU. Vuelve a generar después de guardar este lote.</p> }
+          <fieldset class="candidates" [disabled]="saving()">
+            <legend>Selecciona los SKU que se guardarán</legend>
+            @for (item of data.items; track item.variantId) {
+              <label>
+                <input #choice type="checkbox" [checked]="checked().has(item.variantId)" [disabled]="!item.available"
+                  (change)="check(item.variantId, choice.checked)" />
+                <span>{{ item.label }} <strong>{{ item.sku }}</strong>
+                  @if (!item.available) { <small>SKU en conflicto</small> }
+                </span>
+              </label>
+            }
+          </fieldset>
+        } @else { <p>Todas las variantes activas tienen SKU.</p> }
+      }
+    </div>
+  }
+  @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="close()">Cancelar</cx-button>
+    @if (state?.kind === 'edit') {
+      <cx-button [disabled]="saving() || !dirtyCodes()" (click)="save()">Guardar identificadores</cx-button>
+    } @else if (state?.kind === 'generate') {
+      <cx-button [disabled]="saving() || !checked().size" (click)="save()">Generar seleccionados ({{ checked().size }})</cx-button>
+    }
+  </div>
+</cx-drawer>

@@ -1,0 +1,49 @@
+<app-catalog-records-view [page]="this" title="Motivos de cancelación y devolución"
+  description="Configura los motivos que podrán utilizarse en cancelaciones y devoluciones."
+  idPrefix="reason" [sortable]="true" [additionalColumns]="['Tipo', 'Observaciones']"
+  [additionalFilters]="typeFilter" [additionalCells]="reasonCells" [additionalFields]="typeAndObservations" />
+
+<ng-template #typeFilter>
+  <select #filter class="type-filter" aria-label="Filtrar por tipo" [value]="query().type ?? ''"
+    [disabled]="saving()" (change)="filterType(filter.value)">
+    <option value="">Todos los tipos</option>
+    @for (type of types; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+  </select>
+</ng-template>
+
+<ng-template #reasonCells let-item>
+  <td class="reason-type">
+    <cx-badge [tone]="item.type === 'CANCELLATION' ? 'warning' : 'info'">
+      {{ item.type === 'CANCELLATION' ? 'Cancelación' : 'Devolución' }}
+    </cx-badge>
+  </td>
+  <td class="observations">{{ item.requiresObservations ? 'Obligatorias' : 'Opcionales' }}</td>
+</ng-template>
+
+<ng-template #typeAndObservations>
+  @let invalidType = reasonFields.controls.type.touched && reasonFields.controls.type.invalid;
+  <label class="type-field">
+    Tipo *
+    <select [formControl]="reasonFields.controls.type" required
+      [attr.aria-invalid]="invalidType ? 'true' : null"
+      [attr.aria-describedby]="typeLocked() ? 'reason-type-locked' : invalidType ? 'reason-type-error' : null"
+      (change)="clearConflict('code'); clearConflict('name')">
+      <option value="">Selecciona un tipo</option>
+      @for (type of types; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+    </select>
+  </label>
+  @if (invalidType) {
+    <small class="type-error" id="reason-type-error" role="alert">Selecciona un tipo.</small>
+  }
+  @if (typeLocked()) {
+    <small class="type-help" id="reason-type-locked">El tipo se conserva para las operaciones que ya usan este motivo.</small>
+  }
+  <label class="observations-option">
+    <span>
+      <strong id="reason-observations-label">Requiere observaciones</strong>
+      <small id="reason-observations-help">Si está habilitado, será obligatorio indicar una observación al utilizar este motivo.</small>
+    </span>
+    <input type="checkbox" role="switch" [formControl]="reasonFields.controls.requiresObservations"
+      aria-labelledby="reason-observations-label" aria-describedby="reason-observations-help" />
+  </label>
+</ng-template>

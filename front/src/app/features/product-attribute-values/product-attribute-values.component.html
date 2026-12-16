@@ -1,0 +1,190 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header title="Valores de atributos" description="Administra las opciones de los atributos de selección." />
+
+<div class="layout">
+  <aside aria-labelledby="attribute-list-title">
+    <cx-card>
+      <div class="attribute-list">
+        <h2 id="attribute-list-title">Atributos</h2>
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+          <input #attributeQuery type="search" aria-label="Buscar atributo" placeholder="Buscar atributo..." maxlength="100"
+            [value]="attributeSearch()" [disabled]="saving()" (input)="searchAttributes(attributeQuery.value)" />
+        </label>
+        @if (attributesError()) {
+          <cx-empty-state title="No se pudieron cargar los atributos" [description]="attributesError()" />
+          <button class="secondary" type="button" (click)="retryAttributes()">Reintentar atributos</button>
+        } @else if (attributes(); as list) {
+          <div [attr.aria-busy]="attributesLoading()">
+            @for (item of list.items; track item.id) {
+              <button type="button" class="attribute-option" [class.selected]="selectedId() === item.id"
+                [attr.aria-pressed]="selectedId() === item.id" [disabled]="saving()" (click)="selectAttribute(item.id)">
+                <span>
+                  <strong>{{ item.name }}</strong>
+                  <small>{{ item.valueCount }} {{ item.valueCount === 1 ? 'valor' : 'valores' }}{{ item.isActive ? '' : ' · Inactivo' }}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+            } @empty {
+              <cx-empty-state [title]="attributeSearch() ? 'Sin atributos coincidentes' : 'Sin atributos de selección'" />
+            }
+          </div>
+        } @else {
+          <cx-empty-state title="Cargando atributos" />
+        }
+      </div>
+      @if (attributes(); as list) {
+        @if (!attributesError() && list.total) {
+          <cx-pagination label="Paginación de atributos" [page]="list.page" [totalPages]="pageCount(list)"
+            [summary]="summary(list, 'atributo')" [busy]="attributesLoading() || saving()" (pageChange)="loadAttributes($event)" />
+        }
+      }
+    </cx-card>
+  </aside>
+
+  <section class="value-panel" aria-label="Valores del atributo seleccionado">
+    @if (valuesError() && !values()) {
+      <cx-card>
+        <cx-empty-state title="No se pudieron cargar los valores" [description]="valuesError()" />
+        <button class="secondary retry" type="button" (click)="retryValues()">Reintentar valores</button>
+      </cx-card>
+    } @else if (values(); as list) {
+      <header class="panel-heading">
+        <div>
+          <h2>{{ list.attribute.name }}</h2>
+          <div class="badges">
+            <cx-badge tone="primary">{{ labels[list.attribute.type] }}</cx-badge>
+            @if (list.attribute.generatesVariants) { <cx-badge tone="primary">Permite variantes</cx-badge> }
+            @else { <cx-badge tone="neutral">Uso descriptivo</cx-badge> }
+            <cx-badge [tone]="list.attribute.isActive ? 'success' : 'neutral'">{{ list.attribute.isActive ? 'Activo' : 'Inactivo' }}</cx-badge>
+          </div>
+        </div>
+        @if (canManage()) {
+          <button type="button" class="primary" [disabled]="!canWrite() || saving() || valuesLoading() || !!valuesError()" (click)="openForm()">
+            <span aria-hidden="true">＋</span> Nuevo valor
+          </button>
+        }
+      </header>
+      @if (!list.attribute.isActive) {
+        <p class="notice">Activa el atributo para administrar sus valores.</p>
+      }
+      @if (mutationError()) { <p class="mutation-error" role="alert">{{ mutationError() }}</p> }
+      <section class="stats" aria-label="Resumen de valores">
+        <cx-stat-card class="compact-mobile" label="Total valores" [value]="list.stats.total">
+          <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5" /></svg>
+        </cx-stat-card>
+        <cx-stat-card class="compact-mobile" label="Activos" tone="success" [value]="list.stats.active">
+          <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+        </cx-stat-card>
+        <cx-stat-card class="compact-mobile" label="Inactivos" tone="neutral" [value]="list.stats.inactive">
+          <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m6 6 12 12" /></svg>
+        </cx-stat-card>
+      </section>
+      <cx-card>
+        <cx-table-toolbar>
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+            <input #valueQuery type="search" aria-label="Buscar valor" placeholder="Buscar valor..." maxlength="100"
+              [value]="valueSearch()" [disabled]="saving()" (input)="searchValues(valueQuery.value)" />
+          </label>
+          <select #status aria-label="Filtrar valores por estado" [value]="valueStatus()" [disabled]="saving()" (change)="filterValues(status.value)">
+            <option value="">Todos los estados</option><option value="active">Activo</option><option value="inactive">Inactivo</option>
+          </select>
+        </cx-table-toolbar>
+
+        @if (valuesError()) {
+          <cx-empty-state title="No se pudieron cargar los valores" [description]="valuesError()" />
+          <button class="secondary retry" type="button" (click)="retryValues()">Reintentar valores</button>
+        } @else {
+          <div [attr.aria-busy]="valuesLoading()">
+            @if (list.items.length) {
+              <cx-table>
+                <table aria-label="Valores de atributos">
+                  <thead><tr>
+                    <th scope="col">Valor</th><th scope="col">Código</th><th scope="col">Orden</th><th scope="col">Estado</th>
+                    @if (canWrite()) { <th scope="col" class="actions-column">Acciones</th> }
+                  </tr></thead>
+                  <tbody>
+                    @for (item of list.items; track item.id) {
+                      <tr>
+                        <th scope="row">
+                          <div class="value-name">
+                            <span class="value-symbol" aria-hidden="true">{{ item.name.slice(0, 3) }}</span>
+                            <div><strong>{{ item.name }}</strong>@if (item.description) { <small>{{ item.description }}</small> }</div>
+                          </div>
+                        </th>
+                        <td>{{ item.code }}</td>
+                        <td><div class="order">
+                          <span>{{ item.displayOrder }}</span>
+                          @if (canWrite()) {
+                            <button type="button" [attr.aria-label]="'Subir ' + item.name"
+                              [disabled]="!item.canMoveUp || saving() || valuesLoading()" (click)="move(item, 'up')">↑</button>
+                            <button type="button" [attr.aria-label]="'Bajar ' + item.name"
+                              [disabled]="!item.canMoveDown || saving() || valuesLoading()" (click)="move(item, 'down')">↓</button>
+                          }
+                        </div></td>
+                        <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                        @if (canWrite()) {
+                          <td class="actions-column">
+                            <cx-action-menu [menuId]="'value-' + item.id" [label]="'Acciones de ' + item.name"
+                              [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </cx-table>
+              <cx-pagination label="Paginación de valores" [page]="list.page" [totalPages]="pageCount(list)"
+                [summary]="summary(list, 'valor')" [busy]="valuesLoading() || saving()" (pageChange)="loadValues($event)" />
+            } @else {
+              <cx-empty-state [title]="list.stats.total ? 'Sin valores coincidentes' : 'Aún no hay valores'" />
+            }
+          </div>
+        }
+      </cx-card>
+      <p class="notice">Los valores activos se podrán usar al configurar productos. Los inactivos conservan sus referencias históricas.</p>
+    } @else {
+      <cx-card><cx-empty-state [title]="valuesLoading() ? 'Cargando valores' : 'Selecciona un atributo'" /></cx-card>
+    }
+  </section>
+</div>
+
+<div class="status-message" [class.visible]="feedback()" role="status">{{ feedback() }}</div>
+
+<cx-drawer [open]="!!editor()" [title]="title()" [centered]="editor()?.kind === 'status'" (closed)="close()">
+  @if (editor(); as state) {
+    @if (state.kind === 'form') {
+      <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <cx-input label="Atributo asociado">
+          <input readonly [value]="values()?.attribute?.name + ' · ' + values()?.attribute?.code" />
+        </cx-input>
+        <cx-input label="Nombre *"><input data-drawer-focus formControlName="name" required maxlength="80" placeholder="Ej. Mediana" /></cx-input>
+        <cx-input label="Código *"><input formControlName="code" required maxlength="20" placeholder="Ej. M" /></cx-input>
+        <cx-input label="Descripción"><textarea formControlName="description" maxlength="500"></textarea></cx-input>
+        <cx-input label="Orden de visualización *">
+          <input type="number" formControlName="displayOrder" required min="1" [max]="maxOrder" step="1" />
+        </cx-input>
+        <cx-input label="Estado">
+          <select formControlName="isActive"><option value="true">Activo</option><option value="false">Inactivo</option></select>
+        </cx-input>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+          <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar valor' }}</button>
+        </div>
+      </form>
+    } @else {
+      <form class="editor" (submit)="$event.preventDefault(); submit()">
+        <p>{{ state.item.isActive ? 'El valor dejará de estar disponible para nuevas asociaciones y conservará sus referencias históricas.' : 'El valor volverá a estar disponible para nuevas asociaciones.' }}</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button data-drawer-focus type="button" class="secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+          <button type="submit" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</cx-drawer>

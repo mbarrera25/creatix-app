@@ -1,0 +1,271 @@
+<section [attr.aria-label]="definition.title">
+  <header class="section-heading">
+    <div>
+      <h2>{{ definition.title }}</h2>
+      @if (section === 'units' ? product() : null; as item) {
+        <p>Unidad base actual {{ item.baseUnit.name }} ({{ item.baseUnit.symbol }})</p>
+      }
+    </div>
+    @if (canManage() && section !== 'dimensions') {
+      <cx-button [disabled]="loading() || saving()" (click)="open()">{{ definition.create }}</cx-button>
+    }
+  </header>
+
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #term type="search" [attr.aria-label]="'Buscar en ' + definition.title" placeholder="Buscar…"
+          maxlength="100" [value]="query().search" (input)="search(term.value)" />
+      </label>
+      <select #status aria-label="Filtrar por estado" [value]="query().status"
+        (change)="changeQuery({ status: status.value, page: 1 })">
+        <option value="">Todos los estados</option>
+        <option value="active">Activos</option>
+        <option value="inactive">Inactivos</option>
+      </select>
+      <cx-button variant="secondary" [disabled]="!query().search && !query().status"
+        (click)="changeQuery({ search: '', status: '', page: 1 })">Limpiar filtros</cx-button>
+    </cx-table-toolbar>
+
+    @if (error()) {
+      <div role="alert"><cx-empty-state title="No se pudo mostrar la sección" [description]="error()" /></div>
+      <div class="retry"><cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button></div>
+    } @else if (result(); as page) {
+      @if (loading()) { <p class="progress" role="status">Consultando registros…</p> }
+      <div [attr.aria-busy]="loading()">
+        @if (page.items.length) {
+          <cx-table>
+            <table [attr.aria-label]="definition.title">
+              <thead><tr>
+                <th scope="col" [attr.aria-sort]="query().sort === 'name' ? 'ascending' : 'descending'">
+                  <button type="button" class="sort" (click)="changeQuery({ sort: query().sort === 'name' ? '-name' : 'name', page: 1 })">
+                    {{ definition.columns[0] }} <span aria-hidden="true">{{ query().sort === 'name' ? '↑' : '↓' }}</span>
+                  </button>
+                </th>
+                @for (column of definition.columns.slice(1); track column) { <th scope="col">{{ column }}</th> }
+                <th scope="col">Estado</th>
+                @if (canManage() || section === 'units') { <th scope="col" class="actions-column">Acciones</th> }
+              </tr></thead>
+              <tbody>
+                @for (item of page.items; track item.id) {
+                  <tr>
+                    @for (cell of cells(item); track $index; let first = $first) {
+                      @if (first) { <th scope="row"><strong>{{ cell }}</strong></th> } @else { <td>{{ cell }}</td> }
+                    }
+                    <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                    @if (canManage() || section === 'units') {
+                      <td class="actions-column">
+                        @let available = actions(item);
+                        @if (available.length) {
+                          <cx-action-menu [menuId]="section + '-' + item.id" [label]="'Acciones de ' + name(item)"
+                            [actions]="available" (selected)="act($event, item)" />
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        } @else {
+          <cx-empty-state title="Sin registros" [description]="query().search || query().status ? 'Prueba con otra búsqueda o filtro.' : definition.empty" />
+        }
+        <cx-pagination [label]="'Paginación de ' + definition.title" [page]="page.page" [totalPages]="page.totalPages"
+          [summary]="summary()" [busy]="loading() || saving()" (pageChange)="changeQuery({ page: $event })">
+          <label class="page-size"><span id="configuration-page-size-label">Por página</span>
+            <select #size aria-labelledby="configuration-page-size-label" [value]="query().pageSize"
+              (change)="changeQuery({ pageSize: +size.value, page: 1 })">
+              <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+            </select>
+          </label>
+        </cx-pagination>
+      </div>
+    } @else {
+      <div role="status"><cx-empty-state title="Cargando registros…" /></div>
+    }
+  </cx-card>
+</section>
+
+<div role="status" class="toast" [class.visible]="feedback()">{{ feedback() }}</div>
+
+@let state = drawer();
+<cx-drawer [open]="!!state" [title]="heading()" [centered]="state?.kind === 'status'" (closed)="close()">
+  @if (state && state.kind === 'edit') {
+    @if (options(); as references) {
+      <form id="product-configuration-form" [formGroup]="form" (ngSubmit)="submit()" class="editor">
+        <fieldset [disabled]="saving()" class="fields">
+          @switch (section) {
+            @case ('attributes') {
+              @if (state.row && 'attribute' in state.row) {
+                <p><strong>Atributo</strong> {{ referenceText(state.row.attribute) }}</p>
+              } @else {
+                <label><span id="configuration-attribute-label">Atributo</span>
+                  <select aria-labelledby="configuration-attribute-label" formControlName="attributeId" (change)="changeAttribute()" data-drawer-focus>
+                    <option value="">Selecciona un atributo</option>
+                    @for (master of references.attributes; track master.id) { <option [value]="master.id">{{ master.name }}</option> }
+                  </select>
+                </label>
+                @if (!references.attributes?.length) { <p>Crea o activa atributos desde Configuración → Catálogos.</p> }
+              }
+              @if (attribute(); as master) {
+                <label><span id="configuration-purpose-label">Finalidad</span>
+                  <select aria-labelledby="configuration-purpose-label" formControlName="purpose" [attr.data-drawer-focus]="state.row ? '' : null">
+                    <option value="DESCRIPTIVE">Descriptivo</option>
+                    <option value="VARIANT" [disabled]="!master.generatesVariants || (master.type !== 'SELECT' && master.type !== 'COLOR')">Genera variantes</option>
+                  </select>
+                </label>
+                @if (master.type === 'SELECT' || master.type === 'COLOR') {
+                  @if (loadingValues()) { <p role="status">Cargando valores…</p> }
+                  @else if (valuesError()) {
+                    <p class="error" role="alert">{{ valuesError() }}</p>
+                    <cx-button variant="secondary" (click)="loadValues()">Volver a intentar</cx-button>
+                  } @else if (values().length) {
+                    <label><span id="configuration-values-label">Valores permitidos</span>
+                      <select multiple size="5" aria-labelledby="configuration-values-label" aria-describedby="configuration-values-help"
+                        formControlName="valueIds">
+                        @for (value of values(); track value.id) { <option [value]="value.id">{{ referenceText(value) }}</option> }
+                      </select>
+                      <small id="configuration-values-help">Puedes seleccionar varios valores.</small>
+                    </label>
+                  } @else { <p>Este maestro todavía no tiene valores activos.</p> }
+                } @else if (master.type === 'BOOLEAN') {
+                  <label><span id="configuration-boolean-label">Valor descriptivo</span>
+                    <select aria-labelledby="configuration-boolean-label" formControlName="freeValue">
+                      <option value="">Sin valor</option><option value="true">Sí</option><option value="false">No</option>
+                    </select>
+                  </label>
+                } @else {
+                  <label>Valor descriptivo
+                    <input formControlName="freeValue" maxlength="500"
+                      [attr.inputmode]="master.type === 'NUMBER' || master.type === 'MEASURE' ? 'decimal' : null" />
+                  </label>
+                }
+              }
+            }
+            @case ('customizations') {
+              <label><span id="configuration-location-label">Ubicación</span>
+                <select aria-labelledby="configuration-location-label" formControlName="locationId" data-drawer-focus>
+                  <option value="">Selecciona una ubicación</option>
+                  @if (state.row && 'location' in state.row && !state.row.location.isActive) {
+                    <option [value]="state.row.location.id">{{ referenceText(state.row.location) }}</option>
+                  }
+                  @for (location of references.locations; track location.id) { <option [value]="location.id">{{ location.name }}</option> }
+                </select>
+              </label>
+              <label><span id="configuration-technique-label">Técnica</span>
+                <select aria-labelledby="configuration-technique-label" formControlName="techniqueId">
+                  <option value="">Selecciona una técnica</option>
+                  @if (state.row && 'technique' in state.row && !state.row.technique.isActive) {
+                    <option [value]="state.row.technique.id">{{ referenceText(state.row.technique) }}</option>
+                  }
+                  @for (technique of references.techniques; track technique.id) { <option [value]="technique.id">{{ technique.name }}</option> }
+                </select>
+              </label>
+              @if (state.row) { <p>Si cambias el par, la asociación anterior queda inactiva en el historial.</p> }
+              @if (!references.locations?.length || !references.techniques?.length) {
+                <p>Activa ubicaciones y técnicas desde Configuración → Personalización para asociarlas.</p>
+              }
+            }
+            @case ('dimensions') {
+              @if (state.row && 'location' in state.row) {
+                <p><strong>Asociación</strong> {{ name(state.row) }}</p>
+                <div class="dimension-grid">
+                  @for (field of dimensionInputs; track field.key; let first = $first) {
+                    <label>{{ field.label }}
+                      <input [formControlName]="field.key" inputmode="decimal" maxlength="31"
+                        [attr.data-drawer-focus]="first ? '' : null" />
+                    </label>
+                  }
+                </div>
+                <label><span id="configuration-dimension-unit">Unidad de longitud</span>
+                  <select aria-labelledby="configuration-dimension-unit" formControlName="dimensionUnitId">
+                    <option value="">Sin unidad</option>
+                    @if (state.row.dimensionUnit; as unit) {
+                      @if (!unit.isActive) { <option [value]="unit.id">{{ referenceText(unit) }}</option> }
+                    }
+                    @for (unit of references.units; track unit.id) {
+                      <option [value]="unit.id">{{ unit.name }} ({{ unit.symbol }})</option>
+                    }
+                  </select>
+                  <small>Puedes dejar límites vacíos. Los límites que indiques requieren una unidad.</small>
+                </label>
+                <label>Notas<textarea formControlName="dimensionNotes" maxlength="500"></textarea></label>
+              }
+            }
+            @case ('units') {
+              @if (baseUnit(); as base) {
+                <p><strong>Unidad base</strong> {{ referenceText(base) }} ({{ base.symbol }})</p>
+              }
+              @if (state.row && 'unit' in state.row) {
+                <p><strong>Unidad alternativa</strong> {{ referenceText(state.row.unit) }}</p>
+              } @else {
+                <label><span id="configuration-unit-label">Unidad alternativa</span>
+                  <select aria-labelledby="configuration-unit-label" formControlName="unitId" data-drawer-focus>
+                    <option value="">Selecciona una unidad</option>
+                    @for (unit of references.units; track unit.id) {
+                      @if (unit.id !== baseUnit()?.id) { <option [value]="unit.id">{{ unit.name }} ({{ unit.symbol }})</option> }
+                    }
+                  </select>
+                </label>
+                <label><span id="configuration-use-label">Uso</span>
+                  <select aria-labelledby="configuration-use-label" formControlName="use">
+                    <option value="PURCHASE">Compra</option><option value="SALE">Venta</option><option value="CONSUMPTION">Consumo</option>
+                  </select>
+                </label>
+              }
+              <label><span id="configuration-kind-label">Tipo de equivalencia</span>
+                <select aria-labelledby="configuration-kind-label" formControlName="kind" [attr.data-drawer-focus]="state.row ? '' : null">
+                  <option value="DIMENSIONAL">Conversión dimensional</option>
+                  <option value="COMMERCIAL">Equivalencia comercial</option>
+                </select>
+                @if (selectedKind() === 'DIMENSIONAL') {
+                  <small>El factor se calcula a partir de unidades de la misma magnitud.</small>
+                } @else {
+                  <small>Define cuántas unidades base corresponden a una unidad alternativa de este producto.</small>
+                }
+              </label>
+              @if (selectedKind() === 'COMMERCIAL') {
+                <label>Factor
+                  <input formControlName="factor" inputmode="decimal" maxlength="31" placeholder="Ej. 0,125" />
+                </label>
+              }
+              <label class="check"><input type="checkbox" formControlName="allowsFractional" /> Permitir cantidades fraccionarias</label>
+            }
+          }
+        </fieldset>
+      </form>
+    } @else if (optionsError()) {
+      <p class="error" role="alert">{{ optionsError() }}</p>
+      <cx-button variant="secondary" (click)="loadOptions()">Volver a intentar</cx-button>
+    } @else {
+      <p role="status">Cargando opciones…</p>
+    }
+  } @else if (state && state.kind === 'status') {
+    <p>{{ state.row.isActive ? 'Se conservarán los datos y las referencias de este registro.' : 'El registro volverá a estar disponible al confirmar.' }}</p>
+  } @else if (state && state.kind === 'preview') {
+    <form id="product-configuration-preview" (submit)="$event.preventDefault(); submit()" class="editor">
+      <label>Cantidad en {{ state.row.unit.name }}
+        <input [formControl]="previewQuantity" inputmode="decimal" maxlength="31" data-drawer-focus
+          (input)="previewValue.set('')" [readOnly]="saving()" required />
+      </label>
+      @if (previewValue()) { <p role="status"><strong>{{ previewValue() }}</strong> {{ state.row.baseUnit.symbol }}</p> }
+    </form>
+  }
+  @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="close()">{{ state?.kind === 'preview' ? 'Cerrar' : 'Cancelar' }}</cx-button>
+    @if (state?.kind === 'edit') {
+      <cx-button type="submit" formId="product-configuration-form" [disabled]="saving() || !options() || loadingValues() || !!valuesError()">
+        {{ saving() ? 'Guardando…' : 'Guardar' }}
+      </cx-button>
+    } @else if (state?.kind === 'preview') {
+      <cx-button type="submit" formId="product-configuration-preview" [disabled]="saving()">Calcular</cx-button>
+    } @else if (state && state.kind === 'status') {
+      <button type="button" class="primary" [class.danger]="state.row.isActive" [disabled]="saving()" (click)="submit()">
+        {{ state.row.isActive ? 'Desactivar' : 'Activar' }}
+      </button>
+    }
+  </div>
+</cx-drawer>

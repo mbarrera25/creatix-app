@@ -1,0 +1,138 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Técnicas de personalización"
+  description="Administra los procesos que utilizas para personalizar tus productos.">
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving()" (click)="openForm()"><span aria-hidden="true">＋</span> Nueva técnica</cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError() && !error()) { <p role="alert">{{ permissionError() }}</p> }
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen del catálogo de técnicas">
+    <cx-stat-card class="compact-mobile" label="Total de técnicas" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Técnicas activas" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Técnicas inactivas" tone="neutral" [value]="list.stats.inactive">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m6 18 12-12" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input #searchQuery type="search" aria-label="Buscar técnica" placeholder="Buscar por nombre o código..." maxlength="100"
+        [value]="query().search" [disabled]="saving()" (input)="search(searchQuery.value)" />
+    </label>
+    <select #statusFilter aria-label="Filtrar por estado" [value]="query().status" [disabled]="saving()" (change)="filterStatus(statusFilter.value)">
+      <option value="">Todos los estados</option><option value="active">Activo</option><option value="inactive">Inactivo</option>
+    </select>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert"><cx-empty-state title="No se pudo mostrar el catálogo" [description]="error()" /></div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Técnicas de personalización">
+            <thead><tr>
+              <th scope="col" aria-sort="ascending">Técnica</th><th scope="col">Código</th>
+              <th scope="col">Descripción</th><th scope="col">Estado</th>
+              @if (canManage()) { <th scope="col" class="actions-column">Acciones</th> }
+            </tr></thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <th scope="row">
+                    <div class="technique-name">
+                      <span class="technique-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+                      </span>
+                      <strong>{{ item.name }}</strong>
+                    </div>
+                  </th>
+                  <td class="technique-code">{{ item.code }}</td><td class="description">{{ item.description || '—' }}</td>
+                  <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                  @if (canManage()) {
+                    <td class="actions-column">
+                      <cx-action-menu [menuId]="'technique-' + item.id" [label]="'Acciones de ' + item.name"
+                        [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state [title]="list.stats.total ? 'No hay técnicas que coincidan' : 'Aún no hay técnicas'"
+          [description]="list.stats.total ? 'Prueba con otra búsqueda o filtro.' : 'Las técnicas de tu empresa aparecerán aquí.'" />
+      }
+      <cx-pagination label="Paginación de técnicas" [page]="list.page" [totalPages]="list.totalPages" [summary]="summary()"
+        [busy]="loading() || saving()" (pageChange)="changeQuery({ page: $event })">
+        <label class="page-size">Por página
+          <select #pageSize [value]="query().pageSize" [disabled]="saving()" (change)="changePageSize(pageSize.value)">
+            <option value="10">10</option><option value="20">20</option><option value="50">50</option>
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando técnicas" /></div>
+  }
+</cx-card>
+
+<aside class="notice catalog-notice">
+  <strong><span aria-hidden="true">ⓘ</span> Técnicas reutilizables</strong>
+  <p>Estas técnicas podrán asociarse a productos y servicios de personalización en próximas fases. Las técnicas inactivas conservan sus referencias históricas.</p>
+</aside>
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer [open]="!!editor()" [title]="title()" [centered]="editor()?.kind === 'status'" (closed)="close()">
+  @if (editor()?.kind === 'form') {
+    <span drawer-icon class="technique-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
+    </span>
+  }
+  @if (editor(); as state) {
+    @if (state.kind === 'form') {
+      <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <p>Define un proceso de personalización para tu negocio.</p>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-input label="Nombre de la técnica *"><input data-drawer-focus formControlName="name" required maxlength="80" placeholder="Ej. DTF textil"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? 'true' : null" /></cx-input>
+          <cx-input label="Código *"><input formControlName="code" required maxlength="20" placeholder="Ej. DTF"
+            [attr.aria-invalid]="form.controls.code.touched && form.controls.code.invalid ? 'true' : null" /></cx-input>
+          <cx-input label="Descripción"><textarea formControlName="description" maxlength="500" placeholder="Describe el proceso de personalización..."></textarea></cx-input>
+          <cx-select label="Estado" formControlName="isActive"><option value="true">Activo</option><option value="false">Inactivo</option></cx-select>
+          <aside class="notice">
+            <strong>Configuración de producción</strong>
+            <p>Los costos, materiales compatibles, maquinaria y tiempos de producción se definirán en próximas historias.</p>
+          </aside>
+        </fieldset>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <cx-button variant="secondary" [disabled]="saving()" (click)="close()">Cancelar</cx-button>
+          <cx-button type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar técnica' }}</cx-button>
+        </div>
+      </form>
+    } @else {
+      <form class="editor" (submit)="$event.preventDefault(); submit()">
+        <p>{{ state.item.isActive ? 'La técnica dejará de estar disponible para nuevas asociaciones y conservará sus referencias históricas.' : 'La técnica volverá a estar disponible para nuevas asociaciones.' }}</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="close()">{{ state.fields ? 'Volver a editar' : 'Cancelar' }}</button>
+          <button type="submit" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</cx-drawer>

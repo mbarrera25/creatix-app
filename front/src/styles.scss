@@ -1,0 +1,24 @@
+/* You can add global styles to this file, and also import other style files */
+:root {
+  --cx-primary: #7c3aed;
+  --cx-secondary: #4f46e5;
+  --cx-accent: #2dd4bf;
+  --cx-dark: #0f172a;
+  --cx-background: #f8fafc;
+  --cx-surface: #ffffff;
+  --cx-text-secondary: #64748b;
+  --cx-border: #e2e8f0;
+  --cx-success: #10b981;
+  --cx-warning: #f59e0b;
+  --cx-error: #ef4444;
+  --cx-primary-soft: #ede9fe;
+  --cx-gradient: linear-gradient(110deg, #7c3aed 0%, #4f46e5 45%, #2dd4bf 100%);
+  --cx-radius-lg: 20px;
+  --cx-shadow: 0 14px 40px rgba(15, 23, 42, 0.08);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: "Nunito Sans", Arial, sans-serif; color: var(--cx-dark); background: var(--cx-background); }
+button, input, select { font: inherit; }
+@import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&family=Poppins:wght@600;700;800&display=swap");

@@ -1,0 +1,1 @@
+export const cxChevronRightPath = 'm9 5 7 7-7 7';

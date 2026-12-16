@@ -1,0 +1,71 @@
+<section aria-labelledby="product-history-title">
+  <h2 id="product-history-title">Historial</h2>
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #searchbox type="search" aria-label="Buscar en el historial" placeholder="Buscar por evento o responsable…"
+          maxlength="100" [value]="term()" (input)="search(searchbox.value)" />
+      </label>
+      <select #section aria-label="Filtrar historial por sección" [value]="query().section" (change)="update({ section: section.value, page: 1 })">
+        <option value="">Todas las secciones</option>
+        <option value="general">General</option>
+        <option value="attributes">Atributos</option>
+        <option value="variants">Variantes</option>
+        <option value="identifiers">SKU y códigos</option>
+        <option value="customizations">Personalización</option>
+        <option value="dimensions">Dimensiones</option>
+        <option value="images">Imágenes</option>
+        <option value="units">Unidades</option>
+        <option value="components">Componentes</option>
+      </select>
+      <cx-button variant="secondary" [disabled]="!term() && !query().section" (click)="clear()">Limpiar filtros</cx-button>
+    </cx-table-toolbar>
+    @if (state() === 'loading') {
+      @if (result()) {
+        <p class="progress" role="status">Consultando historial…</p>
+      } @else {
+        <div role="status"><cx-empty-state title="Consultando historial…" /></div>
+      }
+    }
+    <div [attr.aria-busy]="state() === 'loading'">
+      @if (state() === 'error') {
+        <div role="alert"><cx-empty-state title="No se pudo cargar el historial" /></div>
+        <div class="retry"><cx-button variant="secondary" (click)="retry()">Volver a intentar</cx-button></div>
+      } @else if (result(); as page) {
+        @if (page.items.length) {
+          <cx-table>
+            <table aria-label="Historial del producto">
+              <thead><tr>
+                <th scope="col">Evento</th>
+                <th scope="col">Responsable</th>
+                <th scope="col" aria-sort="descending">Fecha</th>
+              </tr></thead>
+              <tbody>
+                @for (item of page.items; track item.id) {
+                  <tr>
+                    <th scope="row">{{ item.label }}</th>
+                    <td>{{ item.actorName }}</td>
+                    <td><time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy, HH:mm' }}</time></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        } @else if (query().search.trim() || query().section) {
+          <cx-empty-state title="No hay eventos que coincidan" description="Prueba con otra búsqueda o filtro." />
+        } @else {
+          <cx-empty-state title="Todavía no hay eventos registrados" />
+        }
+        <cx-pagination label="Paginación del historial" [page]="page.page" [totalPages]="page.totalPages" [busy]="state() === 'loading'"
+          [summary]="page.total === 1 ? '1 evento' : page.total + ' eventos'" (pageChange)="update({ page: $event })">
+          <label class="page-size">Por página
+            <select #size aria-label="Eventos por página" [value]="query().pageSize" (change)="update({ pageSize: +size.value, page: 1 })">
+              <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+            </select>
+          </label>
+        </cx-pagination>
+      }
+    </div>
+  </cx-card>
+</section>

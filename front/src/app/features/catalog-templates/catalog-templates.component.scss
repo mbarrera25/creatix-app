@@ -1,0 +1,35 @@
+@use '../../shared/styles/catalog-page';
+
+h2 { margin: 27px 0 12px; font-size: 19px }
+h3 { margin: 0; font-size: 15px }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
+.cards cx-card { display: grid }
+.template-card { display: grid; gap: 12px; padding: 17px; grid-template-rows: auto auto 1fr auto auto }
+.template-card p { margin: 0; line-height: 1.5 }
+.template-card small, .date-filter { color: var(--cx-text-secondary) }
+.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.template-icon { display: grid; place-items: center; width: 40px; height: 40px; background: var(--cx-primary-soft); color: var(--cx-primary); font-size: 23px }
+.notice { padding: 12px; background: var(--cx-primary-soft); color: #51388d; border-radius: 9px; line-height: 1.5 }
+.date-filter { display: flex; align-items: center; gap: 6px; font-size: 12px }
+
+
+
+cx-drawer { --cx-drawer-width: 460px; --cx-drawer-body-flex: 1 1 auto }
+.group { border: 1px solid var(--cx-border); border-radius: 9px; padding: 10px 12px }
+.group label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700 }
+.group label small { margin-inline-start: auto; text-align: end }
+.group input { min-height: auto; margin: 0; width: 17px; height: 17px; accent-color: var(--cx-primary) }
+summary { cursor: pointer; padding: 5px 0; color: var(--cx-primary); font-size: 13px }
+.group ul, .issues { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.5 }
+.group li, .issues li { padding: 4px 0 }
+.block { display: block }
+.counts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.counts div { background: #f6f7fb; border-radius: 8px; padding: 10px }
+
+.counts dd { margin: 3px 0 0; font-size: 18px; font-weight: 800 }
+.error, .issues { color: #b91c1c }
+.application-items { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0 }
+.application-items li { border-bottom: 1px solid var(--cx-border); display: grid; gap: 4px; padding: 6px 0 }
+.status-message.visible { position: fixed; right: 16px; bottom: 100px; z-index: 82; max-width: calc(100% - 32px); padding: 12px 16px; border-radius: 10px; color: #fff; background: var(--cx-dark) }
+@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 570px) { .cards { grid-template-columns: 1fr } }

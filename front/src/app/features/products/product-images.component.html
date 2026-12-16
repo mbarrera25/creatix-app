@@ -1,0 +1,184 @@
+@if (product(); as product) {
+  <section aria-labelledby="images-heading">
+    <header class="heading">
+      <h2 id="images-heading">Imágenes</h2>
+      @if (canManage() && product.isActive) {
+        <cx-button [disabled]="loading() || saving()" (click)="open('create')">Agregar imagen</cx-button>
+      }
+    </header>
+    @if (cover(); as gallery) {
+      <cx-card>
+        <figure class="gallery">
+          @if (gallery.image; as image) {
+            <app-product-image-preview [productId]="product.id" [imageId]="image.id" [alt]="image.name" />
+          } @else {
+            <div class="gallery-placeholder" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" />
+                <path d="m21 16-5-5L5 21" />
+              </svg>
+            </div>
+          }
+          <figcaption>
+            <strong>Portada del producto</strong>
+            <span>{{ gallery.image?.name ?? 'Sin imagen de producto' }}</span>
+          </figcaption>
+        </figure>
+      </cx-card>
+    }
+    <cx-card>
+      <cx-table-toolbar>
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+          <input #term type="search" aria-label="Buscar imágenes" placeholder="Buscar por nombre…"
+            maxlength="100" [value]="query().search" (input)="search(term.value)" />
+        </label>
+        <select #scope aria-label="Filtrar imágenes por ámbito" [value]="query().scope"
+          (change)="changeQuery({ scope: scope.value === 'product' ? 'product' : scope.value === 'variant' ? 'variant' : '', page: 1 })">
+          <option value="">Todos los ámbitos</option><option value="product">Producto</option><option value="variant">Variante</option>
+        </select>
+        <select #kind aria-label="Filtrar imágenes principales" [value]="query().kind"
+          (change)="changeQuery({ kind: kind.value === 'primary' ? 'primary' : kind.value === 'secondary' ? 'secondary' : '', page: 1 })">
+          <option value="">Todas las imágenes</option><option value="primary">Principales</option><option value="secondary">Secundarias</option>
+        </select>
+        <cx-button variant="secondary" [disabled]="!query().search && !query().scope && !query().kind"
+          (click)="changeQuery({ search: '', scope: '', kind: '', page: 1 })">Limpiar filtros</cx-button>
+      </cx-table-toolbar>
+      @if (error()) {
+        <div role="alert"><cx-empty-state title="No se pudieron mostrar las imágenes" [description]="error()" /></div>
+        <div class="retry"><cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button></div>
+      } @else if (result(); as list) {
+        @if (loading()) { <p class="progress" role="status">Consultando imágenes…</p> }
+        <div [attr.aria-busy]="loading()">
+          @if (list.items.length) {
+            <cx-table>
+              <table aria-label="Imágenes del producto">
+                <thead><tr>
+                  <th scope="col">Imagen</th><th scope="col">Ámbito</th><th scope="col">Principal</th>
+                  <th scope="col" [attr.aria-sort]="query().sort === 'order' ? 'ascending' : 'descending'">
+                    <button class="sort" type="button" (click)="changeQuery({ sort: query().sort === 'order' ? '-order' : 'order', page: 1 })">
+                      Orden <span aria-hidden="true">{{ query().sort === 'order' ? '↑' : '↓' }}</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="actions-column">Acciones</th>
+                </tr></thead>
+                <tbody>
+                  @for (item of list.items; track item.id) {
+                    <tr>
+                      <th scope="row">
+                        <div class="image-cell">
+                          <app-product-image-preview [productId]="product.id" [imageId]="item.id" />
+                          <strong>{{ item.name }}</strong>
+                        </div>
+                      </th>
+                      <td>{{ item.variantLabel ?? 'Producto' }}</td>
+                      <td><cx-badge [tone]="item.isPrimary ? 'success' : 'neutral'">{{ item.isPrimary ? 'Sí' : 'No' }}</cx-badge></td>
+                      <td>{{ item.displayOrder }}</td>
+                      <td class="actions-column"><cx-action-menu [menuId]="'image-' + item.id" [label]="'Acciones de ' + item.name"
+                        [actions]="actions()" (selected)="selectAction($event, item)" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          } @else {
+            <cx-empty-state [title]="list.stats.total ? 'No hay imágenes que coincidan' : 'Todavía no hay imágenes'"
+              [description]="list.stats.total ? 'Prueba con otra búsqueda o filtro.' : 'Las imágenes que agregues aparecerán aquí.'" />
+          }
+          <cx-pagination label="Paginación de imágenes" [page]="list.page" [totalPages]="list.totalPages"
+            [busy]="loading() || saving()" [summary]="list.total === 1 ? '1 imagen' : list.total + ' imágenes'"
+            (pageChange)="changeQuery({ page: $event })">
+            <label class="page-size">Por página
+              <select #size [value]="query().pageSize" (change)="changeQuery({ pageSize: +size.value, page: 1 })">
+                <option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option>
+              </select>
+            </label>
+          </cx-pagination>
+        </div>
+      } @else {
+        <div role="status"><cx-empty-state title="Cargando imágenes…" /></div>
+      }
+    </cx-card>
+  </section>
+  <div class="toast" [class.visible]="feedback()" role="status">{{ feedback() }}</div>
+
+  @let state = editor();
+  <cx-drawer [open]="!!state" [title]="title()" [centered]="state?.kind === 'remove'" (closed)="close()">
+    @if (state && (state.kind === 'create' || state.kind === 'edit')) {
+      <form id="product-image-editor" class="editor" (submit)="$event.preventDefault(); submit()">
+        <fieldset [disabled]="saving()">
+          <label>Nombre
+            <input #name data-drawer-focus required maxlength="100" [value]="fields().name"
+              (input)="updateFields({ name: name.value })" />
+          </label>
+          <label>Ámbito
+            <select #scope [value]="variantScope() ? 'variant' : 'product'"
+              (change)="setVariantScope(scope.value === 'variant')">
+              <option value="product">Producto</option><option value="variant">Variante</option>
+            </select>
+          </label>
+          @if (variantScope()) {
+            <div class="variant-picker">
+              <label>Buscar variante
+                <input #variantSearch type="search" maxlength="100" [value]="variantTerm()" (input)="searchVariants(variantSearch.value)" />
+              </label>
+              <label>Variante
+                <select #variant required [disabled]="loadingVariants()" (change)="chooseVariant(variant.value)">
+                  <option value="" [selected]="!selectedVariant()">Selecciona una variante</option>
+                  @if (selectedVariant(); as selected) {
+                    <option [value]="selected.id" [selected]="true">{{ selected.label }}</option>
+                  }
+                  @for (option of variantList(); track option.id) {
+                    @if (option.id !== selectedVariant()?.id) { <option [value]="option.id">{{ option.label }}</option> }
+                  }
+                </select>
+              </label>
+              @if (loadingVariants()) { <p role="status">Consultando variantes…</p> }
+              @if (variantError()) {
+                <p class="error" role="alert">{{ variantError() }}</p>
+                <cx-button variant="secondary" (click)="loadVariants(1)">Volver a intentar</cx-button>
+              }
+              @if (variantPages() > 1) {
+                <cx-pagination label="Páginas de variantes" [page]="variantPage()" [totalPages]="variantPages()"
+                  [busy]="loadingVariants()" (pageChange)="loadVariants($event)" />
+              }
+            </div>
+          }
+          <label>Orden
+            <input #order required type="number" min="1" max="9999" step="1" [value]="fields().displayOrder"
+              (input)="updateFields({ displayOrder: order.valueAsNumber })" />
+          </label>
+          <label class="check">
+            <input #primary type="checkbox" [checked]="fields().isPrimary" (change)="updateFields({ isPrimary: primary.checked })" />
+            Imagen principal
+          </label>
+          @if (state.kind === 'create') {
+            <label>Archivo de imagen
+              <input #file type="file" required accept="image/jpeg,image/png,image/webp" aria-describedby="product-image-formats" (change)="chooseFile(file)" />
+              <small id="product-image-formats">JPEG, PNG o WebP estáticos de hasta 5 MiB.</small>
+            </label>
+          }
+        </fieldset>
+      </form>
+    } @else if (state && state.kind === 'view') {
+      <app-product-image-preview class="full-image" [productId]="product.id" [imageId]="state.item.id"
+        [preview]="false" [alt]="state.item.name" />
+      <p>{{ state.item.width }} × {{ state.item.height }} px · {{ state.item.variantLabel ?? 'Producto' }}</p>
+    } @else if (state && state.kind === 'remove') {
+      <p>¿Quitar la imagen <strong>{{ state.item.name }}</strong>? Si era la portada, se mostrará la siguiente imagen disponible.</p>
+    }
+    @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+    <div drawer-footer class="drawer-actions">
+      <cx-button variant="secondary" [disabled]="saving()" (click)="close()">{{ state?.kind === 'view' ? 'Cerrar' : 'Cancelar' }}</cx-button>
+      @if (state && (state.kind === 'create' || state.kind === 'edit')) {
+        <cx-button type="submit" formId="product-image-editor" [disabled]="saving() || !valid()">
+          {{ saving() ? 'Guardando…' : 'Guardar imagen' }}
+        </cx-button>
+      } @else if (state && state.kind === 'remove') {
+        <button type="button" class="primary danger" [disabled]="saving()" (click)="submit()">
+          {{ saving() ? 'Quitando…' : 'Quitar imagen' }}
+        </button>
+      }
+    </div>
+  </cx-drawer>
+}

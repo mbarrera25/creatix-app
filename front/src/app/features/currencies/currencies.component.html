@@ -1,0 +1,194 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Monedas"
+  description="Gestiona las monedas disponibles para las operaciones de tu empresa.">
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving() || !!error()" (click)="openSettings()">Configurar monedas</cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError()) { <p role="alert">{{ permissionError() }}</p> }
+@if (result(); as list) {
+  @if (!error()) {
+    <section class="stats" aria-label="Resumen monetario">
+      <cx-stat-card class="compact-mobile" label="Monedas habilitadas" [value]="list.stats.enabled" tone="success">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+      </cx-stat-card>
+      <cx-stat-card class="compact-mobile" label="Moneda base" [value]="list.stats.baseCurrency?.code ?? 'Sin definir'">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9 9-9Z" /></svg>
+      </cx-stat-card>
+      <cx-stat-card class="compact-mobile" label="Moneda predeterminada" [value]="list.stats.defaultCurrency?.code ?? 'Sin definir'" tone="info">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.3-5.5-3-5.5 3 1-6.3L3 9.5l6.3-.9L12 3Z" /></svg>
+      </cx-stat-card>
+    </section>
+    @if (!list.stats.baseCurrency) {
+      <p class="notice" role="status"><strong>Configuración monetaria pendiente.</strong>
+        {{ canManage() ? 'Habilita una moneda y establece las dos preferencias de tu empresa.' : 'Solicita a un administrador que establezca las preferencias de tu empresa.' }}
+      </p>
+    }
+  }
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input #searchInput type="search" aria-label="Buscar moneda" placeholder="Buscar por código, nombre o símbolo…"
+        maxlength="100" [disabled]="saving()" [value]="query().search"
+        (input)="setQuery({ search: searchInput.value, page: 1 }, true)" />
+    </label>
+    <select #filter aria-label="Filtrar por estado" [disabled]="saving()" [value]="query().enabled"
+      (change)="filterStatus(filter.value)">
+      <option value="">Todos los estados</option>
+      <option value="true">Habilitadas</option>
+      <option value="false">No habilitadas</option>
+    </select>
+    <cx-button variant="secondary" [disabled]="saving() || (!query().search && !query().enabled)"
+      (click)="setQuery({ page: 1, search: '', enabled: '' })">Limpiar filtros</cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert"><cx-empty-state title="No se pudieron mostrar las monedas" [description]="error()" /></div>
+    <cx-button variant="secondary" class="retry" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) { <p class="loading" role="status">Consultando monedas…</p> }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Monedas">
+            <thead>
+              <tr>
+                <th scope="col" aria-sort="ascending">Código</th>
+                <th scope="col">Moneda</th>
+                <th scope="col">Símbolo</th>
+                <th scope="col">Precisión</th>
+                <th scope="col">Uso en la empresa</th>
+                <th scope="col">Estado</th>
+                @if (canManage()) { <th scope="col" class="actions-column">Acciones</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                @let roles = usage(item);
+                <tr>
+                  <th scope="row"><strong>{{ item.code }}</strong></th>
+                  <td>
+                    {{ item.name }}
+                    @if (item.kind === 'CRYPTO') { <small class="retired">Criptoactivo</small> }
+                    @if (!item.isActive) { <small class="retired">Retirada del catálogo global</small> }
+                  </td>
+                  <td>{{ item.symbol }}</td>
+                  <td>{{ item.precision }} decimales</td>
+                  <td>
+                    <div class="usage">
+                      @if (roles.base) { <cx-badge tone="info">Base</cx-badge> }
+                      @if (roles.preferred) { <cx-badge tone="info">Predeterminada</cx-badge> }
+                      @if (!roles.base && !roles.preferred) { <span>Sin asignación</span> }
+                    </div>
+                  </td>
+                  <td><cx-badge [tone]="item.enabled ? 'success' : 'neutral'">
+                    {{ item.enabled ? 'Habilitada' : 'No habilitada' }}
+                  </cx-badge></td>
+                  @if (canManage()) {
+                    <td class="actions-column">
+                      <cx-action-menu [menuId]="'currency-' + item.id" [label]="'Acciones de ' + item.code"
+                        [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state [title]="query().search || query().enabled ? 'No hay monedas que coincidan' : 'No hay monedas disponibles'"
+          [description]="query().search || query().enabled ? 'Prueba con otra búsqueda o cambia el filtro.' : ''" />
+      }
+      <cx-pagination label="Paginación de monedas" [page]="list.page" [totalPages]="list.totalPages" [summary]="summary()"
+        [busy]="loading() || saving()" (pageChange)="setQuery({ page: $event })">
+        <label class="page-size">Por página
+          <select #pageSize [value]="query().pageSize" [disabled]="saving()"
+            (change)="setQuery({ pageSize: +pageSize.value, page: 1 })">
+            <option value="5">5</option><option value="10">10</option>
+            <option value="20">20</option><option value="50">50</option>
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando monedas" /></div>
+  }
+</cx-card>
+<p class="catalog-note">El catálogo global incluye monedas ISO 4217 y criptoactivos. La disponibilidad y las preferencias se configuran por empresa.</p>
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer [open]="!!dialog()" [title]="title()" [centered]="!!dialog() && dialog() !== 'settings'" (closed)="close()">
+  @if (dialog(); as state) {
+    <form class="editor" (ngSubmit)="submit()">
+      @if (state === 'settings') {
+        @if (optionsError()) {
+          <p role="alert" class="error">{{ optionsError() }}</p>
+          <cx-button variant="secondary" (click)="loadChoices()">Volver a intentar</cx-button>
+        }
+        @if (optionsLoading()) { <p role="status">Consultando monedas habilitadas…</p> }
+        @if (editingStats(); as stats) {
+          @if (stats.baseChangeReason) { <p class="notice" id="base-restriction">{{ stats.baseChangeReason }}</p> }
+          @if (stats.financialCheck === 'not_applicable') {
+            <p>Los módulos financieros aún no están disponibles en Creatix.</p>
+          }
+          <p><strong>Monedas habilitadas:</strong> {{ stats.enabled }}. Gestiona su disponibilidad desde el menú de cada moneda.</p>
+          @if (!stats.enabled) {
+            <p class="notice">Habilita al menos una moneda para elegir las preferencias.</p>
+          }
+          @if (stats.enabled > 20) {
+            <label class="field">Buscar entre las monedas habilitadas
+              <input type="search" maxlength="100" name="choicesSearch" [ngModel]="choiceSearch()" (ngModelChange)="choiceSearch.set($event)"
+                (change)="loadChoices()" (keydown.enter)="$event.preventDefault(); loadChoices()" />
+            </label>
+            @if (choices(); as page) {
+              <cx-pagination label="Paginación de monedas habilitadas" [page]="page.page" [totalPages]="page.totalPages"
+                [busy]="optionsLoading() || saving()" (pageChange)="loadChoices($event)" />
+            }
+          }
+          <label class="field">Moneda base
+            <select name="base" [ngModel]="draft().base?.id ?? ''" (ngModelChange)="selectPreference('base', $event)"
+              [attr.aria-describedby]="stats.baseChangeReason ? 'base-restriction' : 'base-help'"
+              [disabled]="saving() || optionsLoading() || !stats.enabled || !!stats.baseChangeReason">
+              <option value="">Selecciona una moneda</option>
+              @for (item of baseOptions(); track item.id) { <option [value]="item.id">{{ item.code }} — {{ item.name }}</option> }
+            </select>
+            <small id="base-help">Moneda de referencia financiera.</small>
+          </label>
+          <label class="field">Moneda predeterminada
+            <select name="default" [ngModel]="draft().default?.id ?? ''" (ngModelChange)="selectPreference('default', $event)"
+              aria-describedby="default-help" [disabled]="saving() || optionsLoading() || !stats.enabled">
+              <option value="">Selecciona una moneda</option>
+              @for (item of defaultOptions(); track item.id) { <option [value]="item.id">{{ item.code }} — {{ item.name }}</option> }
+            </select>
+            <small id="default-help">Selección inicial para nuevas operaciones.</small>
+          </label>
+        }
+        @if (formError()) { <p role="alert" class="error">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" [disabled]="saving()" (click)="close()">Cancelar</button>
+          <button type="submit" class="primary" [disabled]="saving() || !canSave()">Guardar cambios</button>
+        </div>
+      } @else {
+        @if (state === 'confirmBase') {
+          <p>¿Confirmas usar <strong>{{ draft().base?.code }}</strong> como moneda base?
+            La nueva preferencia se aplicará a operaciones futuras. Los importes históricos se conservan.</p>
+        } @else {
+          <p><strong>{{ state.code }}</strong> dejará de estar disponible para nuevas operaciones. Sus referencias históricas se conservan.</p>
+        }
+        @if (formError()) { <p role="alert" class="error">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="close()">
+            {{ state === 'confirmBase' ? 'Volver a editar' : 'Cancelar' }}
+          </button>
+          <button type="submit" class="primary" [class.danger]="state !== 'confirmBase'" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : state === 'confirmBase' ? 'Confirmar' : 'Deshabilitar' }}
+          </button>
+        </div>
+      }
+    </form>
+  }
+</cx-drawer>

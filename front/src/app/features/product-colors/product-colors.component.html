@@ -1,0 +1,154 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Colores" description="Configura la paleta de colores de tus productos y variantes.">
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving()" (click)="openForm()"><span aria-hidden="true">＋</span> Nuevo color</cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError() && !error()) { <p role="alert">{{ permissionError() }}</p> }
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen del catálogo de colores">
+    <cx-stat-card class="compact-mobile" label="Total de colores" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Colores activos" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Multicolor y estampado" tone="info" [value]="list.stats.multicolorAndPattern">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input #searchQuery type="search" aria-label="Buscar color" placeholder="Buscar por nombre, código o HEX..." maxlength="100"
+        [value]="query().search" [disabled]="saving()" (input)="search(searchQuery.value)" />
+    </label>
+    <select #typeFilter aria-label="Filtrar por tipo" [value]="query().type" [disabled]="saving()" (change)="filterType(typeFilter.value)">
+      <option value="">Todos los tipos</option>
+      @for (option of types; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+    </select>
+    <select #statusFilter aria-label="Filtrar por estado" [value]="query().status" [disabled]="saving()" (change)="filterStatus(statusFilter.value)">
+      <option value="">Todos los estados</option><option value="active">Activo</option><option value="inactive">Inactivo</option>
+    </select>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <cx-empty-state title="No se pudo mostrar el catálogo" [description]="error()" />
+    <button type="button" class="secondary retry" (click)="load()">Volver a intentar</button>
+  } @else if (result(); as list) {
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Colores de productos">
+            <thead><tr>
+              <th scope="col">Color</th><th scope="col">Código</th><th scope="col">Tipo</th>
+              <th scope="col">HEX / Tonos</th><th scope="col">Estado</th>
+              @if (canManage()) { <th scope="col" class="actions-column">Acciones</th> }
+            </tr></thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <th scope="row"><div class="color-name"><cx-color-swatch [tones]="item.tones" [pattern]="item.type === 'PATTERN'" /><strong>{{ item.name }}</strong></div></th>
+                  <td>{{ item.code }}</td>
+                  <td><cx-badge [tone]="item.type === 'SOLID' ? 'neutral' : 'primary'">{{ labels[item.type] }}</cx-badge></td>
+                  <td class="appearance">{{ item.type === 'PATTERN' ? item.patternName : item.tones.join(' · ') }}</td>
+                  <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+                  @if (canManage()) {
+                    <td class="actions-column">
+                      <cx-action-menu [menuId]="'color-' + item.id" [label]="'Acciones de ' + item.name"
+                        [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state [title]="list.stats.total ? 'No hay colores que coincidan' : 'Aún no hay colores'"
+          [description]="list.stats.total ? 'Prueba con otra búsqueda o filtro.' : 'Los colores que se creen aparecerán aquí.'" />
+      }
+      <cx-pagination label="Paginación de colores" [page]="list.page" [totalPages]="list.totalPages" [summary]="summary()"
+        [busy]="loading() || saving()" (pageChange)="changeQuery({ page: $event })">
+        <label class="page-size">Por página
+          <select #pageSize [value]="query().pageSize" [disabled]="saving()" (change)="changePageSize(pageSize.value)">
+            <option value="10">10</option><option value="20">20</option><option value="50">50</option>
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <cx-empty-state title="Cargando colores" />
+  }
+</cx-card>
+
+<aside class="notice">
+  <strong>Un solo catálogo de colores</strong>
+  <p>Los atributos de tipo Color usan este catálogo. Los colores inactivos conservan sus referencias históricas.</p>
+</aside>
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer [open]="!!editor()" [title]="title()" [centered]="editor()?.kind === 'status'" (closed)="close()">
+  @if (editor(); as state) {
+    @if (state.kind === 'form') {
+      <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <cx-input label="Nombre *"><input data-drawer-focus formControlName="name" required maxlength="80" placeholder="Ej. Vinotinto" /></cx-input>
+        <cx-input label="Código *"><input formControlName="code" required maxlength="20" placeholder="Ej. VIN" /></cx-input>
+        <cx-input label="Tipo de color">
+          <select #editorType formControlName="type" (change)="changeType(editorType.value)">
+            @for (option of types; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+          </select>
+        </cx-input>
+        @if (formValue().type === 'SOLID') {
+          <div class="color-fields">
+            <strong>Código HEX *</strong>
+            <cx-color-picker [formControl]="form.controls.tones.at(0)" />
+          </div>
+        } @else if (formValue().type === 'MULTICOLOR') {
+          <div class="color-fields">
+            <strong>Tonos del multicolor (2 a 6)</strong>
+            @for (tone of form.controls.tones.controls; track tone; let i = $index) {
+              <div class="tone">
+                <cx-color-picker [formControl]="tone" [label]="'HEX del tono ' + (i + 1)" />
+                <button type="button" class="tone-remove" [attr.aria-label]="'Quitar tono ' + (i + 1)"
+                  [disabled]="form.controls.tones.length <= 2 || saving()" (click)="removeTone(i)">×</button>
+              </div>
+            }
+            <cx-button variant="secondary" [disabled]="form.controls.tones.length >= 6 || saving()" (click)="addTone()">Agregar tono</cx-button>
+          </div>
+        } @else {
+          <cx-input label="Nombre del estampado *"><input formControlName="patternName" required maxlength="100" placeholder="Ej. Floral tropical" /></cx-input>
+        }
+        <div class="preview">
+          <strong>Vista previa</strong>
+          <cx-color-swatch [tones]="previewTones()" [pattern]="formValue().type === 'PATTERN'" />
+          @if (formValue().type === 'PATTERN') { <small>Muestra simbólica del estampado.</small> }
+          @else if (formValue().type === 'MULTICOLOR') { <small>Tonos en el orden configurado.</small> }
+          @else { <small>{{ previewTones()[0] }}</small> }
+        </div>
+        <cx-input label="Descripción"><textarea formControlName="description" maxlength="500" placeholder="Información adicional del color"></textarea></cx-input>
+        <cx-select label="Estado" formControlName="isActive"><option value="true">Activo</option><option value="false">Inactivo</option></cx-select>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <cx-button variant="secondary" [disabled]="saving()" (click)="close()">Cancelar</cx-button>
+          <cx-button type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar color' }}</cx-button>
+        </div>
+      </form>
+    } @else {
+      <form class="editor" (submit)="$event.preventDefault(); submit()">
+        <p>{{ state.item.isActive ? 'El color dejará de estar disponible para nuevas asociaciones y conservará sus referencias históricas.' : 'El color volverá a estar disponible para nuevas asociaciones.' }}</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="close()">{{ state.fields ? 'Volver a editar' : 'Cancelar' }}</button>
+          <button type="submit" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</cx-drawer>

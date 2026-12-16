@@ -1,0 +1,12 @@
+{
+  "name": "@creatix/components",
+  "version": "0.1.0",
+  "private": true,
+  "peerDependencies": {
+    "@angular/common": "^21.2.27",
+    "@angular/core": "^21.2.27",
+    "@angular/forms": "^21.2.27",
+    "@angular/router": "^21.2.27",
+    "tslib": "^2.9.1"
+  }
+}

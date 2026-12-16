@@ -1,0 +1,12 @@
+@use '../../shared/styles/catalog-page';
+
+h2 { margin: 0 0 14px; font-size: 18px }
+table { min-width: 0; overflow-wrap: anywhere }
+tbody th { font-weight: 600 }
+.page-size { display: inline-flex; align-items: center; gap: 8px }
+.retry { display: flex; justify-content: center }
+.progress { padding-inline: 14px; color: var(--cx-text-secondary); font-size: 13px }
+
+@media (max-width: 420px) {
+  thead th, tbody th, td { padding-inline: 8px }
+}

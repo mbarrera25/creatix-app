@@ -1,0 +1,185 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header class="stack-on-mobile" title="Categorías" description="Organiza y clasifica los productos de tu negocio.">
+  @if (canManage()) {
+    <button class="primary" type="button" [disabled]="saving()" (click)="openForm()">
+      <span aria-hidden="true">＋</span> Nueva categoría
+    </button>
+  }
+</cx-page-header>
+
+@if (loading()) {
+  <cx-card><cx-empty-state title="Cargando categorías" /></cx-card>
+} @else if (error()) {
+  <cx-card>
+    <cx-empty-state title="No se pudo mostrar el catálogo" [description]="error()" />
+    <button type="button" class="secondary retry" (click)="retry()">Volver a intentar</button>
+  </cx-card>
+} @else {
+  <section class="stats" aria-label="Resumen del catálogo">
+    <cx-stat-card class="compact-mobile" label="Categorías principales" [value]="counts().roots">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.folder" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Subcategorías" [value]="counts().children" tone="info">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.layers" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile" label="Registros activos" [value]="counts().active" tone="success">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+    </cx-stat-card>
+  </section>
+
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #query type="search" aria-label="Buscar categoría" placeholder="Buscar categoría..."
+          [value]="search()" (input)="changeSearch(query.value)" />
+      </label>
+      <select #state aria-label="Estado" [value]="filter()" (change)="changeFilter(state.value)">
+        <option value="">Todos los estados</option>
+        <option value="active">Activo</option>
+        <option value="inactive">Inactivo</option>
+      </select>
+      <button type="button" class="secondary" [disabled]="!expandable().length" (click)="toggleAll()">
+        {{ hasCollapsed() ? 'Expandir todo' : 'Contraer todo' }}
+      </button>
+    </cx-table-toolbar>
+
+    @if (visibleGroups().length) {
+      <cx-table>
+        <table aria-label="Categorías y subcategorías">
+          <thead>
+            <tr>
+              <th scope="col">Categoría / Subcategoría</th>
+              <th scope="col">Código</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Estado</th>
+              @if (canManage()) { <th scope="col" class="actions-column">Acciones</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (group of visibleGroups(); track group.parent.id) {
+              <ng-container *ngTemplateOutlet="categoryRow; context: { $implicit: group.parent, group: group, child: false }" />
+              @if (!collapsed().has(group.parent.id)) {
+                @for (item of group.children; track item.id) {
+                  <ng-container *ngTemplateOutlet="categoryRow; context: { $implicit: item, child: true }" />
+                }
+              }
+            }
+          </tbody>
+        </table>
+      </cx-table>
+    } @else {
+      <cx-empty-state [title]="counts().total ? 'No hay categorías que coincidan' : 'Aún no hay categorías'"
+        [description]="counts().total ? 'Prueba con otra búsqueda o filtro.' : 'Las categorías que se creen aparecerán aquí.'" />
+    }
+
+    <div class="summary">
+      <span aria-live="polite">Mostrando {{ visibleCount() }} de {{ counts().total }} registros</span>
+      <span>Vista jerárquica</span>
+    </div>
+    @if (totalPages() > 1) {
+      <cx-pagination [page]="page()" [totalPages]="totalPages()"
+        [summary]="'Página ' + page() + ' de ' + totalPages()" (pageChange)="page.set($event)" />
+    }
+  </cx-card>
+
+  <p class="note">Las categorías inactivas conservan sus referencias históricas.</p>
+}
+
+<ng-template #categoryRow let-item let-group="group" let-child="child">
+  <tr>
+    <th scope="row">
+      <div class="category" [class.child]="child">
+        @if (group?.children.length) {
+          <button type="button" class="expand" [attr.aria-expanded]="!collapsed().has(item.id)"
+            [attr.aria-label]="(collapsed().has(item.id) ? 'Expandir ' : 'Contraer ') + item.name"
+            (click)="toggleGroup(item.id)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="collapsed().has(item.id) ? 'm9 6 6 6-6 6' : 'm6 9 6 6 6-6'" />
+            </svg>
+          </button>
+        } @else { <span class="expand-space" aria-hidden="true"></span> }
+        <span class="category-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="iconPath(item.icon)" /></svg>
+        </span>
+        <div>
+          <strong>{{ item.name }}</strong>
+          @if (group?.childCount) {
+            <small>{{ group.childCount }} {{ group.childCount === 1 ? 'subcategoría' : 'subcategorías' }}</small>
+          }
+        </div>
+      </div>
+    </th>
+    <td>{{ item.code }}</td>
+    <td><cx-badge [tone]="child ? 'neutral' : 'primary'">{{ child ? 'Subcategoría' : 'Principal' }}</cx-badge></td>
+    <td><cx-badge [tone]="item.isActive ? 'success' : 'neutral'">{{ item.isActive ? 'Activo' : 'Inactivo' }}</cx-badge></td>
+    @if (canManage()) {
+      <td class="actions-column">
+        <cx-action-menu [menuId]="'category-actions-' + item.id" [label]="'Acciones de ' + item.name"
+          [actions]="menuActions(item)" (selected)="selectAction($event, item)" />
+      </td>
+    }
+  </tr>
+</ng-template>
+
+<div class="feedback" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+<cx-drawer [open]="!!drawer()" [title]="drawerTitle()" eyebrow="Catálogos de productos" (closed)="closeDrawer()">
+  @if (drawer(); as entry) {
+    @if (entry.kind === 'form') {
+      <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <p>Define cómo se organizarán tus productos.</p>
+        <cx-input label="Nombre de la categoría *">
+          <input data-drawer-focus formControlName="name" maxlength="80" required placeholder="Ej. Textiles" />
+        </cx-input>
+        <cx-input label="Código *">
+          <input formControlName="code" maxlength="20" required placeholder="Ej. TEX" />
+        </cx-input>
+        <cx-input label="Categoría superior">
+          <select formControlName="parentId" tabindex="0" aria-describedby="category-parent-hint">
+            <option value="">Ninguna · Categoría principal</option>
+            @for (parent of parentOptions(); track parent.id) {
+              <option [value]="parent.id" [disabled]="!parent.isActive">{{ parent.name }}</option>
+            }
+          </select>
+          <small id="category-parent-hint">{{ parentLocked()
+            ? 'Esta categoría tiene subcategorías y debe permanecer como principal.'
+            : 'Solo se permiten dos niveles de clasificación.' }}</small>
+        </cx-input>
+        <cx-input label="Descripción"><textarea formControlName="description" maxlength="500" placeholder="Describe esta categoría..."></textarea></cx-input>
+        <cx-input label="Orden de visualización">
+          <input type="number" formControlName="sortOrder" min="0" max="999" step="1" required />
+        </cx-input>
+        <cx-input label="Icono">
+          <select formControlName="icon">
+            <option value="">Predeterminado</option>
+            <option value="folder">Carpeta</option><option value="layers">Capas</option>
+            <option value="box">Caja</option><option value="tag">Etiqueta</option>
+          </select>
+        </cx-input>
+        <cx-input label="Estado">
+          <select formControlName="isActive"><option value="true">Activo</option><option value="false">Inactivo</option></select>
+        </cx-input>
+        <aside class="catalog-note">
+          <strong>Organización del catálogo</strong>
+          <p>Las categorías activas estarán disponibles al registrar productos.</p>
+        </aside>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button type="button" class="secondary" [disabled]="saving()" (click)="closeDrawer()">Cancelar</button>
+          <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar categoría' }}</button>
+        </div>
+      </form>
+    } @else {
+      <form class="editor" (submit)="$event.preventDefault(); submit()">
+        <p>¿Quieres {{ entry.item.isActive ? 'desactivar' : 'activar' }} <strong>{{ entry.item.name }}</strong>?</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="drawer-actions">
+          <button data-drawer-focus type="button" class="secondary" [disabled]="saving()" (click)="closeDrawer()">Cancelar</button>
+          <button type="submit" class="primary" [class.danger]="entry.item.isActive" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : entry.item.isActive ? 'Desactivar' : 'Activar' }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+</cx-drawer>

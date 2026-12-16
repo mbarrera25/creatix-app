@@ -1,0 +1,328 @@
+# Contexto de la última sesión
+
+## 2026-12-16 · Repositorio inicial
+
+Se inicializó `main` para publicar Creatix en GitHub. `.env.example` documenta las variables y `.env` permanece local. Se exige configurar el secreto JWT y las contraseñas de PostgreSQL y del seed. Se corrigió el menú de Almacenes para usar la propiedad `destructive` de `cx-action-menu`. [Inicio rápido](../README.md#inicio-rápido) · [CRX-037](sprints/sprint-04/CRX-037.md).
+
+Compilaron ambas imágenes Docker. Se recrearon el backend y el frontend con el mismo contenedor de PostgreSQL. `/login` devolvió HTTP 200 y `/api/health` respondió `ok`.
+
+Pasaron las 29 pruebas unitarias de NestJS. En Chrome pasó el flujo de la ficha integral de Productos en escritorio, tablet y móvil y la verificación de Almacenes con OWNER y MEMBER. Sigue vigente la advertencia de 132 bytes en los estilos del dashboard. [TD-004](TECHNICAL_DEBT.md).
+
+Pasaron las 129 pruebas E2E de API en un PostgreSQL 17 aislado. El seed creó la cuenta de Cielo Print en esa misma base de prueba.
+
+## 2026-12-16 · Sprint 4 · Ola 1 (CREAT-26 / CRX-037)
+
+Se implementó la gestión de **Almacenes por sucursal** (`warehouses`) en el nuevo módulo `InventoryModule` y en **Configuración → Inventario → Almacenes** (`/configuracion/inventario/almacenes`). [Historia y guía](sprints/sprint-04/CRX-037.md) · [ADR-0012](decisions/ADR-0012-almacenes-y-ubicacion-por-defecto.md).
+
+La migración `1758000000000-AddWarehouses` agrega la clave compuesta en `branches` y crea `warehouses` con unicidad de código por empresa, unicidad de almacén predeterminado activo y soporte explícito para almacenes `PHYSICAL` y `VIRTUAL` (incluyendo tránsito). Se publicó el contrato de ubicación lógica por defecto (`GENERAL`) y el punto de extensión `WAREHOUSE_DEACTIVATION_CHECKS` para bloquear desactivación con existencias, reservas o transferencias pendientes. Pasaron builds de NestJS y Angular, 29 pruebas unitarias, ESLint y 4 pruebas E2E en PostgreSQL 17.
+
+
+## 2026-12-16 · Sprint 3 · Ola 5
+
+CRX-036 quedó en `IN_REVIEW`. La ficha integra sus rutas hijas con Historial de CRX-010 para OWNER y ADMIN. La pestaña Componentes se conserva para productos con composición histórica aunque cambie su tipo. [Historia y guía](sprints/sprint-03/CRX-036.md) · [ADR-0011](decisions/ADR-0011-historial-de-productos.md).
+
+La migración vinculó la auditoría histórica del mismo tenant y dejó un índice para la consulta paginada. Pasaron 26 pruebas unitarias, 125 pruebas de API y el flujo de ficha integral en Chrome. Se recrearon backend y frontend con PostgreSQL conservado. `/productos` devolvió HTTP 200 y `/api/health` respondió `ok`.
+
+## 2026-12-15 · Sprint 3 · Ola 4
+
+La ficha de Productos incorpora identificadores por variante, galería de imágenes de catálogo y composición de kits comerciales. Se reutilizaron los nombres de variantes, los permisos de Catálogos, el bloqueo empresarial y la auditoría CRX-010. La navegación horizontal muestra la pestaña activa al entrar por enlace directo. [ADR-0010](decisions/ADR-0010-identificadores-imagenes-y-componentes.md).
+
+El workspace carece de metadatos Git. Se implementaron los tres tickets en archivos propios y se centralizó la integración de rutas, entidades y documentación compartida. Las historias quedaron en `IN_REVIEW`. [Backlog](BACKLOG.md#sprint-3--productos).
+
+Docker reconstruyó y recreó backend y frontend con el PostgreSQL original. La ruta `/productos` devolvió HTTP 200 y `/api/health` respondió `ok`. [Resultados y guías de pruebas](PROJECT_STATUS.md#sprint-3).
+
+## 2026-12-15 · Estándar visual de breadcrumbs
+
+La referencia aprobada de Productos se aplicó en `cx-breadcrumb`. La ruta completa usa Inicio con casa morada y el modo móvil muestra **Volver a [nivel padre]**. Las pantallas existentes reutilizan el componente y los destinos anteriores. [Sistema de diseño](DESIGN_SYSTEM.md#ruta-de-navegación).
+
+La biblioteca comparte el chevron de Configuración y reutiliza los tokens de Creatix y Angular Router. Pasaron la compilación local, el build de Docker y los 17 flujos de Chrome. El frontend respondió HTTP 200 y la API respondió `ok` tras el reinicio de ambos servicios. Se conservó PostgreSQL.
+
+## 2026-12-15 · Navegación por breadcrumbs
+
+`cx-breadcrumb` muestra enlaces a los niveles anteriores mediante Angular Router y marca la página actual con `aria-current`. Productos añade Configuración y, en las pestañas de la ficha, un enlace a General con el nombre del producto. Los breadcrumbs de catálogos abren el grupo correspondiente mediante el parámetro `grupo`. [Guía de Productos](sprints/sprint-03/CRX-027.md#qué-probar-manualmente).
+
+Compiló el frontend de Docker. Chrome verificó Productos, Configuración, Variantes y Dimensiones y Valores de atributos. Backend y frontend quedaron levantados y la API respondió `ok`.
+
+## 2026-12-15 · Sprint 3 · Ola 3
+
+CREAT-18 incorpora la pestaña Variantes, con creación manual, vista previa acotada y selección parcial por producto. CREAT-21 incorpora Dimensiones y edita las restricciones de la asociación de Personalización. Ambas usan el bloqueo empresarial y CRX-010. [ADR-0009](decisions/ADR-0009-variantes-y-dimensiones.md).
+
+Se trabajó en serie sobre las dependencias locales verificadas. El workspace carece de metadatos Git.
+
+Las historias quedaron en `IN_REVIEW` con las migraciones aplicadas, los servicios locales levantados, 26 pruebas unitarias, 108 E2E de API y Chrome en tres resoluciones. [Resultados](PROJECT_STATUS.md#sprint-3).
+
+## 2026-12-15 · Sprint 3 · Ola 2
+
+La ficha extiende General con tres rutas hijas. CREAT-17 incorpora atributos por producto y vínculos de Selección y Color. CREAT-20 incorpora pares de ubicación y técnica con historial. CREAT-23 incorpora equivalencias dimensionales y comerciales y una prueba de cantidad. Se comparten la vista Angular, los contratos de paginación y los permisos de Catálogos. [Contratos](API.md#configuración-de-producto) · [ADR-0008](decisions/ADR-0008-configuracion-de-productos.md).
+
+El workspace carece de metadatos Git. La Ola 2 se integró en serie sobre la entrega local verificada de CREAT-16.
+
+Las tres historias quedaron en `IN_REVIEW` tras verificar compilación, migraciones, API y navegación de escritorio, tablet y móvil. Frontend y backend quedaron disponibles tras el reinicio local. [Resultados](PROJECT_STATUS.md#sprint-3).
+
+## 2026-12-15 · Sprint 3 · CRX-027
+
+CREAT-16 incorpora el listado, el formulario lateral y la ficha General de Productos. La migración agrega identidad empresarial de producto y variante y protege las referencias a categorías y unidades. El mapa de integración y los pasos de prueba se encuentran en [CRX-027](sprints/sprint-03/CRX-027.md). Los tickets siguientes conservan el orden de dependencias del [mapa de Sprint 3](prompts/sprint-03/README.md).
+
+CRX-027 queda en `IN_REVIEW` con 26 pruebas unitarias, 97 E2E de API y un flujo de Chrome en escritorio, tablet y móvil. Frontend y backend quedaron levantados tras el reinicio local. Permanece TD-004 en el dashboard.
+
+## 2026-12-15 · Centro de Configuración
+
+- El directorio organiza 19 accesos en ocho grupos. Reutiliza `cx-breadcrumb`, `cx-empty-state` y `cx-settings-card`, y consulta los permisos de la empresa activa con `TenantUsersService`. [Rutas y guía de prueba](verification/settings-ui/README.md).
+- La referencia de Configuración v2 se adapta a los cortes de 900 y 680 px. Se mantienen Perfil y el acceso directo a Valores de atributos. Materiales y Métodos de pago siguen pendientes de sus pantallas. Los drawers se reservan para operaciones internas de las pantallas enlazadas.
+- El rediseño es transversal y las historias existentes conservan su estado. El cambio se concentra en Angular y la biblioteca visual. No hubo cambios de API, reglas de negocio, ADR ni base de datos.
+- Pasaron las compilaciones local y Docker del frontend, la prueba de Configuración en cuatro tamaños y las 13 regresiones de catálogos en Chrome. El frontend respondió HTTP 200 y `/api/health` devolvió `ok` tras el reinicio local. Sigue abierta TD-004 por los 132 bytes de exceso en estilos del dashboard.
+
+## 2026-12-15 · Sprint 2 · CRX-026
+
+- CREAT-15 incorpora cinco plantillas globales aplicables de forma opcional. La vista previa, la selección parcial y el historial se encuentran en Configuración → Catálogos → Plantillas empresariales. [Historia y prueba manual](sprints/sprint-02/CRX-026.md).
+- La migración `1747000000000-AddCatalogTemplates` instala la versión 1. Materiales permanece como referencia. Hoja se aprovisiona como unidad de cantidad y los demás estándares reutilizan los UUID del catálogo global. [ADR-0006](decisions/ADR-0006-aprovisionamiento-de-plantillas.md).
+
+- Pasaron 26 unitarias, 92 E2E de API, ESLint de las fuentes nuevas y los flujos de Plantillas, Valores de atributos, Técnicas y Motivos en Chrome. Pasaron los builds de NestJS, Angular y Docker. Tras el reinicio quedaron disponibles el frontend y `/api/health` con PostgreSQL conservado. Sigue abierta TD-004.
+
+## 2026-12-15 · Sprint 2 · CRX-025
+
+- CREAT-14 incorpora Motivos de cancelación y devolución con observaciones configurables, filtros combinados, paginación y permisos de Catálogos. El drawer bloquea el tipo si hay referencias históricas y permite seguir editando los otros campos autorizados. [Historia y guía manual](sprints/sprint-02/CRX-025.md).
+- `1746000000000-AddCancellationReturnReasons` crea el catálogo y la FK de uso histórico por tenant, UUID y tipo. Cancelaciones y Devoluciones deberán registrar el uso y conservar las observaciones aplicadas en la operación. [ADR-0005](decisions/ADR-0005-proteccion-del-tipo-de-motivo.md).
+- Pasaron 26 unitarias, 85 E2E de API, ESLint de la entrega y los doce flujos de catálogos en Chrome entre la regresión y las repeticiones. Motivos se verificó en tres resoluciones. Los builds de NestJS, Angular y Docker pasaron. El frontend respondió HTTP 200 y la API devolvió `ok` tras el reinicio. PostgreSQL conservó su contenedor y datos. Sigue abierta TD-004.
+
+## 2026-12-15 · Sprint 2 · CRX-024
+
+- CREAT-13 incorpora Canales de venta en Configuración → Catálogos. La lista pagina en PostgreSQL y combina búsqueda, estado y orden. La vista de catálogo y el drawer de 460 px se comparten con Modalidades. [Historia y guía manual](sprints/sprint-02/CRX-024.md).
+- `1745000000000-AddSalesChannels` crea un catálogo vacío y prepara la clave compuesta para futuras Cotizaciones y Pedidos. Se reutilizan permisos y auditoría de Catálogos. [API](API.md#canales-de-venta).
+- Pasaron 26 unitarias y 78 E2E de API. Chrome verificó Canales y Modalidades en escritorio, tablet y móvil. Backend y frontend quedaron disponibles después de recrear ambos servicios y conservar PostgreSQL. Sigue abierta TD-004.
+
+## 2026-12-15 · Sprint 2 · CRX-023
+
+- CREAT-12 incorpora Modalidades de entrega en Configuración → Catálogos. La pantalla usa requisitos independientes, paginación de servidor e indicadores empresariales. El drawer de 460 px reutiliza el pie proyectado y el foco del componente compartido. [Historia y guía manual](sprints/sprint-02/CRX-023.md).
+- La migración `1744000000000-AddDeliveryMethods` crea el catálogo vacío con clave compuesta para futuras relaciones de Pedidos. Las mutaciones y su auditoría CRX-010 comparten transacción. [API](API.md#modalidades-de-entrega) · [Reglas para Pedidos](BUSINESS_RULES.md#modalidades-de-entrega).
+- Pasaron 26 unitarias, 72 E2E en PostgreSQL 17, ESLint de la entrega y diez flujos de catálogos en Chrome. Modalidades se verificó a 1440, 768 y 390 px. Se reconstruyeron y reiniciaron los servicios de aplicación, se conservó PostgreSQL y respondieron el frontend y `/api/health`. Sigue abierta TD-004.
+
+## 2026-12-15 · Sprint 2 · CRX-021 · Ajuste visual
+
+- Se unificaron las dimensiones y la tipografía de los indicadores de Tasas de cambio con `cx-stat-card`. Tarjetas de proveedores, historial, detalle y equivalencias muestran dos decimales en `es-VE`. La captura manual conserva su precisión y las tasas positivas que se ven como `0,00` incluyen un aviso. [Guía manual](sprints/sprint-02/CRX-021.md#qué-probar-manualmente).
+- Angular compiló en Docker y Chrome verificó el flujo visual y el valor exacto guardado en PostgreSQL. Se recreó el frontend y se reinició el backend. La ruta devolvió HTTP 200 y `/api/health` respondió `ok`. [Verificación](sprints/sprint-02/CRX-021.md#ajuste-visual-de-indicadores-y-decimales).
+
+## 2026-12-15 · Sprint 2 · CRX-021
+
+- Se implementó Tasas de cambio en Catálogos. El servicio exportado resuelve por empresa, fuente, método e instante y conserva las referencias utilizadas en inversiones y cruces. [Historia y prueba manual](sprints/sprint-02/CRX-021.md).
+- El backend principal usa `@nestjs/schedule`. El bloqueo distribuido de sesión cubre HTTPS y persistencia, y el registro de disparos evita repetir un horario reclamado. [ADR-0004](decisions/ADR-0004-sincronizacion-de-tasas-de-cambio.md).
+- Pasaron 26 unitarias, 65 E2E de API, ESLint de CRX-021 y nueve flujos de catálogos en Chrome. La actualización real guardó USD/VES, EUR/VES y USDT/VES en la base aislada con TLS activo. La migración pasó reversión y reaplicación y se instaló en Docker local. Tras el reinicio, PostgreSQL se conservó, la API respondió `ok` y el frontend devolvió HTTP 200.
+
+## 2026-12-15 · Sprint 2 · CRX-020
+
+- Monedas permite habilitar registros ISO globales y elegir base y predeterminada en Configuración → Catálogos. La migración conserva la configuración pendiente hasta la primera asignación explícita y protege ambas referencias en PostgreSQL. [Historia](sprints/sprint-02/CRX-020.md).
+- Se reutilizaron permisos de Catálogos, auditoría transaccional y componentes de tabla, paginación, menú y drawer. El primer módulo financiero deberá conectar sus consultas de operaciones y obligaciones al punto de integración de Monedas. [ADR-0003](decisions/ADR-0003-configuracion-monetaria-empresarial.md).
+- Compilaron NestJS, Angular y Docker. Pasaron 12 unitarias, 56 E2E de API y ocho flujos Chromium, incluido Monedas en tres resoluciones. Se recrearon backend y frontend conservando PostgreSQL. El frontend devolvió HTTP 200 y la API respondió `ok`.
+
+## 2026-12-15 · Sprint 2 · CRX-019
+
+- CREAT-8 incorpora Ubicaciones de personalización en Configuración → Catálogos, con búsqueda por nombre o código, filtros, indicadores empresariales, drawer y confirmaciones. Se siguió el patrón aprobado de Técnicas ante la ausencia del prototipo específico y de CREAT-7 en el workspace. [Historia y guía manual](sprints/sprint-02/CRX-019.md).
+- `1741000000000-AddCustomizationLocations` crea el catálogo vacío con unicidad empresarial en ambos estados. La API respeta los permisos de Catálogos y registra las mutaciones y sus eventos de CRX-010 en una transacción. [Contratos](API.md#ubicaciones-de-personalización).
+- Pasaron 12 pruebas unitarias, 47 E2E de API y siete flujos Chromium. Compilaron NestJS, Angular y Docker. La migración se aplicó localmente y pasó reversión y reaplicación en la base aislada. Se reiniciaron backend y frontend y se verificaron sus respuestas, conservando PostgreSQL. Siguen abiertas TD-004 y TD-006.
+
+## 2026-12-14 · Sprint 2 · CRX-017
+
+- CREAT-6 agrega Unidades de medida en Configuración → Catálogos → Producción. PostgreSQL almacena 14 estándar y las unidades comerciales de cada empresa. El servicio convierte cantidades con aritmética exacta y la API publica listados con filtros, detalle y mutaciones auditadas.
+- Los atributos de tipo Medida se vinculan por UUID. La migración asocia coincidencias históricas inequívocas y conserva los textos pendientes de selección. Las unidades referenciadas conservan magnitud y factor.
+- Pasaron los builds, 12 unitarias, 40 E2E de API y seis flujos Chromium. PostgreSQL local conservó sus datos al recrear backend y frontend y ambos respondieron. [Historia y guía manual](sprints/sprint-02/CRX-017.md) · [Evidencia](verification/units-ui/README.md).
+
+## 2026-12-14 · Sprint 2 · CRX-016
+
+- CREAT-5 incorpora el catálogo empresarial de técnicas en Configuración > Catálogos > Producción. Reutiliza las validaciones y permisos de catálogos, las señales de contexto empresarial, el formulario lateral, el menú de fila y la confirmación centrada. La tabla se desplaza por encima de la barra inferior. [Historia y prueba manual](sprints/sprint-02/CRX-016.md).
+- `1739000000000-AddPersonalizationTechniques` creó `personalization_techniques` con índices únicos que incluyen inactivos y una clave compuesta para referencias futuras. Los listados e indicadores se calculan en PostgreSQL. Las mutaciones y su auditoría de CRX-010 comparten transacción. [Contratos](API.md#técnicas-de-personalización).
+- Sprint 3 deberá permitir múltiples técnicas por producto, validar empresa y estado activo al crear asociaciones y conservar referencias históricas al desactivar. [Reglas de negocio](BUSINESS_RULES.md#técnicas-de-personalización).
+- Pasaron los builds de backend, frontend y Docker, 12 unitarias, 34 E2E de API y los cinco flujos Chromium de catálogos. Se verificaron la migración local, su reversión y reaplicación en la base aislada y los seis endpoints de Swagger. Backend y frontend se recrearon sin reemplazar PostgreSQL. El frontend respondió HTTP 200 y `/api/health` respondió `ok`. Angular mantiene TD-004. [Capturas](verification/techniques-ui/README.md).
+
+## 2026-12-14 · Sprint 2 · CRX-015
+
+- Se implementó CREAT-4 en Configuración > Catálogos > Productos > Colores. Los sólidos, multicolores y estampados comparten catálogo por empresa. Los atributos de tipo Color enlazan a ese catálogo. Los de Selección conservan sus valores de CRX-014.
+- La decisión aprobada almacena tonos como JSONB ordenado y validado por PostgreSQL. La migración `1738000000000-AddProductColors` crea `product_colors`. Las referencias por UUID y la restricción de cambios incompatibles con asociaciones quedan para Sprint 3. [ADR-0002](decisions/ADR-0002-tonos-del-catalogo-de-colores.md).
+- El backend filtra y pagina en PostgreSQL, devuelve indicadores globales de la empresa y audita cada cambio en la transacción. Angular reutiliza el patrón de catálogos e incorpora `cx-color-picker` y `cx-color-swatch`.
+- Compilaron backend, frontend y Docker. Pasaron 12 pruebas unitarias y 27 E2E en PostgreSQL 17, con 7 casos de Colores. Pasaron los cuatro flujos Chromium del Sprint 2. [Historia y prueba manual](sprints/sprint-02/CRX-015.md) · [Capturas](verification/colors-ui/README.md).
+- Tras recrear las imágenes actualizadas y reiniciar los servicios de aplicación, `/api/health` respondió `ok`, la ruta de Colores devolvió HTTP 200 y PostgreSQL conservó sus datos. El build de Angular conserva TD-004, con 132 bytes por encima del límite de estilos del dashboard.
+
+## 2026-12-14 · Sprint 2 · CRX-014
+
+- CREAT-3 incorpora los valores de atributos de Selección. El acceso contextual selecciona el atributo en el panel izquierdo y abre sus valores en el derecho. Los dos listados usan `cx-pagination` y consultan diez registros por página. Los indicadores se calculan sobre el atributo completo.
+- Las flechas operan sobre el orden completo, incluso si el vecino está en otra página, inactivo o fuera del filtro. Los empates se resuelven por UUID. El drawer compartido se usa para alta, edición y confirmación de estado. Las acciones se muestran según el permiso y el estado del atributo.
+- `1737000000000-AddProductAttributeValues` incorpora `product_attribute_values` y reutiliza la FK compuesta preparada por CRX-013. Se conserva el contrato de las definiciones y la arquitectura de ADR-0001.
+- Backend y frontend compilaron. Pasaron 12 unitarias y 20 E2E de API en PostgreSQL 17, incluidas 5 de CRX-014. Chromium verificó ambos paginadores, orden, estados, drawer, permisos y adaptación en tres resoluciones. [Historia y prueba manual](sprints/sprint-02/CRX-014.md) · [Evidencia visual](verification/attribute-values-ui/README.md).
+- Docker Compose recreó `back` y `front` con las imágenes nuevas y conservó PostgreSQL. La migración se comprobó en local y en la base aislada. El frontend respondió HTTP 200 y la API respondió `ok`.
+- El build mantiene la advertencia de estilos del dashboard de 132 bytes. CRX-014 registra para Sprint 3 la validación de nuevas asociaciones de valores.
+
+## 2026-12-14 · Sprint 2 · CRX-013
+
+La pantalla de Atributos se adaptó a [su prototipo específico](prototypes/attributes-management.html). Incluye el nuevo resumen visual, detalle de solo lectura, ayuda por tipo, interruptor de variantes y confirmación centrada. La pantalla conserva las operaciones de CRX-013 y documenta en la historia los elementos del prototipo que dependen de persistencia adicional.
+
+Se reconstruyó y recreó el frontend, y se reinició el backend local. La API respondió `ok` y la pantalla devolvió HTTP 200. Chromium verificó Atributos en escritorio, tablet y móvil. El frontend compiló con la advertencia existente de estilos del dashboard.
+
+Se implementó [CRX-013 · Gestión de atributos dinámicos](sprints/sprint-02/CRX-013.md). El catálogo vive en Configuración > Catálogos > Atributos y distingue los atributos descriptivos de los que generan variantes. Medida exige una unidad de texto. La UI comparte componentes y estilos con Categorías.
+
+- El módulo `catalogs` valida empresa y permisos con el servicio compartido y audita altas, ediciones y estados en la misma transacción.
+- Se aplicó la migración `1736000000000-AddProductAttributes` en PostgreSQL 17 aislado y local. Su clave compuesta preserva la definición de tipo y unidad cuando CRX-014 guarde valores.
+- Pasaron los builds de backend y frontend, las imágenes Docker, 12 pruebas unitarias y 15 E2E de API. Persiste el exceso de 132 bytes en los estilos del dashboard.
+- Se reconstruyeron y recrearon ambos servicios locales. `/api/health` respondió `ok` y la ruta de Atributos devolvió HTTP 200.
+- Pasaron los flujos de Atributos y Categorías en Chromium en los tres tamaños. CRX-013 quedó `DONE` en el backlog local. [Guía manual y pruebas](sprints/sprint-02/CRX-013.md).
+
+## Entrega anterior · Sprint 2 · CRX-012
+
+Se implementó [CRX-012](sprints/sprint-02/CRX-012.md) · [CREAT-1](https://devboxteam.atlassian.net/browse/CREAT-1) en Configuración > Catálogos > Productos > Categorías. La pantalla consume la API del tenant activo. Usa el logo oficial del layout, tres indicadores, búsqueda, filtros, jerarquía expandible, paginación por principales y drawer compartido.
+
+El backlog local registra CRX-012 como `DONE` después de la verificación de API y navegador.
+
+Se añadió a `AGENTS.md` el reinicio local al cerrar cada tarea y la entrega de una guía de prueba manual con ruta, requisitos, pasos y resultados esperados. La [guía manual de CRX-012](sprints/sprint-02/CRX-012.md#qué-probar-manualmente) cubre jerarquía, duplicados, estados, permisos y auditoría.
+
+### Decisiones y cambios
+
+- Principal y subcategoría son los dos niveles admitidos. La base impone unicidad normalizada por empresa para códigos y por ámbito de hermanas para nombres, incluidos los inactivos.
+- OWNER y ADMIN consultan y administran. MEMBER consulta. VIEWER no obtiene permisos de catálogos.
+- Se incorporó `product_categories` mediante `1735000000000-AddProductCategories`. La migración se ejecutó en la base aislada de verificación y en el PostgreSQL 17 local de Docker.
+- La API ofrece GET, POST, PATCH de edición y PATCH de estado bajo `/api/tenants/active/catalogs/product-categories`. Los cambios y los eventos de CRX-010 comparten una transacción.
+- `cx-action-menu` es el estándar para CRUD y utiliza el modo flotante de `cx-dropdown` con Popover nativo. PrimeNG no figura en las dependencias.
+- El catálogo conserva categorías inactivas. El Sprint 3 debe conservarlas en consultas históricas de productos y restringir nuevas asociaciones a categorías activas.
+
+### Verificación y deuda
+
+- Backend `npm run build`, `npm test -- --runInBand` (12/12) y `npm run test:e2e -- --runInBand` (9/9 sobre PostgreSQL 17) aprobados.
+- Frontend `npm run build` y builds de Docker aprobados. Persiste TD-004, con 132 bytes de exceso en los estilos del dashboard.
+- Health de la API y publicación de los cuatro endpoints en Swagger verificados.
+- Chromium pasó el flujo de alta, búsqueda, filtros, desactivación, perfil MEMBER y foco del drawer. El menú superpuesto y la reserva inferior se verificaron en escritorio, tablet y móvil. Los datos temporales se retiraron. [Evidencia](verification/categories-ui/README.md).
+
+## Sesión anterior · Sprint 1
+
+### Fecha
+
+2026-12-14.
+
+### Sprint
+
+Sprint 1 - Fundamentos empresariales y SaaS.
+
+### Historia de usuario
+
+Sprint 1 completado: CRX-001 a CRX-011.
+
+### Objetivo de la sesión
+
+Refactorizar el frontend según el prototipo aprobado de gestión de usuarios y completar el patrón visual SaaS.
+
+### Trabajo realizado
+
+- Agregados estados de tenant y roles de plataforma.
+- Creada la entidad `TenantMembership`.
+- Agregada la migración de membresías.
+- Validado tenant activo y membresía en login y refresh.
+- Filtrados los endpoints de tenants por pertenencia.
+- Agregado `POST /api/tenants` para administradores de plataforma.
+- Agregadas pruebas negativas de aislamiento.
+- Verificados backend y frontend.
+- Aplicada la migración sobre PostgreSQL 17.
+- Ejecutado el seed de Cielo Print.
+- Reconstruidos y levantados los contenedores API y frontend.
+- Probado login real y rechazo de acceso cruzado.
+- Implementada consulta de tenant activo.
+- Creada pantalla Angular Mi empresa.
+- Eliminado fallback hardcodeado del login.
+- Agregados campos de configuración al tenant.
+- Agregado `PATCH /api/tenants/active`.
+- Agregado formulario de configuración en Mi empresa.
+- Agregada gestión de usuarios empresariales.
+- Agregado listado, alta, cambio de rol y desactivación.
+- Agregada matriz declarativa de permisos empresariales.
+- Agregado endpoint de permisos activos.
+- Agregado cambio de tenant y perfil personal.
+- Agregadas sucursales y auditoría.
+- Aplicada migración `1734000000000-AddBranchesAndAudit`.
+- Creada biblioteca compartida de componentes visuales.
+- Implementado directorio de Configuración.
+- Refactorizada gestión de usuarios con filtros, tabla, paginación y drawer.
+- Actualizado header y navegación inferior.
+- Capturas verificadas en desktop, tablet y móvil.
+
+### Archivos creados
+
+- `back/src/modules/tenants/tenant-membership.entity.ts`
+- `back/src/modules/tenants/dto.ts`
+- `back/src/database/migrations/1731000000000-AddTenantMemberships.ts`
+- Pruebas de tenants y autenticación.
+- `front/src/app/features/my-company/my-company.component.ts`
+- `front/src/app/core/services/tenant.service.ts`
+- `back/src/database/migrations/1732000000000-AddTenantConfiguration.ts`
+- `back/src/modules/tenants/tenant-users.service.ts`
+- `front/src/app/features/team/team.component.ts`
+- `back/src/modules/tenants/tenant-authorization.service.ts`
+- `libs/components/src/lib/breadcrumb/cx-breadcrumb.ts`
+- `libs/components/src/lib/page-header/cx-page-header.ts`
+- `libs/components/src/lib/stat-card/cx-stat-card.ts`
+- `libs/components/src/lib/avatar/cx-avatar.ts`
+- `libs/components/src/lib/select/cx-select.ts`
+- `libs/components/src/lib/drawer/cx-drawer.ts`
+- `libs/components/src/lib/dropdown/cx-dropdown.ts`
+- `libs/components/src/lib/table-toolbar/cx-table-toolbar.ts`
+- `libs/components/src/lib/table/cx-table.ts`
+- `libs/components/src/lib/empty-state/cx-empty-state.ts`
+- `libs/components/src/lib/pagination/cx-pagination.ts`
+- `libs/components/src/lib/settings-card/cx-settings-card.ts`
+- `back/src/modules/tenants/branch.entity.ts`
+- `back/src/modules/tenants/audit-log.entity.ts`
+- `back/src/modules/tenants/branches.service.ts`
+- `back/src/modules/tenants/audit.service.ts`
+- `back/src/database/migrations/1734000000000-AddBranchesAndAudit.ts`
+- Pantallas perfil, sucursales y auditoría.
+
+### Archivos modificados
+
+- Entidades Tenant, User y servicios Auth/Tenants.
+- Seed y configuración TypeORM.
+- Documentación técnica y Sprint 1.
+
+### Decisiones adoptadas
+
+- Tenant debe estar activo y la membresía activa para seleccionar empresa.
+- Roles de plataforma son independientes de roles empresariales.
+- CRX-001 quedó en `DONE` después de validar aislamiento real.
+
+### Cambios en la base de datos
+
+- Migración `1731000000000-AddTenantMemberships` crea tenant memberships, estados y rol de plataforma.
+- Migración aplicada exitosamente sobre PostgreSQL 17.
+
+### Endpoints afectados
+
+- `POST /api/tenants`.
+- Login y refresh incorporan `tenantRole` y `platformRole` al JWT.
+- Endpoints list/find de tenants ahora requieren membresía.
+
+### Componentes reutilizables
+
+Se reutilizaron los componentes `cx-card` y `cx-badge`.
+
+### Pruebas ejecutadas
+
+- Backend: `npm test -- --runInBand` pasó 5 suites y 12 pruebas.
+- Backend: `npm run build` pasó.
+- Frontend: `npm run build` pasó con una advertencia de budget.
+- PostgreSQL, API y frontend levantados con Docker Compose.
+- Login real con Cielo Print pasó.
+- Tenant activo sin membresía fue rechazado con HTTP 401.
+- Login sin tenant seleccionó automáticamente Cielo Print.
+- `/api/tenants/active` devolvió Cielo Print, OWNER y ACTIVE.
+- Migración de configuración aplicada sobre PostgreSQL 17.
+- Actualización real de configuración probada y datos temporales revertidos.
+- Usuario temporal creado, cambiado a VIEWER y desactivado mediante API.
+- Usuario temporal eliminado de la base.
+- Endpoint real de permisos devolvió OWNER con 6 permisos.
+- Migración final de sucursales y auditoría aplicada.
+- Cambio de tenant, perfil, sucursal y auditoría probados.
+- El flujo visual de creación de usuarios fue probado en navegador.
+- El drawer cerró correctamente y la tabla actualizó resultados.
+- Capturas desktop, tablet y móvil guardadas en `docs/verification/users-ui/`.
+- Corregida la navegación de Roles y permisos: ahora apunta a `/roles-permisos`.
+- Agregada matriz visual independiente basada en `GET /api/tenants/active/permissions`.
+
+### Errores encontrados
+
+- Advertencia de tamaño de CSS en `DashboardComponent`.
+- No se ejecutaron pruebas E2E completas del frontend.
+
+
