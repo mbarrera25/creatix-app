@@ -26,6 +26,12 @@ import { ProductVariantIdentifier } from '../modules/products/product-identifier
 import { ProductImage } from '../modules/products/product-image.entity';
 import { ProductComponent } from '../modules/products/product-component.entity';
 import { Warehouse } from '../modules/inventory/warehouse.entity';
+import { WarehouseLocation } from '../modules/inventory/warehouse-location.entity';
+import { InventoryBalance } from '../modules/inventory/inventory-balance.entity';
+import {
+  InventoryMovement,
+  InventoryMovementLine,
+} from '../modules/inventory/inventory-movement.entity';
 
 export default new DataSource({
   type: 'postgres',
@@ -61,6 +67,10 @@ export default new DataSource({
     ProductImage,
     ProductComponent,
     Warehouse,
+    WarehouseLocation,
+    InventoryBalance,
+    InventoryMovement,
+    InventoryMovementLine,
   ],
   migrations: ['src/database/migrations/*.ts'],
   synchronize: false,

@@ -1,0 +1,223 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-inventory-nav section="kardex" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Kardex e historial de movimientos"
+  description="Consulta cronológica de movimientos confirmados por variante con saldo de apertura, entradas, salidas y saldo acumulado continuo entre páginas."
+/>
+
+@if (result(); as kardex) {
+  <section class="stats stats-4" aria-label="Resumen del período del Kardex">
+    <cx-stat-card class="compact-mobile uniform" label="Saldo de apertura" tone="neutral" [value]="kardex.summary.openingBalance + ' ' + kardex.scope.baseUnitSymbol">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Entradas período" tone="success" [value]="'+' + kardex.summary.periodInTotal + ' ' + kardex.scope.baseUnitSymbol">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5 7 7H5l7-7Z" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Salidas período" tone="neutral" [value]="'−' + kardex.summary.periodOutTotal + ' ' + kardex.scope.baseUnitSymbol">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7h14l-7 7Z" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Saldo final" [value]="kardex.summary.closingBalance + ' ' + kardex.scope.baseUnitSymbol">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <select #variantFilter aria-label="Seleccionar variante para Kardex" [value]="query().variantId" (change)="selectVariant(variantFilter.value)">
+      <option value="">Selecciona una variante controlada…</option>
+      @for (v of variants(); track v.variantId) {
+        <option [value]="v.variantId">{{ v.sku || v.productCode }} · {{ v.productName }} ({{ v.variantLabel }})</option>
+      }
+    </select>
+
+    <select #warehouseFilter aria-label="Filtrar por almacén" [value]="query().warehouseId" (change)="selectWarehouse(warehouseFilter.value)">
+      <option value="">Todos los almacenes físicos</option>
+      @for (wh of physicalWarehouses(); track wh.id) {
+        <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+      }
+    </select>
+
+    <select #locationFilter aria-label="Filtrar por ubicación" [value]="query().locationId" [disabled]="!query().warehouseId" (change)="selectLocation(locationFilter.value)">
+      <option value="">Todas las ubicaciones</option>
+      @for (loc of locations(); track loc.id) {
+        <option [value]="loc.id">{{ loc.code }} · {{ loc.name }}</option>
+      }
+    </select>
+
+    <input #dateFromInput class="date-input" type="date" aria-label="Fecha desde" [value]="query().dateFrom" (change)="setDateFrom(dateFromInput.value)" />
+    <input #dateToInput class="date-input" type="date" aria-label="Fecha hasta" [value]="query().dateTo" (change)="setDateTo(dateToInput.value)" />
+
+    <select #typeFilter aria-label="Filtrar por tipo" [value]="query().type" (change)="selectType(typeFilter.value)">
+      <option value="">Todos los tipos</option>
+      <option value="OPENING">Apertura</option>
+      <option value="ENTRY">Entrada</option>
+      <option value="EXIT">Salida</option>
+      <option value="ADJUSTMENT">Ajuste</option>
+      <option value="CONSUMPTION">Consumo</option>
+      <option value="REVERSAL">Reversión</option>
+    </select>
+
+    <cx-button variant="secondary" [disabled]="!hasSecondaryFilters()" (click)="clearSecondaryFilters()">Limpiar filtros</cx-button>
+  </cx-table-toolbar>
+
+  @if (!query().variantId) {
+    <cx-empty-state
+      title="Selecciona una variante controlada"
+      description="El Kardex requiere una variante específica para garantizar un saldo acumulado comparable en una sola unidad base."
+    />
+  } @else if (error()) {
+    <div role="alert"><cx-empty-state title="No se pudo consultar el Kardex" [description]="error()" /></div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as kardex) {
+    @if (loading()) { <p class="loading" role="status">Consultando Kardex…</p> }
+    <div [attr.aria-busy]="loading()">
+      @if (kardex.items.length) {
+        <cx-table>
+          <table aria-label="Kardex de movimientos confirmados">
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Documento</th>
+                <th scope="col">Tipo / Precisión</th>
+                <th scope="col">Almacén / Ubicación</th>
+                <th scope="col" class="num">Original</th>
+                <th scope="col" class="num">Entrada</th>
+                <th scope="col" class="num">Salida</th>
+                <th scope="col" class="num">Saldo acumulado</th>
+                <th scope="col" class="actions-column">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of kardex.items; track entry.lineId) {
+                <tr>
+                  <td>
+                    <div>{{ entry.confirmedAt | date: 'dd/MM/yyyy HH:mm' }}</div>
+                    <div class="subtext">{{ entry.confirmedByName }}</div>
+                  </td>
+                  <th scope="row">
+                    <button type="button" class="link-btn" (click)="detailEntry.set(entry)">
+                      <strong>{{ entry.number }}</strong>
+                    </button>
+                    @if (entry.reversalOfNumber) {
+                      <div class="subtext">Reversión de {{ entry.reversalOfNumber }}</div>
+                    } @else if (entry.reversedByNumber) {
+                      <div class="subtext">Revertido ({{ entry.reversedByNumber }})</div>
+                    }
+                  </th>
+                  <td>
+                    <cx-badge [tone]="entry.type === 'REVERSAL' ? 'neutral' : 'primary'">
+                      {{ typeLabel(entry.type) }}
+                    </cx-badge>
+                    <div class="subtext">
+                      {{ entry.precision === 'ESTIMATED' ? 'Estimado' : 'Real' }}
+                      @if (entry.consumptionOrigin) { · {{ entry.consumptionOrigin }} }
+                    </div>
+                  </td>
+                  <td>
+                    <span class="record-code">{{ entry.warehouseCode }}</span>
+                    <div class="subtext">{{ entry.locationCode }}</div>
+                  </td>
+                  <td class="num">
+                    <span>{{ entry.originalQuantity }} {{ entry.unitSymbol }}</span>
+                    @if (entry.factor !== '1') {
+                      <div class="subtext">×{{ entry.factor }}</div>
+                    }
+                  </td>
+                  <td class="num">
+                    @if (entry.inQuantity !== '0') {
+                      <strong>+{{ entry.inQuantity }} {{ entry.baseUnitSymbol }}</strong>
+                    } @else {
+                      <span class="subtext">—</span>
+                    }
+                  </td>
+                  <td class="num">
+                    @if (entry.outQuantity !== '0') {
+                      <strong>−{{ entry.outQuantity }} {{ entry.baseUnitSymbol }}</strong>
+                    } @else {
+                      <span class="subtext">—</span>
+                    }
+                  </td>
+                  <td class="num">
+                    <strong>{{ entry.runningBalance }} {{ entry.baseUnitSymbol }}</strong>
+                  </td>
+                  <td class="actions-column">
+                    <cx-action-menu [menuId]="'kardex-' + entry.lineId" [label]="'Detalle de ' + entry.number" [actions]="actions()" (selected)="selectAction($event, entry)" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state
+          title="Sin movimientos confirmados en el período"
+          [description]="'Saldo de apertura del ámbito seleccionado: ' + kardex.summary.openingBalance + ' ' + kardex.scope.baseUnitSymbol + '.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de Kardex"
+        [page]="kardex.page"
+        [totalPages]="kardex.totalPages"
+        [summary]="summary()"
+        [busy]="loading()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select #pageSizeSelect [value]="query().pageSize" (change)="changePageSize(pageSizeSelect.value)">
+            @for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando Kardex" /></div>
+  }
+</cx-card>
+
+<cx-drawer
+  [open]="!!detailEntry()"
+  [title]="detailEntry() ? 'Movimiento ' + detailEntry()!.number : ''"
+  class="catalog-form-drawer"
+  (closed)="detailEntry.set(null)"
+>
+  @if (detailEntry(); as entry) {
+    <div class="detail-view">
+      <div class="detail-badges">
+        <cx-badge tone="primary">{{ typeLabel(entry.type) }}</cx-badge>
+        <cx-badge [tone]="entry.precision === 'REAL' ? 'success' : 'neutral'">
+          {{ entry.precision === 'REAL' ? 'Real' : 'Estimado' }}
+        </cx-badge>
+      </div>
+
+      <dl class="detail-meta">
+        <div><dt>Fecha de confirmación</dt><dd>{{ entry.confirmedAt | date: 'dd/MM/yyyy HH:mm:ss' }} · {{ entry.confirmedByName }}</dd></div>
+        <div><dt>Almacén / Ubicación</dt><dd>{{ entry.warehouseCode }} · {{ entry.warehouseName }} / {{ entry.locationCode }} · {{ entry.locationName }}</dd></div>
+        <div><dt>Cantidad original y factor</dt><dd>{{ entry.originalQuantity }} {{ entry.unitSymbol }} × {{ entry.factor }} = <strong>{{ entry.baseQuantity }} {{ entry.baseUnitSymbol }}</strong></dd></div>
+        <div><dt>Saldo acumulado posterior</dt><dd><strong>{{ entry.runningBalance }} {{ entry.baseUnitSymbol }}</strong></dd></div>
+        <div><dt>Referencia</dt><dd>{{ entry.reference || '—' }}</dd></div>
+        <div><dt>Motivo</dt><dd>{{ entry.reason }}</dd></div>
+        @if (entry.consumptionOrigin) {
+          <div><dt>Origen</dt><dd>{{ entry.consumptionOrigin }}</dd></div>
+        }
+        @if (entry.notes) {
+          <div><dt>Observación</dt><dd>{{ entry.notes }}</dd></div>
+        }
+        @if (entry.reversalOfNumber) {
+          <div><dt>Reversión de</dt><dd><strong>{{ entry.reversalOfNumber }}</strong></dd></div>
+        }
+        @if (entry.reversedByNumber) {
+          <div><dt>Revertido por</dt><dd><strong>{{ entry.reversedByNumber }}</strong></dd></div>
+        }
+      </dl>
+    </div>
+  }
+
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" (click)="detailEntry.set(null)">Cerrar</cx-button>
+  </div>
+</cx-drawer>

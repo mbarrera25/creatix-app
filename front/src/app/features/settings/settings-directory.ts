@@ -10,6 +10,7 @@ import { salesChannelsRoute } from '../../core/services/sales-channels.service';
 import { TenantPermissions } from '../../core/services/tenant-users.service';
 import { unitsOfMeasureRoute } from '../../core/services/units-of-measure.service';
 import { warehousesRoute } from '../../core/services/warehouses.service';
+import { warehouseLocationsRoute } from '../../core/services/warehouse-locations.service';
 import { SettingsIcon } from './settings-icons';
 import type { CxBreadcrumbItem } from '@creatix/components';
 import { homeBreadcrumb } from '../../shared/home-breadcrumb';
@@ -69,9 +70,10 @@ export const settingsGroups: readonly SettingsGroup[] = [
   },
   {
     id: 'inventario', label: 'Inventario', title: 'Configuración de inventario', icon: 'box',
-    description: 'Administra los almacenes físicos y virtuales de tus sucursales.',
+    description: 'Administra los almacenes y ubicaciones internas de tus sucursales.',
     options: [
       { id: 'warehouses', title: 'Almacenes', description: 'Configura almacenes físicos, virtuales y predeterminados por sucursal.', icon: 'box', route: warehousesRoute, permission: 'CATALOGS_VIEW', keywords: 'almacenes sucursales bodega depósito físico virtual tránsito' },
+      { id: 'warehouse-locations', title: 'Ubicaciones internas', description: 'Organiza estantes, pasillos y jerarquías opcionales por almacén.', icon: 'pin', route: warehouseLocationsRoute, permission: 'CATALOGS_VIEW', keywords: 'ubicaciones estantes racks pasillos general almacén jerarquía' },
     ],
   },
   {

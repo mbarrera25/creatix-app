@@ -11,6 +11,17 @@ import { personalizationTechniquesRoute } from './core/services/personalization-
 import { unitsOfMeasureRoute } from './core/services/units-of-measure.service';
 import { productColorsRoute } from './core/services/product-colors.service';
 import { warehousesRoute } from './core/services/warehouses.service';
+import { warehouseLocationsRoute } from './core/services/warehouse-locations.service';
+import { inventoryBalancesRoute } from './core/services/inventory-balances.service';
+import { inventoryMovementsRoute } from './core/services/inventory-movements.service';
+import {
+  inventoryAdjustmentsRoute,
+  inventoryConsumptionsRoute,
+  inventoryKardexRoute,
+  inventoryOpeningsRoute,
+  inventoryOverviewRoute,
+  inventoryStockRoute,
+} from './core/services/inventory-operations.service';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -41,7 +52,15 @@ export const routes: Routes = [
       },
       { path: 'pedidos', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Pedidos', icon: 'P' } },
       { path: 'produccion', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Producción', icon: 'PR' } },
-      { path: 'inventario', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Inventario', icon: 'I' } },
+      { path: 'inventario', pathMatch: 'full', redirectTo: 'inventario/existencias' },
+      { path: inventoryOverviewRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-overview.component').then(m => m.InventoryOverviewComponent) },
+      { path: inventoryStockRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-stock.component').then(m => m.InventoryStockComponent) },
+      { path: inventoryBalancesRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-balances.component').then(m => m.InventoryBalancesComponent) },
+      { path: inventoryMovementsRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-movements.component').then(m => m.InventoryMovementsComponent) },
+      { path: inventoryOpeningsRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-openings.component').then(m => m.InventoryOpeningsComponent) },
+      { path: inventoryAdjustmentsRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-adjustments.component').then(m => m.InventoryAdjustmentsComponent) },
+      { path: inventoryConsumptionsRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-consumptions.component').then(m => m.InventoryConsumptionsComponent) },
+      { path: inventoryKardexRoute.slice(1), loadComponent: () => import('./features/inventory/inventory-kardex.component').then(m => m.InventoryKardexComponent) },
       { path: 'ventas', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Ventas', icon: 'V' } },
       { path: 'reportes', loadComponent: () => import('./features/placeholder/placeholder.component').then(m => m.PlaceholderComponent), data: { title: 'Reportes', icon: 'R' } },
       { path: 'mi-empresa', loadComponent: () => import('./features/my-company/my-company.component').then(m => m.MyCompanyComponent) },
@@ -64,6 +83,7 @@ export const routes: Routes = [
       { path: cancellationReturnReasonsRoute.slice(1), loadComponent: () => import('./features/cancellation-return-reasons/cancellation-return-reasons.component').then(m => m.CancellationReturnReasonsComponent) },
       { path: catalogTemplatesRoute.slice(1), loadComponent: () => import('./features/catalog-templates/catalog-templates.component').then(m => m.CatalogTemplatesComponent) },
       { path: warehousesRoute.slice(1), loadComponent: () => import('./features/warehouses/warehouses.component').then(m => m.WarehousesComponent) },
+      { path: warehouseLocationsRoute.slice(1), loadComponent: () => import('./features/warehouse-locations/warehouse-locations.component').then(m => m.WarehouseLocationsComponent) },
       { path: 'roles-permisos', loadComponent: () => import('./features/roles-permissions/roles-permissions.component').then(m => m.RolesPermissionsComponent) },
     ],
   },

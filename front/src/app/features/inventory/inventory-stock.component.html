@@ -1,0 +1,254 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-inventory-nav section="stock" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Existencias actuales"
+  description="Consulta el inventario físico por producto, variante, almacén y ubicación. Los artículos sin control se muestran como No aplica."
+/>
+
+@if (result(); as list) {
+  <section class="stats stats-4" aria-label="Indicadores de existencias">
+    <cx-stat-card class="compact-mobile uniform" label="Con existencias" tone="success" [value]="list.stats.variantsWithStock">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Sin existencias" tone="neutral" [value]="list.stats.variantsOutOfStock">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 12h6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Estimado / periódico" tone="neutral" [value]="list.stats.estimatedOrPeriodicVariants">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v6l4 2" /><circle cx="12" cy="12" r="9" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Sin control" tone="neutral" [value]="list.stats.nonControlledVariants">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar existencias"
+        placeholder="Buscar por SKU, producto, almacén o ubicación..."
+        maxlength="100"
+        [value]="query().search"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select #branchFilter aria-label="Filtrar por sucursal" [value]="query().branchId" (change)="filterBranch(branchFilter.value)">
+      <option value="">Todas las sucursales</option>
+      @for (br of branches(); track br.id) {
+        <option [value]="br.id">{{ br.name }}</option>
+      }
+    </select>
+
+    <select #warehouseFilter aria-label="Filtrar por almacén" [value]="query().warehouseId" (change)="filterWarehouse(warehouseFilter.value)">
+      <option value="">Todos los almacenes</option>
+      @for (wh of physicalWarehouses(); track wh.id) {
+        <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+      }
+    </select>
+
+    <select #locationFilter aria-label="Filtrar por ubicación" [value]="query().locationId" [disabled]="!query().warehouseId" (change)="filterLocation(locationFilter.value)">
+      <option value="">Todas las ubicaciones</option>
+      @for (loc of locations(); track loc.id) {
+        <option [value]="loc.id">{{ loc.code }} · {{ loc.name }}</option>
+      }
+    </select>
+
+    <select #controlFilter aria-label="Filtrar por control" [value]="query().inventoryControl" (change)="filterControl(controlFilter.value)">
+      <option value="">Todas las modalidades</option>
+      <option value="EXACT">Exacto</option>
+      <option value="ESTIMATED">Estimado</option>
+      <option value="PERIODIC">Periódico</option>
+      <option value="NONE">Sin control</option>
+    </select>
+
+    <select #statusFilter aria-label="Filtrar por estado de stock" [value]="query().stockStatus" (change)="filterStatus(statusFilter.value)">
+      <option value="">Todos los estados</option>
+      <option value="IN_STOCK">Con existencias</option>
+      <option value="OUT_OF_STOCK">Sin existencias</option>
+      <option value="NOT_APPLICABLE">No aplica</option>
+    </select>
+
+    <cx-button variant="secondary" [disabled]="!hasFilters()" (click)="clearFilters()">Limpiar filtros</cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron consultar las existencias" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando existencias…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Consulta general de existencias">
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="query().sort === '-product' ? 'descending' : query().sort === 'product' ? 'ascending' : null">
+                  <button type="button" class="sort-btn" [disabled]="loading()" (click)="toggleSort('product')">
+                    Producto / Variante <span aria-hidden="true">{{ query().sort === '-product' ? '↓' : '↑' }}</span>
+                  </button>
+                </th>
+                <th scope="col">Almacén</th>
+                <th scope="col">Ubicación</th>
+                <th scope="col" class="num" [attr.aria-sort]="query().sort === '-physical' ? 'descending' : query().sort === 'physical' ? 'ascending' : null">
+                  <button type="button" class="sort-btn" [disabled]="loading()" (click)="toggleSort('physical')">
+                    Existencia actual <span aria-hidden="true">{{ query().sort === '-physical' ? '↓' : '↑' }}</span>
+                  </button>
+                </th>
+                <th scope="col">Control</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="actions-column">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of list.items; track item.rowKey) {
+                <tr>
+                  <th scope="row">
+                    <button type="button" class="link-btn" (click)="detailItem.set(item)">
+                      <strong>{{ item.productName }}</strong>
+                    </button>
+                    <div class="subtext">{{ item.sku || item.productCode }} · {{ item.variantLabel }}</div>
+                  </th>
+                  <td>
+                    @if (item.warehouseCode) {
+                      <span class="record-code">{{ item.warehouseCode }}</span>
+                      <div class="subtext">{{ item.warehouseName }}@if (item.branchName) { · {{ item.branchName }} }</div>
+                    } @else {
+                      <span class="subtext">—</span>
+                    }
+                  </td>
+                  <td>
+                    @if (item.locationCode) {
+                      <span class="record-code">{{ item.locationCode }}</span>
+                      <div class="subtext">{{ item.locationName }}</div>
+                    } @else {
+                      <span class="subtext">—</span>
+                    }
+                  </td>
+                  <td class="num">
+                    @if (item.controlled) {
+                      <strong>{{ item.physicalQuantity }}</strong>
+                      <span class="subtext"> {{ item.baseUnitSymbol }}</span>
+                    } @else {
+                      <span class="subtext">No aplica</span>
+                    }
+                  </td>
+                  <td>
+                    <cx-badge [tone]="item.inventoryControl === 'EXACT' ? 'primary' : 'neutral'">
+                      {{ controlLabel(item.inventoryControl) }}
+                    </cx-badge>
+                  </td>
+                  <td>
+                    <cx-badge [tone]="item.stockStatus === 'IN_STOCK' ? 'success' : 'neutral'">
+                      {{ statusLabel(item.stockStatus) }}
+                    </cx-badge>
+                  </td>
+                  <td class="actions-column">
+                    <cx-action-menu
+                      [menuId]="'stock-' + item.rowKey"
+                      [label]="'Acciones de ' + item.productName"
+                      [actions]="actions(item)"
+                      (selected)="selectAction($event, item)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state
+          title="No hay existencias que coincidan"
+          description="Ajusta la búsqueda o filtros, o registra movimientos e inventario inicial."
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de existencias"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select #pageSizeSelect [value]="query().pageSize" (change)="changePageSize(pageSizeSelect.value)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando existencias" /></div>
+  }
+</cx-card>
+
+<cx-drawer
+  [open]="!!detailItem()"
+  [title]="detailItem() ? detailItem()!.productName : ''"
+  class="catalog-form-drawer"
+  (closed)="detailItem.set(null)"
+>
+  @if (detailItem(); as item) {
+    <div class="detail-view">
+      <div class="detail-badges">
+        <cx-badge [tone]="item.stockStatus === 'IN_STOCK' ? 'success' : 'neutral'">
+          {{ statusLabel(item.stockStatus) }}
+        </cx-badge>
+        <cx-badge tone="primary">{{ controlLabel(item.inventoryControl) }}</cx-badge>
+      </div>
+
+      <dl class="detail-meta">
+        <div><dt>Producto / SKU</dt><dd>{{ item.productCode }} @if (item.sku) { · SKU: {{ item.sku }} }</dd></div>
+        <div><dt>Variante</dt><dd>{{ item.variantLabel }}</dd></div>
+        <div><dt>Abastecimiento</dt><dd>{{ supplyLabel(item.supplyPreference) }}</dd></div>
+        <div><dt>Almacén</dt><dd>{{ item.warehouseCode ? item.warehouseCode + ' · ' + item.warehouseName : 'Sin almacén asignado' }}</dd></div>
+        <div><dt>Ubicación</dt><dd>{{ item.locationCode ? item.locationCode + ' · ' + item.locationName : '—' }}</dd></div>
+        <div>
+          <dt>Existencia física</dt>
+          <dd>
+            @if (item.controlled) {
+              <strong>{{ item.physicalQuantity }} {{ item.baseUnitSymbol }}</strong>
+            } @else {
+              No aplica (artículo sin control de inventario)
+            }
+          </dd>
+        </div>
+        @if (item.updatedAt) {
+          <div><dt>Última actualización</dt><dd>{{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }} (v{{ item.version }})</dd></div>
+        }
+      </dl>
+
+      @if (item.inventoryControl === 'ESTIMATED' || item.inventoryControl === 'PERIODIC') {
+        <p class="notice-box">
+          Este artículo utiliza control <strong>{{ controlLabel(item.inventoryControl).toLowerCase() }}</strong>. Sus cantidades reflejan registros aproximados o revisiones periódicas.
+        </p>
+      }
+    </div>
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (detailItem(); as item) {
+      <cx-button variant="secondary" (click)="detailItem.set(null)">Cerrar</cx-button>
+      @if (item.controlled) {
+        <cx-button variant="secondary" (click)="openKardex(item)">Ver Kardex</cx-button>
+        @if (canManage()) {
+          <cx-button (click)="openAdjustment(item)">Ajustar</cx-button>
+        }
+      }
+    }
+  </div>
+</cx-drawer>

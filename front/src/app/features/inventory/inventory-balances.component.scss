@@ -1,0 +1,71 @@
+@use '../../shared/styles/catalog-page';
+
+.inventory-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--cx-border);
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+.inventory-tabs a {
+  padding: 10px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cx-text-secondary);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.inventory-tabs a.active {
+  color: var(--cx-primary);
+  border-bottom-color: var(--cx-primary);
+}
+
+.stats-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .stats-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+table { min-width: 820px; }
+tbody th, td { overflow-wrap: anywhere; }
+.record-code { font-weight: 700; }
+.subtext { font-size: 12px; font-weight: 400; color: var(--cx-text-secondary); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page-size { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.page-size select { min-height: 36px; padding: 5px 8px; }
+.loading { margin: 0; padding: 6px 13px; color: var(--cx-text-secondary); font-size: 12px; }
+.retry { text-align: center; }
+
+.checkbox-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cx-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.checkbox-filter input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cx-primary);
+}
+
+.sort-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}

@@ -1,0 +1,303 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-inventory-nav section="adjustments" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Consumos y revisiones periódicas"
+  description="Registra consumos manuales reales o estimados y regularizaciones periódicas por saldo observado. No exige medición exacta de cinta térmica, tinta, vinil ni auxiliares."
+>
+  <cx-button variant="secondary" (click)="showHistory.set(!showHistory())">
+    {{ showHistory() ? 'Ver artículos por modalidad' : 'Ver historial de consumos' }}
+  </cx-button>
+</cx-page-header>
+
+@if (result(); as list) {
+  <section class="stats stats-4" aria-label="Artículos por modalidad de control">
+    <cx-stat-card class="compact-mobile uniform" label="Exacto" tone="success" [value]="list.stats.exact">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Estimado" tone="neutral" [value]="list.stats.estimated">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-8" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Periódico" tone="neutral" [value]="list.stats.periodic">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Sin control" tone="neutral" [value]="list.stats.none">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+@if (!showHistory()) {
+  <cx-card>
+    <cx-table-toolbar>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+        <input #searchQuery type="search" aria-label="Buscar artículo" placeholder="Buscar por nombre, código o SKU..." maxlength="100" [value]="query().search" (input)="search(searchQuery.value)" />
+      </label>
+
+      <select #warehouseFilter aria-label="Almacén de referencia" [value]="query().warehouseId" (change)="filterWarehouse(warehouseFilter.value)">
+        <option value="">Almacén predeterminado</option>
+        @for (wh of physicalWarehouses(); track wh.id) {
+          <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+        }
+      </select>
+
+      <select #controlFilter aria-label="Filtrar por modalidad" [value]="query().inventoryControl" (change)="filterControl(controlFilter.value)">
+        <option value="">Todas las modalidades</option>
+        <option value="EXACT">Exacto</option>
+        <option value="ESTIMATED">Estimado</option>
+        <option value="PERIODIC">Periódico</option>
+        <option value="NONE">Sin control</option>
+      </select>
+
+      <cx-button variant="secondary" [disabled]="!hasFilters()" (click)="clearFilters()">Limpiar filtros</cx-button>
+    </cx-table-toolbar>
+
+    @if (error()) {
+      <div role="alert"><cx-empty-state title="No se pudieron consultar los artículos" [description]="error()" /></div>
+      <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+    } @else if (result(); as list) {
+      @if (loading()) { <p class="loading" role="status">Consultando modalidades…</p> }
+      <div [attr.aria-busy]="loading()">
+        @if (list.items.length) {
+          <cx-table>
+            <table aria-label="Artículos por modalidad de consumo">
+              <thead>
+                <tr>
+                  <th scope="col">Artículo / SKU</th>
+                  <th scope="col">Modalidad</th>
+                  <th scope="col">Almacén</th>
+                  <th scope="col" class="num">Saldo actual</th>
+                  <th scope="col">Última regularización</th>
+                  <th scope="col">Seguimiento</th>
+                  <th scope="col" class="actions-column">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of list.items; track item.variantId) {
+                  <tr>
+                    <th scope="row">
+                      <strong>{{ item.productName }}</strong>
+                      <div class="subtext">{{ item.sku || item.productCode }} · {{ item.variantLabel }}</div>
+                    </th>
+                    <td>
+                      <cx-badge [tone]="item.inventoryControl === 'EXACT' ? 'success' : item.controlled ? 'primary' : 'neutral'">
+                        {{ controlLabel(item.inventoryControl) }}
+                      </cx-badge>
+                    </td>
+                    <td>{{ item.warehouseCode ? item.warehouseCode + ' · ' + item.warehouseName : '—' }}</td>
+                    <td class="num">
+                      @if (item.controlled) {
+                        <strong>{{ item.physicalQuantity }}</strong> <span class="subtext">{{ item.baseUnitSymbol }}</span>
+                      } @else {
+                        <span class="subtext">No aplica</span>
+                      }
+                    </td>
+                    <td>
+                      @if (item.lastRegularizedAt) {
+                        {{ item.lastRegularizedAt | date: 'dd/MM/yyyy HH:mm' }}
+                      } @else if (item.lastConsumptionAt) {
+                        Consumo: {{ item.lastConsumptionAt | date: 'dd/MM/yyyy HH:mm' }}
+                      } @else {
+                        <span class="subtext">—</span>
+                      }
+                    </td>
+                    <td><span class="subtext">{{ item.trackingSummary }}</span></td>
+                    <td class="actions-column">
+                      <cx-action-menu [menuId]="'cons-' + item.variantId" [label]="'Acciones de ' + item.productName" [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        } @else {
+          <cx-empty-state title="No hay artículos que coincidan" description="Prueba cambiando el filtro de modalidad o la búsqueda." />
+        }
+
+        <cx-pagination
+          label="Paginación de consumos"
+          [page]="list.page"
+          [totalPages]="list.totalPages"
+          [summary]="summary()"
+          [busy]="loading()"
+          (pageChange)="changeQuery({ page: $event })"
+        >
+          <label class="page-size">
+            Por página
+            <select #pageSizeSelect [value]="query().pageSize" (change)="changePageSize(pageSizeSelect.value)">
+              @for (size of pageSizes; track size) { <option [value]="size">{{ size }}</option> }
+            </select>
+          </label>
+        </cx-pagination>
+      </div>
+    } @else {
+      <div role="status"><cx-empty-state title="Cargando artículos" /></div>
+    }
+  </cx-card>
+} @else {
+  <cx-card>
+    @if (history(); as hist) {
+      @if (hist.items.length) {
+        <cx-table>
+          <table aria-label="Historial de consumos y revisiones periódicas">
+            <thead>
+              <tr>
+                <th scope="col">Documento</th>
+                <th scope="col">Artículo</th>
+                <th scope="col">Precisión / Origen</th>
+                <th scope="col">Almacén</th>
+                <th scope="col" class="num">Impacto</th>
+                <th scope="col" class="num">Saldo posterior</th>
+                <th scope="col">Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of hist.items; track row.id) {
+                <tr>
+                  <th scope="row">
+                    <strong>{{ row.number }}</strong>
+                    <div class="subtext">{{ row.type === 'CONSUMPTION' ? 'Consumo' : 'Revisión periódica' }}</div>
+                  </th>
+                  <td>
+                    <div>{{ row.productName }}</div>
+                    <div class="subtext">{{ row.sku || row.productCode }} · {{ row.variantLabel }}</div>
+                  </td>
+                  <td>
+                    <cx-badge [tone]="row.precision === 'REAL' ? 'success' : 'neutral'">
+                      {{ row.precision === 'REAL' ? 'Real' : 'Estimado' }}
+                    </cx-badge>
+                    @if (row.consumptionOrigin) {
+                      <div class="subtext">{{ row.consumptionOrigin }}</div>
+                    }
+                  </td>
+                  <td><span class="record-code">{{ row.warehouseCode }}</span> · {{ row.locationCode }}</td>
+                  <td class="num">
+                    <strong>{{ row.direction === 'IN' ? '+' : '−' }}{{ row.baseQuantity }} {{ row.baseUnitSymbol }}</strong>
+                  </td>
+                  <td class="num">{{ row.physicalAfter }} {{ row.baseUnitSymbol }}</td>
+                  <td>
+                    <div>{{ row.confirmedAt | date: 'dd/MM/yyyy HH:mm' }}</div>
+                    <div class="subtext">{{ row.confirmedByName }}</div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state title="Aún no hay consumos ni revisiones periódicas" description="Los consumos manuales y ajustes periódicos aparecerán aquí." />
+      }
+    }
+  </cx-card>
+}
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!drawer()"
+  [title]="drawerTitle()"
+  class="catalog-form-drawer"
+  (closed)="drawer.set(null)"
+>
+  @if (drawer(); as state) {
+    @if (state.kind === 'register') {
+      <form id="consumption-form" class="editor" [formGroup]="form" (ngSubmit)="submitRegister()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <p class="notice-box">
+            @if (state.item.inventoryControl === 'PERIODIC') {
+              <strong>Control periódico:</strong> ingresa el saldo físico observado. Solo se regularizará la diferencia mediante un ajuste, evitando descontar dos veces.
+            } @else if (state.item.inventoryControl === 'ESTIMATED') {
+              <strong>Control estimado:</strong> registra un consumo aproximado. No es necesario medir cada centímetro de cinta, vinil ni cada mililitro de tinta por pedido.
+            } @else {
+              <strong>Control exacto:</strong> registra la cantidad real consumida.
+            }
+          </p>
+
+          @if (state.item.inventoryControl === 'PERIODIC' && state.item.estimatedSinceLastReview > 0) {
+            <p class="notice-box">
+              Existen {{ state.item.estimatedSinceLastReview }} consumo(s) estimado(s) desde la última regularización. Al ingresar el saldo físico observado se ajustará únicamente la diferencia neta.
+            </p>
+          }
+
+          <cx-select label="Almacén físico *" formControlName="warehouseId" data-drawer-focus (change)="onFormWarehouseChange()">
+            @for (wh of physicalWarehouses(); track wh.id) {
+              <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+            }
+          </cx-select>
+
+          <cx-select label="Ubicación" formControlName="locationId" (change)="onFormLocationChange()">
+            <option value="">Ubicación predeterminada (GENERAL)</option>
+            @for (loc of formLocations(); track loc.id) {
+              <option [value]="loc.id">{{ loc.code }} · {{ loc.name }}</option>
+            }
+          </cx-select>
+
+          @if (liveBalance(); as bal) {
+            <p class="hint">Saldo actual: <strong>{{ bal.physicalQuantity }} {{ bal.baseUnitSymbol }}</strong> (v{{ bal.version }})</p>
+          }
+
+          @if (state.item.inventoryControl === 'PERIODIC') {
+            <cx-input label="Saldo físico observado *">
+              <input formControlName="observedQuantity" inputmode="decimal" placeholder="Ej. 12.5" />
+            </cx-input>
+            @if (periodicDiffPreview(); as preview) {
+              <p class="notice-box">{{ preview }}</p>
+            }
+          } @else {
+            <cx-input [label]="state.item.inventoryControl === 'ESTIMATED' ? 'Cantidad estimada consumida *' : 'Cantidad real consumida *'">
+              <input formControlName="quantity" inputmode="decimal" placeholder="Ej. 2.5" />
+            </cx-input>
+          }
+
+          <cx-select label="Unidad" formControlName="unitKey">
+            @for (u of unitOptionsFor(state.item.variantId, state.item); track u.key) {
+              <option [value]="u.key">{{ u.label }}</option>
+            }
+          </cx-select>
+
+          <cx-input label="Origen / contexto">
+            <input formControlName="origin" maxlength="80" placeholder="Ej. Taller, Producción manual, Revisión semanal" />
+          </cx-input>
+
+          <cx-input label="Motivo / observación">
+            <textarea formControlName="reason" maxlength="255" placeholder="Describe el contexto del consumo o revisión"></textarea>
+          </cx-input>
+        </fieldset>
+
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+      </form>
+    } @else {
+      <div class="detail-view">
+        <div class="detail-badges">
+          <cx-badge [tone]="state.item.controlled ? 'primary' : 'neutral'">
+            {{ controlLabel(state.item.inventoryControl) }}
+          </cx-badge>
+        </div>
+        <dl class="detail-meta">
+          <div><dt>Código / SKU</dt><dd>{{ state.item.sku || state.item.productCode }}</dd></div>
+          <div><dt>Variante</dt><dd>{{ state.item.variantLabel }}</dd></div>
+          <div><dt>Seguimiento</dt><dd>{{ state.item.trackingSummary }}</dd></div>
+          <div><dt>Saldo actual</dt><dd>{{ state.item.controlled ? state.item.physicalQuantity + ' ' + state.item.baseUnitSymbol : 'No aplica' }}</dd></div>
+        </dl>
+        @if (!state.item.controlled) {
+          <p class="notice-box">Este artículo es un servicio o está configurado sin control de inventario, por lo que no genera movimientos de consumo.</p>
+        }
+      </div>
+    }
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (drawer(); as state) {
+      @if (state.kind === 'register') {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="drawer.set(null)">Cancelar</cx-button>
+        <cx-button type="submit" formId="consumption-form" [disabled]="saving()">
+          {{ saving() ? 'Confirmando…' : state.item.inventoryControl === 'PERIODIC' ? 'Confirmar revisión' : 'Registrar consumo' }}
+        </cx-button>
+      } @else {
+        <cx-button variant="secondary" (click)="drawer.set(null)">Cerrar</cx-button>
+      }
+    }
+  </div>
+</cx-drawer>

@@ -14,6 +14,8 @@ import {
 } from '../tenants/tenant-authorization.service';
 import { Tenant, TenantStatus } from '../tenants/tenant.entity';
 import { WarehouseDeactivationRestrictions } from './warehouse-deactivation-restrictions';
+import { WarehouseLocation } from './warehouse-location.entity';
+import { WarehouseLocationsService } from './warehouse-locations.service';
 import {
   CreateWarehouseDto,
   UpdateWarehouseDto,
@@ -28,7 +30,10 @@ import {
   WarehouseType,
 } from './warehouse.entity';
 
-type WarehouseRow = Warehouse & { branchName: string };
+type WarehouseRow = Warehouse & {
+  branchName: string;
+  defaultLocationId?: string | null;
+};
 
 @Injectable()
 export class WarehousesService {
@@ -37,6 +42,7 @@ export class WarehousesService {
     private readonly authorization: TenantAuthorizationService,
     private readonly audit: AuditService,
     private readonly restrictions: WarehouseDeactivationRestrictions,
+    private readonly locations: WarehouseLocationsService,
   ) {}
 
   async list(
@@ -62,6 +68,11 @@ export class WarehousesService {
           Branch,
           'b',
           'b.id = w."branchId" AND b."tenantId" = w."tenantId"',
+        )
+        .leftJoin(
+          WarehouseLocation,
+          'dl',
+          'dl."warehouseId" = w.id AND dl."tenantId" = w."tenantId" AND dl."isDefault" = true',
         )
         .where('w."tenantId" = :tenantId', { tenantId: tenant.id });
 
@@ -104,6 +115,7 @@ export class WarehousesService {
           'w."isTransit" AS "isTransit"',
           'w."isDefault" AS "isDefault"',
           'w."isActive" AS "isActive"',
+          'dl.id AS "defaultLocationId"',
           'w."createdAt" AS "createdAt"',
           'w."updatedAt" AS "updatedAt"',
         ])
@@ -205,6 +217,8 @@ export class WarehousesService {
       });
 
       const saved = await this.saveHandlingConflict(manager, warehouse);
+
+      await this.locations.ensureDefaultLocation(manager, tenant.id, saved.id);
 
       await this.audit.log(
         tenant.id,
@@ -471,6 +485,11 @@ export class WarehousesService {
         'b',
         'b.id = w."branchId" AND b."tenantId" = w."tenantId"',
       )
+      .leftJoin(
+        WarehouseLocation,
+        'dl',
+        'dl."warehouseId" = w.id AND dl."tenantId" = w."tenantId" AND dl."isDefault" = true',
+      )
       .select([
         'w.id AS "id"',
         'w."tenantId" AS "tenantId"',
@@ -483,6 +502,7 @@ export class WarehousesService {
         'w."isTransit" AS "isTransit"',
         'w."isDefault" AS "isDefault"',
         'w."isActive" AS "isActive"',
+        'dl.id AS "defaultLocationId"',
         'w."createdAt" AS "createdAt"',
         'w."updatedAt" AS "updatedAt"',
       ])
@@ -510,6 +530,7 @@ export class WarehousesService {
         row.type === WarehouseType.PHYSICAL && !row.isTransit,
       isDefault: Boolean(row.isDefault),
       isActive: Boolean(row.isActive),
+      defaultLocationId: row.defaultLocationId ?? null,
       defaultLocationCode: DEFAULT_WAREHOUSE_LOCATION_CODE,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

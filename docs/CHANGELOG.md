@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-16 · Sprint 4 · Ola 4 MVP (CRX-041, CRX-042, CRX-044, CRX-047 y CRX-048)
+
+- Se implementa **Ola 4 MVP** de Inventario sobre el motor transaccional de Ola 3 ([ADR-0015](decisions/ADR-0015-operaciones-mvp-de-inventario-ola-4.md)):
+  - [Inventario inicial](sprints/sprint-04/CRX-041.md) (`/inventario/movimientos/apertura`), [Ajustes de inventario](sprints/sprint-04/CRX-042.md) (`/inventario/ajustes`), [Consumos manuales y periódicos](sprints/sprint-04/CRX-044.md) (`/inventario/ajustes/consumos`), [Kardex](sprints/sprint-04/CRX-047.md) (`/inventario/kardex`) y [Consulta general de existencias MVP](sprints/sprint-04/CRX-048.md) (`/inventario/existencias`).
+  - Se unifica la navegación principal de Inventario con las cinco pestañas MVP (`Resumen`, `Existencias`, `Movimientos`, `Ajustes`, `Kardex`), excluyendo las funcionalidades pospuestas al backlog (`CREAT-32`, `CREAT-34`, `CREAT-35`, `CREAT-38`).
+
+
+## 2026-12-16 · Sprint 4 · Ola 3 (CRX-040)
+
+- Se implementa el [Motor de movimientos de inventario](sprints/sprint-04/CRX-040.md) con cabecera, líneas, factores históricos de unidad, borradores sin impacto, confirmación atómica e idempotente, bloqueo anti-deadlock, inmutabilidad por triggers PostgreSQL, reversión compensatoria vinculada y contrato `postSystemMovement` / `INVENTORY_MOVEMENT_HOOKS` ([ADR-0014](decisions/ADR-0014-motor-de-movimientos-de-inventario.md)).
+- Se incorpora la vista **Inventario → Movimientos** (`/inventario/movimientos`) con pestañas subrayadas hacia **Modelo de saldos**.
+
+
+## 2026-12-16 · Sprint 4 · Ola 2 (CRX-038 y CRX-039)
+
+- Se incorporan [Ubicaciones internas](sprints/sprint-04/CRX-038.md) en Configuración → Inventario → Ubicaciones (`/configuracion/inventario/ubicaciones`) con ubicación lógica predeterminada `GENERAL` idempotente, jerarquía sin ciclos y protección de desactivación.
+- Se incorpora el [Modelo de existencias por variante](sprints/sprint-04/CRX-039.md) con aritmética decimal exacta `numeric(30, 12)`, contrato transaccional `applyDelta` con bloqueo `FOR UPDATE`, exclusión de servicios/sin control, vista técnica de solo lectura en `/inventario/modelo-saldos` y bloqueo real de desactivación para almacenes y ubicaciones con saldo. [ADR-0013](decisions/ADR-0013-ubicaciones-internas-y-modelo-de-existencias.md).
+
+
 ## 2026-12-16 · Sprint 4 · Ola 1 (CRX-037)
 
 - Se incorpora el módulo `InventoryModule` y el CRUD de [Almacenes por sucursal](sprints/sprint-04/CRX-037.md) en Configuración → Inventario → Almacenes (`/configuracion/inventario/almacenes`).

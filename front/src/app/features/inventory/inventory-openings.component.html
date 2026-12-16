@@ -1,0 +1,307 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-inventory-nav section="movements" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Inventario inicial"
+  description="Registra existencias de apertura para variantes sin movimientos previos. No es obligatorio abrir stock para iniciar operaciones; las correcciones posteriores se registran mediante Ajustes."
+>
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving() || !physicalWarehouses().length" (click)="openForm()">
+      <span aria-hidden="true">＋</span> Nueva apertura
+    </cx-button>
+  }
+</cx-page-header>
+
+@if (result(); as list) {
+  <section class="stats stats-4" aria-label="Resumen de aperturas">
+    <cx-stat-card class="compact-mobile uniform" label="Aperturas" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Confirmadas" tone="success" [value]="list.stats.confirmed">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Borradores" tone="neutral" [value]="list.stats.drafts">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M5 14l9-9 4 4-9 9H5v-4Z" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Identidades abiertas" tone="neutral" [value]="list.stats.openedIdentities">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input #searchQuery type="search" aria-label="Buscar apertura" placeholder="Buscar por número, referencia, producto o SKU..." maxlength="100" [value]="query().search" (input)="search(searchQuery.value)" />
+    </label>
+
+    <select #statusFilter aria-label="Filtrar por estado" [value]="query().status" (change)="filterStatus(statusFilter.value)">
+      <option value="">Todos los estados</option>
+      <option value="CONFIRMED">Confirmadas</option>
+      <option value="DRAFT">Borradores</option>
+    </select>
+
+    <select #warehouseFilter aria-label="Filtrar por almacén" [value]="query().warehouseId" (change)="filterWarehouse(warehouseFilter.value)">
+      <option value="">Todos los almacenes</option>
+      @for (wh of physicalWarehouses(); track wh.id) {
+        <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+      }
+    </select>
+
+    <cx-button variant="secondary" [disabled]="!hasFilters()" (click)="clearFilters()">Limpiar filtros</cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert"><cx-empty-state title="No se pudieron consultar las aperturas" [description]="error()" /></div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando aperturas…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Listado de aperturas de inventario">
+            <thead>
+              <tr>
+                <th scope="col">Documento</th>
+                <th scope="col">Almacén / Ubicación</th>
+                <th scope="col">Detalle</th>
+                <th scope="col" class="num">Total base</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Fecha</th>
+                <th scope="col" class="actions-column">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <th scope="row">
+                    <button type="button" class="link-btn" (click)="openDetail(item.id)"><strong>{{ item.number }}</strong></button>
+                    @if (item.reference) {
+                      <div class="subtext">Ref: {{ item.reference }}</div>
+                    }
+                  </th>
+                  <td>
+                    <span class="record-code">{{ item.warehouseCode }}</span>
+                    <div class="subtext">{{ item.locationCode }}</div>
+                  </td>
+                  <td>
+                    <div>{{ item.firstVariantSummary || '—' }}</div>
+                    <div class="subtext">{{ item.lineCount }} {{ item.lineCount === 1 ? 'línea' : 'líneas' }} · {{ item.reason }}</div>
+                  </td>
+                  <td class="num"><strong>{{ item.totalBaseQuantity }}</strong></td>
+                  <td>
+                    <cx-badge [tone]="item.status === 'CONFIRMED' ? 'success' : 'neutral'">
+                      {{ item.status === 'CONFIRMED' ? 'Confirmada' : 'Borrador' }}
+                    </cx-badge>
+                  </td>
+                  <td>
+                    <div>{{ (item.confirmedAt || item.createdAt) | date: 'dd/MM/yyyy HH:mm' }}</div>
+                    <div class="subtext">{{ item.confirmedByName || item.createdByName }}</div>
+                  </td>
+                  <td class="actions-column">
+                    <cx-action-menu [menuId]="'opening-' + item.id" [label]="'Acciones de ' + item.number" [actions]="actions(item)" (selected)="selectAction($event, item)" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.total ? 'No hay aperturas que coincidan' : 'Aún no hay aperturas registradas'"
+          [description]="list.stats.total ? 'Prueba con otro filtro.' : 'Puedes operar con stock inicial en cero o cargar existencias de apertura cuando lo necesites.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de inventario inicial"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading() || saving()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select #pageSizeSelect [value]="query().pageSize" (change)="changePageSize(pageSizeSelect.value)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando aperturas" /></div>
+  }
+</cx-card>
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!drawer()"
+  [title]="drawerTitle()"
+  [centered]="drawer()?.kind === 'confirm' || drawer()?.kind === 'delete' || drawer()?.kind === 'discard'"
+  [class.catalog-form-drawer]="drawer()?.kind === 'form' || drawer()?.kind === 'detail'"
+  (closed)="requestClose()"
+>
+  @if (drawer(); as state) {
+    @if (state.kind === 'form') {
+      <form id="opening-form" class="editor" [formGroup]="form" (ngSubmit)="submitForm()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <p class="notice-box">
+            Cada combinación variante + almacén + ubicación solo admite una apertura inicial antes de tener movimientos confirmados. Para correcciones posteriores utiliza Ajustes.
+          </p>
+
+          <cx-select label="Almacén físico *" formControlName="warehouseId" data-drawer-focus (change)="onFormWarehouseChange()">
+            <option value="">Selecciona un almacén físico</option>
+            @for (wh of physicalWarehouses(); track wh.id) {
+              <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+            }
+          </cx-select>
+
+          <cx-select label="Ubicación" formControlName="locationId">
+            <option value="">Ubicación predeterminada (GENERAL)</option>
+            @for (loc of formLocations(); track loc.id) {
+              <option [value]="loc.id">{{ loc.code }} · {{ loc.name }}</option>
+            }
+          </cx-select>
+
+          <cx-input label="Referencia (opcional)">
+            <input formControlName="reference" maxlength="60" placeholder="Ej. INV-INICIAL-2026" />
+          </cx-input>
+
+          <cx-input label="Motivo">
+            <input formControlName="reason" maxlength="255" placeholder="Inventario inicial de apertura" />
+          </cx-input>
+
+          <label class="checkbox-inline">
+            <input type="checkbox" formControlName="confirmNow" />
+            <span>Confirmar inmediatamente al guardar</span>
+          </label>
+
+          <div class="lines-section" formArrayName="lines">
+            <div class="lines-header">
+              <strong>Líneas de apertura ({{ linesArray.length }})</strong>
+              <cx-button type="button" variant="secondary" (click)="addLine()">＋ Agregar línea</cx-button>
+            </div>
+
+            @for (line of linesArray.controls; track $index) {
+              <div class="line-card" [formGroupName]="$index">
+                <div class="line-card-top">
+                  <span class="line-title">Línea {{ $index + 1 }}</span>
+                  @if (linesArray.length > 1) {
+                    <button type="button" class="remove-line" (click)="removeLine($index)">Quitar</button>
+                  }
+                </div>
+
+                <cx-select label="Variante controlada *" formControlName="variantId" (change)="onLineVariantChange($index)">
+                  <option value="">Selecciona variante</option>
+                  @for (v of variants(); track v.variantId) {
+                    <option [value]="v.variantId">{{ v.sku || v.productCode }} · {{ v.productName }} ({{ v.variantLabel }})</option>
+                  }
+                </cx-select>
+
+                <div class="line-row-2">
+                  <cx-input label="Cantidad inicial *">
+                    <input formControlName="quantity" inputmode="decimal" placeholder="Ej. 20" />
+                  </cx-input>
+
+                  <cx-select label="Unidad *" formControlName="unitKey">
+                    @for (u of unitOptionsFor(line.controls['variantId'].value); track u.key) {
+                      <option [value]="u.key">{{ u.label }}</option>
+                    }
+                  </cx-select>
+                </div>
+
+                @if (linePreview($index); as prev) {
+                  <p class="hint">{{ prev }}</p>
+                }
+              </div>
+            }
+          </div>
+        </fieldset>
+
+        @if (formError()) {
+          <p class="error" role="alert">{{ formError() }}</p>
+        }
+      </form>
+    } @else if (state.kind === 'detail') {
+      <div class="detail-view">
+        <div class="detail-badges">
+          <cx-badge [tone]="state.item.status === 'CONFIRMED' ? 'success' : 'neutral'">
+            {{ state.item.status === 'CONFIRMED' ? 'Confirmada (inmutable)' : 'Borrador' }}
+          </cx-badge>
+          <cx-badge tone="primary">Apertura</cx-badge>
+        </div>
+
+        <dl class="detail-meta">
+          <div><dt>Almacén / Ubicación</dt><dd>{{ state.item.warehouseCode }} · {{ state.item.warehouseName }} / {{ state.item.locationCode }}</dd></div>
+          <div><dt>Referencia</dt><dd>{{ state.item.reference || '—' }}</dd></div>
+          <div><dt>Motivo</dt><dd>{{ state.item.reason }}</dd></div>
+          <div><dt>Creado por</dt><dd>{{ state.item.createdByName }} · {{ state.item.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+          @if (state.item.confirmedAt) {
+            <div><dt>Confirmado por</dt><dd>{{ state.item.confirmedByName }} · {{ state.item.confirmedAt | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+          }
+        </dl>
+
+        <h3 class="detail-subtitle">Líneas registradas</h3>
+        @for (line of state.item.lines; track line.id) {
+          <div class="detail-line">
+            <div class="detail-line-head">
+              <strong>#{{ line.lineNumber }} · {{ line.productName }}</strong>
+              <cx-badge tone="success">+{{ line.baseQuantity }} {{ line.baseUnitSymbol }}</cx-badge>
+            </div>
+            <div class="subtext">{{ line.sku || line.productCode }} · {{ line.variantLabel }} · {{ line.locationCode }}</div>
+            <div class="detail-line-calc">
+              <span>Original: <strong>{{ line.quantity }} {{ line.unitSymbol }}</strong></span>
+              <span>Factor: <strong>×{{ line.factor }}</strong></span>
+              <span>Base: <strong>{{ line.baseQuantity }} {{ line.baseUnitSymbol }}</strong></span>
+              @if (line.physicalAfter !== null) {
+                <span>Saldo posterior: <strong>{{ line.physicalAfter }} {{ line.baseUnitSymbol }}</strong></span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (state.kind === 'confirm') {
+      <div class="editor">
+        <p>¿Confirmar la apertura <strong>{{ state.item.number }}</strong>? Las existencias iniciales quedarán registradas de forma atómica e inmutable.</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+      </div>
+    } @else if (state.kind === 'delete') {
+      <div class="editor">
+        <p>¿Eliminar el borrador de apertura <strong>{{ state.item.number }}</strong>? No afecta existencias.</p>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+      </div>
+    } @else {
+      <div class="editor"><p>Tienes cambios sin guardar en la apertura. ¿Deseas descartarlos?</p></div>
+    }
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (drawer(); as state) {
+      @if (state.kind === 'form') {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="requestClose()">Cancelar</cx-button>
+        <cx-button type="submit" formId="opening-form" [disabled]="saving()">
+          {{ saving() ? 'Procesando…' : form.controls.confirmNow.value ? 'Confirmar apertura' : 'Guardar borrador' }}
+        </cx-button>
+      } @else if (state.kind === 'detail') {
+        <cx-button variant="secondary" (click)="drawer.set(null)">Cerrar</cx-button>
+      } @else if (state.kind === 'confirm') {
+        <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="drawer.set(null)">Cancelar</button>
+        <button type="button" class="primary" [disabled]="saving()" (click)="submitConfirm()">{{ saving() ? 'Confirmando…' : 'Confirmar apertura' }}</button>
+      } @else if (state.kind === 'delete') {
+        <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="drawer.set(null)">Cancelar</button>
+        <button type="button" class="primary danger" [disabled]="saving()" (click)="submitDelete()">{{ saving() ? 'Eliminando…' : 'Eliminar borrador' }}</button>
+      } @else {
+        <button type="button" class="secondary" data-drawer-focus (click)="resumeForm(state.idempotencyKey)">Seguir editando</button>
+        <button type="button" class="primary danger" (click)="discardChanges()">Descartar</button>
+      }
+    }
+  </div>
+</cx-drawer>

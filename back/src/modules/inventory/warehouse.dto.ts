@@ -215,6 +215,9 @@ export class WarehouseResponseDto {
   @ApiProperty()
   isActive: boolean;
 
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  defaultLocationId: string | null;
+
   @ApiProperty({ example: DEFAULT_WAREHOUSE_LOCATION_CODE })
   defaultLocationCode: string;
 

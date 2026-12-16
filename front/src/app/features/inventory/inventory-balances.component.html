@@ -1,0 +1,189 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-inventory-nav section="stock" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Modelo de saldos"
+  description="Consulta técnica de la identidad de existencias por variante, almacén y ubicación. Vista de solo lectura: los saldos cambian únicamente mediante movimientos confirmados."
+/>
+
+@if (result(); as list) {
+  <section class="stats stats-4" aria-label="Resumen técnico de saldos">
+    <cx-stat-card class="compact-mobile uniform" label="Identidades registradas" [value]="list.stats.totalRows">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Con físico > 0" tone="success" [value]="list.stats.positivePhysical">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Con reserva" tone="neutral" [value]="list.stats.withReserved">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="En tránsito" tone="neutral" [value]="list.stats.withTransit">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-5-5 5 5-5 5" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar saldo"
+        placeholder="Buscar por SKU, producto, almacén o ubicación..."
+        maxlength="100"
+        [value]="query().search"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select
+      #warehouseFilter
+      aria-label="Filtrar por almacén"
+      [value]="query().warehouseId"
+      (change)="filterWarehouse(warehouseFilter.value)"
+    >
+      <option value="">Todos los almacenes</option>
+      @for (wh of warehouses(); track wh.id) {
+        <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+      }
+    </select>
+
+    <select
+      #locationFilter
+      aria-label="Filtrar por ubicación"
+      [value]="query().locationId"
+      [disabled]="!query().warehouseId"
+      (change)="filterLocation(locationFilter.value)"
+    >
+      <option value="">Todas las ubicaciones</option>
+      @for (loc of locations(); track loc.id) {
+        <option [value]="loc.id">{{ loc.code }} · {{ loc.name }}</option>
+      }
+    </select>
+
+    <label class="checkbox-filter">
+      <input
+        #nonZeroFilter
+        type="checkbox"
+        [checked]="query().onlyNonZero"
+        (change)="filterNonZero(nonZeroFilter.checked)"
+      />
+      <span>Solo con saldo</span>
+    </label>
+
+    <cx-button
+      variant="secondary"
+      [disabled]="!hasFilters()"
+      (click)="clearFilters()"
+    >
+      Limpiar filtros
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron mostrar los saldos" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando modelo de saldos…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Modelo de saldos de inventario">
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="query().sort === '-product' ? 'descending' : query().sort === 'product' ? 'ascending' : null">
+                  <button type="button" class="sort-btn" [disabled]="loading()" (click)="toggleSort('product')">
+                    Variante / SKU <span aria-hidden="true">{{ query().sort === '-product' ? '↓' : '↑' }}</span>
+                  </button>
+                </th>
+                <th scope="col">Almacén</th>
+                <th scope="col">Ubicación</th>
+                <th scope="col">Unidad base</th>
+                <th scope="col" class="num" [attr.aria-sort]="query().sort === '-physical' ? 'descending' : query().sort === 'physical' ? 'ascending' : null">
+                  <button type="button" class="sort-btn" [disabled]="loading()" (click)="toggleSort('physical')">
+                    Físico <span aria-hidden="true">{{ query().sort === '-physical' ? '↓' : '↑' }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="num">Reservado</th>
+                <th scope="col" class="num">Disponible</th>
+                <th scope="col" class="num">Tránsito</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <th scope="row">
+                    <strong>{{ item.productName }}</strong>
+                    <div class="subtext">
+                      {{ item.sku || item.productCode }} · {{ item.variantLabel }}
+                    </div>
+                  </th>
+                  <td>
+                    <span class="record-code">{{ item.warehouseCode }}</span>
+                    <div class="subtext">
+                      {{ item.warehouseName }}
+                      @if (item.warehouseIsTransit) {
+                        · Tránsito
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <span class="record-code">{{ item.locationCode }}</span>
+                    <div class="subtext">{{ item.locationName }}</div>
+                  </td>
+                  <td>
+                    <cx-badge tone="neutral">{{ item.baseUnitSymbol }}</cx-badge>
+                  </td>
+                  <td class="num"><strong>{{ item.physicalQuantity }}</strong></td>
+                  <td class="num">{{ item.reservedQuantity }}</td>
+                  <td class="num">
+                    <cx-badge [tone]="item.availableQuantity !== '0' ? 'success' : 'neutral'">
+                      {{ item.availableQuantity }}
+                    </cx-badge>
+                  </td>
+                  <td class="num">{{ item.transitQuantity }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.totalRows ? 'No hay saldos que coincidan' : 'Aún no hay identidades de existencia registradas'"
+          [description]="list.stats.totalRows ? 'Prueba con otra búsqueda o filtro.' : 'Las existencias de artículos controlados se crean automáticamente al confirmar movimientos de inventario.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación del modelo de saldos"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select
+            #pageSizeSelect
+            [value]="query().pageSize"
+            (change)="changePageSize(pageSizeSelect.value)"
+          >
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando modelo de saldos" /></div>
+  }
+</cx-card>

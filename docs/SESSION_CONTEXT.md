@@ -1,5 +1,39 @@
 # Contexto de la última sesión
 
+## 2026-12-16 · Sprint 4 · Ola 4 MVP (CREAT-30, 31, 33, 36, 37)
+
+Se completó **Ola 4 MVP** de Inventario conforme al alcance simplificado (excluyendo las tareas del backlog `CREAT-32`, `CREAT-34`, `CREAT-35` y `CREAT-38`, y conservando íntegramente Olas 1–3). [ADR-0015](decisions/ADR-0015-operaciones-mvp-de-inventario-ola-4.md).
+
+- **Base de datos:** migración `1762000000000-AddInventoryOperationsMetadata` (probada en `run`, `revert` y reaplicación) agregando `precision`, `adjustmentMode` y `consumptionOrigin` en `inventory_movements`, `physicalBefore` en `inventory_movement_lines` e índice parcial `IDX_inventory_movements_tenant_confirmed`.
+- **Backend (`InventoryModule`):**
+  - `CREAT-30` / [CRX-041](sprints/sprint-04/CRX-041.md): `/api/tenants/active/inventory/openings` (borradores o confirmación inmediata idempotente, rechazo de cero/no controlados/duplicados, bloqueo concurrente de doble apertura y apertura incremental).
+  - `CREAT-31` / [CRX-042](sprints/sprint-04/CRX-042.md): `/api/tenants/active/inventory/adjustments` (`DELTA` y `COUNTED`, `physicalBefore`/`physicalAfter`, validación optimista `expectedVersion` bajo `FOR UPDATE`, protección contra saldo negativo/reservas, auditoría CRX-010 y reversión compensatoria).
+  - `CREAT-33` / [CRX-044](sprints/sprint-04/CRX-044.md): `/api/tenants/active/inventory/consumptions` y `/history` (consumos manuales reales/estimados sin exigir medición exacta de cinta/tinta/vinil/auxiliares; revisión periódica por saldo observado reutilizando Ajustes para evitar descuento doble; bloqueo de servicios/sin control).
+  - `CREAT-36` / [CRX-047](sprints/sprint-04/CRX-047.md): `/api/tenants/active/inventory/kardex` (saldo de apertura previo al rango, orden determinista `(confirmedAt, movementId, lineNumber)`, saldo acumulado continuo entre páginas por CTE, reversiones vinculadas y factor histórico exacto).
+  - `CREAT-37` / [CRX-048](sprints/sprint-04/CRX-048.md): `/api/tenants/active/inventory/stock` (existencias actuales por producto, variante, almacén y ubicación sin depender de reservas ni transferencias; artículos sin control como `No aplica`; indicadores por conteo de variantes).
+- **Frontend:** componente compartido `InventoryNavComponent` con las 5 pestañas MVP (**Resumen**, **Existencias**, **Movimientos**, **Ajustes**, **Kardex**) y vistas en `/inventario/existencias`, `/inventario/movimientos/apertura`, `/inventario/ajustes`, `/inventario/ajustes/consumos`, `/inventario/kardex` y placeholder `/inventario/resumen` para Ola 5.
+- **Verificación:** `nest build`, ESLint sin errores, 34 unitarias (8 suites), 5 suites E2E de Inventario (17 pruebas en PostgreSQL 17), Docker Compose (`back` y `front` reconstruidos y recreados conservando `postgres`), `/api/health` = `ok` y HTTP 200 en las 7 rutas de `/inventario/*`. Nota: la consulta directa a Jira se omitió por indicación explícita del usuario y las historias quedaron en `IN_REVIEW` sin commits/pushes.
+
+
+## 2026-12-16 · Sprint 4 · Ola 3 (CREAT-29 / CRX-040)
+
+Se completó el **Motor de movimientos de inventario** (`/inventario/movimientos`), congelando el contrato transaccional y de hooks para Ola 4 y Ola 5. [CRX-040](sprints/sprint-04/CRX-040.md) · [ADR-0014](decisions/ADR-0014-motor-de-movimientos-de-inventario.md).
+
+- Migración `1761000000000-AddInventoryMovements` (probada en `run`, `revert` y reaplicación) con `inventory_document_sequences`, `inventory_movements`, `inventory_movement_lines`, triggers de inmutabilidad en PostgreSQL y FKs diferidas `ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED`.
+- Confirmación atómica e idempotente (`pg_advisory_xact_lock` + `UQ_inventory_movements_idempotency`), bloqueo de `inventory_balances` en orden determinista anti-deadlock, multiplicación exacta sin redondeo para factores históricos de equivalencias de unidad, protección contra físico negativo y salida de reservas ajenas, reversión compensatoria vinculada sin doble reversión y contrato `postSystemMovement` + `INVENTORY_MOVEMENT_HOOKS`.
+- Pantalla Angular en `/inventario/movimientos` con pestañas subrayadas compartidas con `/inventario/modelo-saldos`, drawer de borrador multilínea con previsualización de factor, drawer de detalle y modales de confirmación/reversión con `Idempotency-Key`.
+- Verificación: 34 unitarias, ESLint sin errores, 4 suites E2E de Inventario (13 pruebas, incluyendo doble envío concurrente, dos salidas concurrentes y rollback atómico), builds NestJS/Angular y Docker Compose recreados.
+
+
+## 2026-12-16 · Sprint 4 · Ola 2 (CREAT-27 / CRX-038 y CREAT-28 / CRX-039)
+
+Se implementaron **Ubicaciones internas** (`/configuracion/inventario/ubicaciones`) y el **Modelo de existencias por variante** (`/inventario/modelo-saldos`, vista técnica de solo lectura). [CRX-038](sprints/sprint-04/CRX-038.md) · [CRX-039](sprints/sprint-04/CRX-039.md) · [ADR-0013](decisions/ADR-0013-ubicaciones-internas-y-modelo-de-existencias.md).
+
+- La migración `1759000000000-AddWarehouseLocations` crea `warehouse_locations` con jerarquía simple dentro del mismo almacén, unicidad de código por almacén y generación idempotente de `GENERAL` para almacenes existentes y nuevos (`WarehousesService.create`).
+- La migración `1760000000000-AddInventoryBalances` crea `inventory_balances` con identidad `(tenantId, warehouseId, locationId, variantId)`, decimales exactos `numeric(30, 12)` (`BigInt` escala 12 en `inventory-decimal.ts`), `ownership = 'OWNED'`, tránsito separado y bloqueo pesimista `FOR UPDATE` en `InventoryBalancesService.applyDelta`.
+- Se conectaron los verificadores reales de existencias/reservas/tránsito a `WAREHOUSE_DEACTIVATION_CHECKS` y `WAREHOUSE_LOCATION_DEACTIVATION_CHECKS`. Pasaron 33 unitarias, 3 suites E2E (9 pruebas), ESLint y builds de NestJS y Angular.
+
+
 ## 2026-12-16 · Repositorio inicial
 
 Se inicializó `main` para publicar Creatix en GitHub. `.env.example` documenta las variables y `.env` permanece local. Se exige configurar el secreto JWT y las contraseñas de PostgreSQL y del seed. Se corrigió el menú de Almacenes para usar la propiedad `destructive` de `cx-action-menu`. [Inicio rápido](../README.md#inicio-rápido) · [CRX-037](sprints/sprint-04/CRX-037.md).

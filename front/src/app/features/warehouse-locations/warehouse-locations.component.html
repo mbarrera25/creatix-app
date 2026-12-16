@@ -1,0 +1,316 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<cx-page-header
+  class="stack-on-mobile"
+  title="Ubicaciones internas"
+  description="Organiza los espacios internos de cada almacén. Las ubicaciones adicionales son opcionales: cada almacén cuenta con su ubicación general predeterminada."
+>
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving() || !warehouses().length" (click)="openForm()">
+      <span aria-hidden="true">＋</span> Nueva ubicación
+    </cx-button>
+  }
+</cx-page-header>
+
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen de ubicaciones">
+    <cx-stat-card class="compact-mobile uniform" label="Ubicaciones" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Activas" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Predeterminadas" tone="neutral" [value]="list.stats.defaults">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar ubicación"
+        placeholder="Buscar por código, ubicación o almacén..."
+        maxlength="100"
+        [value]="query().search"
+        [disabled]="saving()"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select
+      #warehouseFilter
+      aria-label="Filtrar por almacén"
+      [value]="query().warehouseId"
+      [disabled]="saving()"
+      (change)="filterWarehouse(warehouseFilter.value)"
+    >
+      <option value="">Todos los almacenes</option>
+      @for (wh of warehouses(); track wh.id) {
+        <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+      }
+    </select>
+
+    <select
+      #statusFilter
+      aria-label="Filtrar por estado"
+      [value]="query().status"
+      [disabled]="saving()"
+      (change)="filterStatus(statusFilter.value)"
+    >
+      <option value="">Todos los estados</option>
+      <option value="active">Activas</option>
+      <option value="inactive">Inactivas</option>
+    </select>
+
+    <cx-button
+      variant="secondary"
+      [disabled]="saving() || !hasFilters()"
+      (click)="clearFilters()"
+    >
+      Limpiar filtros
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron mostrar las ubicaciones" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando ubicaciones…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <cx-table>
+          <table aria-label="Ubicaciones internas">
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="query().sort === '-code' ? 'descending' : query().sort === 'code' ? 'ascending' : null">
+                  <button type="button" class="sort-btn" [disabled]="loading() || saving()" (click)="toggleSort('code')">
+                    Código <span aria-hidden="true">{{ query().sort === '-code' ? '↓' : '↑' }}</span>
+                  </button>
+                </th>
+                <th scope="col" [attr.aria-sort]="query().sort === '-name' ? 'descending' : query().sort === 'name' ? 'ascending' : null">
+                  <button type="button" class="sort-btn" [disabled]="loading() || saving()" (click)="toggleSort('name')">
+                    Ubicación <span aria-hidden="true">{{ query().sort === '-name' ? '↓' : '↑' }}</span>
+                  </button>
+                </th>
+                <th scope="col">Almacén</th>
+                <th scope="col">Padre</th>
+                <th scope="col">Predeterminada</th>
+                <th scope="col">Estado</th>
+                @if (canManage()) {
+                  <th scope="col" class="actions-column">Acciones</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <td class="record-code">{{ item.code }}</td>
+                  <th scope="row">
+                    <strong>{{ item.name }}</strong>
+                    @if (item.description) {
+                      <div class="subtext">{{ item.description }}</div>
+                    }
+                  </th>
+                  <td>
+                    <span class="record-code">{{ item.warehouseCode }}</span>
+                    <div class="subtext">{{ item.warehouseName }}</div>
+                  </td>
+                  <td>
+                    @if (item.parentCode) {
+                      <span>{{ item.parentCode }} · {{ item.parentName }}</span>
+                    } @else {
+                      <span>—</span>
+                    }
+                  </td>
+                  <td>
+                    @if (item.isDefault) {
+                      <cx-badge tone="primary">Predeterminada</cx-badge>
+                    } @else {
+                      <span>No</span>
+                    }
+                  </td>
+                  <td>
+                    <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+                      {{ item.isActive ? 'Activa' : 'Inactiva' }}
+                    </cx-badge>
+                  </td>
+                  @if (canManage()) {
+                    <td class="actions-column">
+                      <cx-action-menu
+                        [menuId]="'location-' + item.id"
+                        [label]="'Acciones de ' + item.name"
+                        [actions]="actions(item)"
+                        (selected)="selectAction($event, item)"
+                      />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.total ? 'No hay ubicaciones que coincidan' : 'Aún no hay ubicaciones'"
+          [description]="list.stats.total ? 'Prueba con otra búsqueda o filtro.' : 'Crea primero un almacén para generar su ubicación general predeterminada.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de ubicaciones"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading() || saving()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select
+            #pageSizeSelect
+            [value]="query().pageSize"
+            [disabled]="saving()"
+            (change)="changePageSize(pageSizeSelect.value)"
+          >
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando ubicaciones" /></div>
+  }
+</cx-card>
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!editor()"
+  [title]="drawerTitle()"
+  [centered]="editor()?.kind === 'status' || editor()?.kind === 'discard'"
+  [class.catalog-form-drawer]="editor()?.kind === 'form'"
+  (closed)="requestClose()"
+>
+  @if (editor(); as state) {
+    @if (state.kind === 'form') {
+      <form id="location-form" class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-select label="Almacén *" formControlName="warehouseId" (change)="onWarehouseChange()">
+            <option value="">Selecciona un almacén</option>
+            @for (wh of warehouses(); track wh.id) {
+              <option [value]="wh.id">{{ wh.code }} · {{ wh.name }}</option>
+            }
+          </cx-select>
+          @if (fieldError('warehouseId'); as message) {
+            <small class="error field-error" role="alert">{{ message }}</small>
+          }
+
+          <cx-select label="Ubicación padre (opcional)" formControlName="parentId">
+            <option value="">Sin ubicación padre (nivel raíz)</option>
+            @for (parent of filteredParentCandidates(); track parent.id) {
+              <option [value]="parent.id">{{ parent.code }} · {{ parent.name }}</option>
+            }
+          </cx-select>
+
+          <cx-input label="Código *">
+            <input
+              formControlName="code"
+              required
+              maxlength="30"
+              placeholder="Ej. EST-A"
+              data-drawer-focus
+              (input)="codeConflict.set('')"
+              [attr.aria-invalid]="fieldError('code') ? 'true' : null"
+            />
+          </cx-input>
+          @if (fieldError('code'); as message) {
+            <small class="error field-error" role="alert">{{ message }}</small>
+          }
+
+          <cx-input label="Nombre *">
+            <input
+              formControlName="name"
+              required
+              maxlength="100"
+              placeholder="Ej. Estante A"
+              [attr.aria-invalid]="fieldError('name') ? 'true' : null"
+            />
+          </cx-input>
+          @if (fieldError('name'); as message) {
+            <small class="error field-error" role="alert">{{ message }}</small>
+          }
+
+          <cx-input label="Descripción">
+            <textarea
+              formControlName="description"
+              maxlength="255"
+              placeholder="Descripción opcional"
+            ></textarea>
+          </cx-input>
+
+          @if (state.item?.isDefault) {
+            <p class="hint">
+              Esta es la ubicación lógica predeterminada del almacén (<strong>GENERAL</strong>): no puede eliminarse, desactivarse ni asignarse a un padre.
+            </p>
+          }
+        </fieldset>
+
+        @if (formError()) {
+          <p class="error" role="alert">{{ formError() }}</p>
+        }
+      </form>
+    } @else if (state.kind === 'status') {
+      <div class="editor">
+        <p>
+          {{
+            state.item.isActive
+              ? 'La ubicación dejará de estar disponible para nuevas operaciones. No puede desactivarse si es predeterminada, tiene sub-ubicaciones activas o tiene saldo, reserva o tránsito.'
+              : 'La ubicación volverá a estar disponible para operaciones dentro del almacén.'
+          }}
+        </p>
+        @if (formError()) {
+          <p class="error" role="alert">{{ formError() }}</p>
+        }
+      </div>
+    } @else {
+      <div class="editor">
+        <p>Tienes cambios sin guardar en el formulario. ¿Deseas descartarlos?</p>
+      </div>
+    }
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (editor(); as state) {
+      @if (state.kind === 'form') {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="requestClose()">Cancelar</cx-button>
+        <cx-button type="submit" formId="location-form" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : state.item ? 'Guardar cambios' : 'Guardar' }}
+        </cx-button>
+      } @else if (state.kind === 'status') {
+        <button type="button" class="secondary" data-drawer-focus [disabled]="saving()" (click)="editor.set(null)">
+          Cancelar
+        </button>
+        <button type="button" class="primary" [class.danger]="state.item.isActive" [disabled]="saving()" (click)="submit()">
+          {{ saving() ? 'Guardando…' : state.item.isActive ? 'Desactivar' : 'Activar' }}
+        </button>
+      } @else {
+        <button type="button" class="secondary" data-drawer-focus (click)="resumeForm(state.item)">
+          Seguir editando
+        </button>
+        <button type="button" class="primary danger" (click)="discardChanges()">
+          Descartar
+        </button>
+      }
+    }
+  </div>
+</cx-drawer>

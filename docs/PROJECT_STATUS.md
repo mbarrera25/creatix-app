@@ -3,8 +3,11 @@
 ## Estado general
 
 - El código, las pruebas y la documentación se versionan en `main`. [Repositorio de Creatix](https://github.com/mbarrera25/creatix-app).
-- Sprint actual: 4, Inventario (Ola 1).
+- Sprint actual: 4, Inventario MVP (Ola 4).
 - Ola 1 Sprint 4 en `IN_REVIEW`. [CRX-037 · Almacenes por sucursal](sprints/sprint-04/CRX-037.md).
+- Ola 2 Sprint 4 en `IN_REVIEW`. Incorpora [CRX-038 · Ubicaciones internas](sprints/sprint-04/CRX-038.md) y [CRX-039 · Modelo de existencias por variante](sprints/sprint-04/CRX-039.md).
+- Ola 3 Sprint 4 en `IN_REVIEW`. Incorpora [CRX-040 · Motor de movimientos de inventario](sprints/sprint-04/CRX-040.md) y congela el contrato transaccional para Ola 4 y Ola 5 ([ADR-0014](decisions/ADR-0014-motor-de-movimientos-de-inventario.md)).
+- Ola 4 Sprint 4 (MVP simplificado) en `IN_REVIEW`. Incorpora [CRX-041 · Inventario inicial](sprints/sprint-04/CRX-041.md), [CRX-042 · Ajustes](sprints/sprint-04/CRX-042.md), [CRX-044 · Consumos](sprints/sprint-04/CRX-044.md), [CRX-047 · Kardex](sprints/sprint-04/CRX-047.md) y [CRX-048 · Existencias](sprints/sprint-04/CRX-048.md) ([ADR-0015](decisions/ADR-0015-operaciones-mvp-de-inventario-ola-4.md)). Excluidas al backlog post-MVP: `CREAT-32` (Transferencias), `CREAT-34` (Reservas), `CREAT-35` (Existencias mínimas y alertas) y `CREAT-38` (Conteo físico avanzado).
 - Historia completada en Sprint 2 [CRX-012 · Gestión de categorías y subcategorías](sprints/sprint-02/CRX-012.md).
 - Historia completada en Sprint 2 [CRX-013 · Gestión de atributos dinámicos](sprints/sprint-02/CRX-013.md).
 - Historia completada en Sprint 2 [CRX-014 · Gestión de valores de atributos](sprints/sprint-02/CRX-014.md).
@@ -118,6 +121,10 @@
 ## Verificación
 
 Cada entrega deja backend y frontend reiniciados en el entorno local, con comprobación de disponibilidad y pasos de prueba manual. [Regla de entrega](../AGENTS.md) · [Prueba manual de categorías](sprints/sprint-02/CRX-012.md#qué-probar-manualmente).
+
+### Sprint 4
+
+- Ola 4 MVP (`CREAT-30`, `CREAT-31`, `CREAT-33`, `CREAT-36`, `CREAT-37`). Migración `1762000000000-AddInventoryOperationsMetadata` probada en `run`, `revert` y reaplicación en PostgreSQL 17. Compilaron NestJS (`nest build`) y las imágenes Docker de backend y frontend (Angular producción con las advertencias de budget de estilos existentes y ~11 B en estilos de inventario). Pasaron ESLint sin errores, 34 pruebas unitarias (8 suites) y 5 suites E2E de Inventario (17 pruebas) en PostgreSQL 17. Docker recreó `back` y `front` conservando `postgres`; `/api/health` devolvió `ok` y las rutas `/inventario/*` devolvieron HTTP 200. [ADR-0015](decisions/ADR-0015-operaciones-mvp-de-inventario-ola-4.md).
 
 ### Sprint 3
 
