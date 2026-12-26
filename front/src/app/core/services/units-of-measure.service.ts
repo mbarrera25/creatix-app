@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const unitDimensions = {
   QUANTITY: 'Cantidad',
@@ -53,7 +54,7 @@ export const unitsOfMeasureRoute = '/configuracion/catalogos/produccion/unidades
 export class UnitsOfMeasureService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/catalogs/units-of-measure';
+  private readonly url = `${environment.apiUrl}/tenants/active/catalogs/units-of-measure`;
 
   list({ status, dimension, origin, ...pagination }: UnitOfMeasureQuery) {
     return firstValueFrom(this.http.get<UnitOfMeasurePage>(this.url, {

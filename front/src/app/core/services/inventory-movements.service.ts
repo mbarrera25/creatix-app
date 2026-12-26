@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const inventoryMovementsRoute = '/inventario/movimientos';
 
@@ -160,8 +161,7 @@ export interface MovementDraftPayload {
 export class InventoryMovementsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url =
-    'http://localhost:3000/api/tenants/active/inventory/movements';
+  private readonly url = `${environment.apiUrl}/tenants/active/inventory/movements`;
 
   list({ status, type, warehouseId, ...pagination }: InventoryMovementQuery) {
     return firstValueFrom(

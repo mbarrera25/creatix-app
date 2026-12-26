@@ -114,10 +114,92 @@
       <option value="total">Menor monto</option>
     </select>
 
+    <cx-button
+      variant="secondary"
+      (click)="showAdvancedFilters.set(!showAdvancedFilters())"
+    >
+      Más filtros{{ activeAdvancedCount() ? ' (' + activeAdvancedCount() + ')' : '' }}
+    </cx-button>
+
     <cx-button variant="secondary" [disabled]="saving() || !hasFilters()" (click)="clearFilters()">
       Limpiar
     </cx-button>
   </cx-table-toolbar>
+
+  @if (showAdvancedFilters()) {
+    <div class="advanced-filters" aria-label="Filtros avanzados de compras">
+      <label class="filter-item">
+        <span>Moneda</span>
+        <select
+          #curFilter
+          aria-label="Filtrar por moneda"
+          [value]="query().currencyId"
+          [disabled]="saving()"
+          (change)="updateFilter({ currencyId: curFilter.value })"
+        >
+          <option value="">Todas las monedas</option>
+          @for (c of options()?.currencies ?? []; track c.id) {
+            <option [value]="c.id">{{ c.code }} · {{ c.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-item">
+        <span>Estado de recepción</span>
+        <select
+          #recFilter
+          aria-label="Filtrar por recepción"
+          [value]="query().receptionStatus"
+          [disabled]="saving()"
+          (change)="updateFilter({ receptionStatus: $any(recFilter.value) })"
+        >
+          <option value="all">Todas</option>
+          <option value="PENDING">Pendiente</option>
+          <option value="PARTIAL">Parcial</option>
+          <option value="RECEIVED">Recibida</option>
+          <option value="NOT_APPLICABLE">No aplica</option>
+        </select>
+      </label>
+
+      <label class="filter-item">
+        <span>Pedido asociado</span>
+        <select
+          #ordFilter
+          aria-label="Filtrar por pedido asociado"
+          [value]="query().orderId"
+          [disabled]="saving()"
+          (change)="updateFilter({ orderId: ordFilter.value })"
+        >
+          <option value="">Todos los pedidos</option>
+          @for (o of options()?.orders ?? []; track o.id) {
+            <option [value]="o.id">#{{ o.orderNumber }} · {{ o.clientName }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-item">
+        <span>Fecha desde</span>
+        <input
+          #dateFromInp
+          type="date"
+          [value]="query().dateFrom"
+          [disabled]="saving()"
+          (change)="updateFilter({ dateFrom: dateFromInp.value })"
+        />
+      </label>
+
+      <label class="filter-item">
+        <span>Fecha hasta</span>
+        <input
+          #dateToInp
+          type="date"
+          [value]="query().dateTo"
+          [disabled]="saving()"
+          (change)="updateFilter({ dateTo: dateToInp.value })"
+        />
+      </label>
+    </div>
+  }
 
   @if (error()) {
     <div role="alert">

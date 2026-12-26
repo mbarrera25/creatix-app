@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
+import { environment } from '../../../environments/environment';
 
 export interface TenantUser {
   id: string;
@@ -23,6 +24,7 @@ export interface TenantPermissions {
 export class TenantUsersService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly apiUrl = environment.apiUrl;
 
   private headers() {
     const token = this.auth.getAccessToken();
@@ -30,22 +32,22 @@ export class TenantUsersService {
   }
 
   list() {
-    return firstValueFrom(this.http.get<TenantUser[]>('http://localhost:3000/api/tenants/active/users', { headers: this.headers() }));
+    return firstValueFrom(this.http.get<TenantUser[]>(`${this.apiUrl}/tenants/active/users`, { headers: this.headers() }));
   }
 
   create(dto: { email: string; firstName: string; lastName?: string; password: string; role: 'ADMIN' | 'MEMBER' | 'VIEWER' }) {
-    return firstValueFrom(this.http.post<TenantUser>('http://localhost:3000/api/tenants/active/users', dto, { headers: this.headers() }));
+    return firstValueFrom(this.http.post<TenantUser>(`${this.apiUrl}/tenants/active/users`, dto, { headers: this.headers() }));
   }
 
   updateRole(id: string, dto: { role?: 'ADMIN' | 'MEMBER' | 'VIEWER'; firstName?: string; lastName?: string; email?: string }) {
-    return firstValueFrom(this.http.patch<TenantUser>(`http://localhost:3000/api/tenants/active/users/${id}`, dto, { headers: this.headers() }));
+    return firstValueFrom(this.http.patch<TenantUser>(`${this.apiUrl}/tenants/active/users/${id}`, dto, { headers: this.headers() }));
   }
 
   deactivate(id: string) {
-    return firstValueFrom(this.http.patch<{ success: boolean }>(`http://localhost:3000/api/tenants/active/users/${id}/deactivate`, {}, { headers: this.headers() }));
+    return firstValueFrom(this.http.patch<{ success: boolean }>(`${this.apiUrl}/tenants/active/users/${id}/deactivate`, {}, { headers: this.headers() }));
   }
 
   permissions() {
-    return firstValueFrom(this.http.get<TenantPermissions>('http://localhost:3000/api/tenants/active/permissions', { headers: this.headers() }));
+    return firstValueFrom(this.http.get<TenantPermissions>(`${this.apiUrl}/tenants/active/permissions`, { headers: this.headers() }));
   }
 }

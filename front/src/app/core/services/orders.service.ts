@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
 import { ClientDeliverySnapshot } from './clients.service';
+import { environment } from '../../../environments/environment';
 
 export const ordersRoute = '/pedidos';
 export const newOrderRoute = '/pedidos/nuevo';
@@ -588,7 +589,7 @@ export interface OrderPage extends CatalogPage<OrderSummary> {
 export class OrdersService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/orders';
+  private readonly url = `${environment.apiUrl}/tenants/active/orders`;
 
   getFormOptions() {
     return firstValueFrom(

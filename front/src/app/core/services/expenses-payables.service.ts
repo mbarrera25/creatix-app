@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 import {
   PurchaseActor,
   PurchasePaymentStatus,
@@ -304,8 +305,8 @@ export interface CreatePurchasePaymentPayload {
 export class ExpensesPayablesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly expensesUrl = 'http://localhost:3000/api/tenants/active/expenses';
-  private readonly payablesUrl = 'http://localhost:3000/api/tenants/active/payables';
+  private readonly expensesUrl = `${environment.apiUrl}/tenants/active/expenses`;
+  private readonly payablesUrl = `${environment.apiUrl}/tenants/active/payables`;
 
   getExpenseFormOptions(): Promise<ExpenseFormOptions> {
     return firstValueFrom(

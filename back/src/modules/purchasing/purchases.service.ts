@@ -19,6 +19,8 @@ import {
   normalizeOptionalText,
   normalizeTextKey,
 } from '../commercial/commercial-normalization';
+import { Client } from '../commercial/client.entity';
+import { Order, OrderStatus } from '../commercial/order.entity';
 import {
   computeLineSubtotal,
   computeOrderPricing,
@@ -131,42 +133,65 @@ export class PurchasesService {
         TenantPermission.OPERATIONS_MANAGE,
       );
 
-      const [branches, suppliers, units, currencyRows] = await Promise.all([
-        manager.getRepository(Branch).find({
-          where: { tenantId: tenant.id, isActive: true },
-          order: { name: 'ASC' },
-        }),
-        manager.getRepository(Supplier).find({
-          where: { tenantId: tenant.id, isActive: true },
-          order: { normalizedName: 'ASC' },
-          take: 250,
-        }),
-        manager
-          .createQueryBuilder(UnitOfMeasure, 'u')
-          .where('(u."tenantId" IS NULL OR u."tenantId" = :tenantId)', {
-            tenantId: tenant.id,
-          })
-          .andWhere('u."isActive" = true')
-          .orderBy('u.name', 'ASC')
-          .getMany(),
-        manager
-          .createQueryBuilder(TenantCurrency, 'tc')
-          .innerJoin(Currency, 'c', 'c.id = tc."currencyId"')
-          .select('c.id', 'id')
-          .addSelect('c.code', 'code')
-          .addSelect('c.name', 'name')
-          .addSelect('c.symbol', 'symbol')
-          .where('tc."tenantId" = :tenantId AND tc.enabled = true', {
-            tenantId: tenant.id,
-          })
-          .orderBy('c.code', 'ASC')
-          .getRawMany<{
-            id: string;
-            code: string;
-            name: string;
-            symbol: string;
-          }>(),
-      ]);
+      const [branches, suppliers, units, currencyRows, orders] =
+        await Promise.all([
+          manager.getRepository(Branch).find({
+            where: { tenantId: tenant.id, isActive: true },
+            order: { name: 'ASC' },
+          }),
+          manager.getRepository(Supplier).find({
+            where: { tenantId: tenant.id, isActive: true },
+            order: { normalizedName: 'ASC' },
+            take: 250,
+          }),
+          manager
+            .createQueryBuilder(UnitOfMeasure, 'u')
+            .where('(u."tenantId" IS NULL OR u."tenantId" = :tenantId)', {
+              tenantId: tenant.id,
+            })
+            .andWhere('u."isActive" = true')
+            .orderBy('u.name', 'ASC')
+            .getMany(),
+          manager
+            .createQueryBuilder(TenantCurrency, 'tc')
+            .innerJoin(Currency, 'c', 'c.id = tc."currencyId"')
+            .select('c.id', 'id')
+            .addSelect('c.code', 'code')
+            .addSelect('c.name', 'name')
+            .addSelect('c.symbol', 'symbol')
+            .where('tc."tenantId" = :tenantId AND tc.enabled = true', {
+              tenantId: tenant.id,
+            })
+            .orderBy('c.code', 'ASC')
+            .getRawMany<{
+              id: string;
+              code: string;
+              name: string;
+              symbol: string;
+            }>(),
+          manager
+            .createQueryBuilder(Order, 'o')
+            .innerJoin(
+              Client,
+              'cl',
+              'cl.id = o."clientId" AND cl."tenantId" = o."tenantId"',
+            )
+            .select('o.id', 'id')
+            .addSelect('o."orderNumber"', 'orderNumber')
+            .addSelect('cl."fullName"', 'clientName')
+            .where('o."tenantId" = :tenantId AND o.status <> :cancelled', {
+              tenantId: tenant.id,
+              cancelled: OrderStatus.CANCELLED,
+            })
+            .orderBy('o."orderDate"', 'DESC')
+            .addOrderBy('o."createdAt"', 'DESC')
+            .limit(200)
+            .getRawMany<{
+              id: string;
+              orderNumber: string;
+              clientName: string;
+            }>(),
+        ]);
 
       const baseCurrency =
         currencyRows.find((c) => c.id === tenant.baseCurrencyId) ?? null;
@@ -220,6 +245,7 @@ export class PurchasesService {
           tenant.defaultCurrencyId ?? currencyRows[0]?.id ?? null,
         baseCurrencyId: baseCurrency?.id ?? null,
         baseCurrencyCode: baseCurrency?.code ?? null,
+        orders,
       };
     });
   }

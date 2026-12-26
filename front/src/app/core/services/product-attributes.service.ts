@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const productAttributeTypes = {
   TEXT: 'Texto',
@@ -64,7 +65,7 @@ export type ValueMoveDirection = 'up' | 'down';
 export class ProductAttributesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/catalogs/product-attributes';
+  private readonly url = `${environment.apiUrl}/tenants/active/catalogs/product-attributes`;
 
   list() {
     return firstValueFrom(this.http.get<ProductAttribute[]>(this.url, this.options()));

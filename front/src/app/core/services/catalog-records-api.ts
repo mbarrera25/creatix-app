@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export interface CatalogRecordFields {
   name: string;
@@ -35,7 +36,7 @@ export class CatalogRecordsApi<Record extends CatalogRecord = CatalogRecord> {
   protected readonly url: string;
 
   constructor(catalog: string) {
-    this.url = 'http://localhost:3000/api/tenants/active/catalogs/' + catalog;
+    this.url = `${environment.apiUrl}/tenants/active/catalogs/${catalog}`;
   }
 
   list({ status, type, ...pagination }: CatalogRecordQuery) {

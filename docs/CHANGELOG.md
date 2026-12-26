@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-26 · Centralización de `environment` en frontend
+
+- Se crean `front/src/environments/environment.ts` y `front/src/environments/environment.development.ts` con `apiUrl: 'http://localhost:3000/api'` y se configura `fileReplacements` en `front/angular.json` para desarrollo.
+- Se reemplazan todas las URLs base de API en los 23 archivos de servicios de `front/src/app/core/services/` (incluyendo `CatalogRecordsApi` y `OrderCostsService`) y en `AuditComponent` y `BranchesComponent` para leer `environment.apiUrl`.
+
+## 2026-12-26 · Sprint 6 · Ola 6 (CRX-077)
+
+- Se implementa la **Ola 6** de Compras, gastos y costos ([CRX-077](sprints/sprint-06/CRX-077.md) / `CREAT-66`):
+  - Backend: endpoint `GET /api/tenants/active/purchases/dashboard` (`PurchasingDashboardService`) con indicadores separados por moneda en `BigInt`, serie semanal normalizada con snapshots históricos, `upcomingPayables` y `recentPurchases`; además `orders` en `GET /api/tenants/active/purchases/form-options`.
+  - Frontend: nueva pantalla **Resumen** en `/compras/resumen` (`PurchasingDashboardComponent`, habilitando la pestaña Resumen y ruta por defecto de `/compras`) y sección **Más filtros** (Moneda, Recepción, Pedido asociado y Fechas) en `/compras/listado`.
+  - Pruebas E2E integrales en `back/test/purchasing-wave-6.e2e-spec.ts` y regresión completa de Compras, Comercial e Inventario (`18/18` suites, `38/38` pruebas).
+
+## 2026-12-26 · Ajuste transversal de tablas en frontend
+
+## 2026-12-26 · Ajuste transversal de tablas en frontend
+
+- Se actualiza `CxTable` (`libs/components/src/lib/table/cx-table.ts`) y `front/src/styles.scss` para que todas las tablas ocupen el `100%` del ancho disponible y mantengan una altura vertical fija (`--cx-table-height: 420px`) con scroll interno y encabezados `sticky`.
+- Se completan los estilos de tabla en `/compras/gastos` (`expenses.component.scss`) y `/compras/cuentas-por-pagar` (`payables.component.scss`), y se aplica el mismo comportamiento en `order-costs-panel.component.scss` y `roles-permissions.component.ts`.
+
 ## 2026-12-19 · Sprint 6 · Ola 5 (CRX-075)
 
 - Se implementa la **Ola 5** de Compras, gastos y costos ([ADR-0027](decisions/ADR-0027-rentabilidad-individual-por-pedido.md)):

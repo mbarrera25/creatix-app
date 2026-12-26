@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CxCard } from '@creatix/components';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { environment } from '../../../environments/environment';
 
 interface Branch { id:string; name:string; address:string|null; phone:string|null; isActive:boolean }
 
@@ -24,7 +25,7 @@ export class BranchesComponent implements OnInit {
   readonly form=this.fb.nonNullable.group({name:['',[Validators.required,Validators.maxLength(150)]],address:['',Validators.maxLength(300)],phone:['',Validators.maxLength(30)]});
   private headers(){const token=this.auth.getAccessToken();return token?new HttpHeaders({Authorization:`Bearer ${token}`}):undefined}
   async ngOnInit(){await this.reload()}
-  async reload(){this.branches.set(await firstValueFrom(this.http.get<Branch[]>('http://localhost:3000/api/tenants/active/branches',{headers:this.headers()})))}
-  async create(){if(this.form.invalid)return;await firstValueFrom(this.http.post<Branch>('http://localhost:3000/api/tenants/active/branches',this.form.getRawValue(),{headers:this.headers()}));this.form.reset({name:'',address:'',phone:''});await this.reload()}
-  async deactivate(branch:Branch){await firstValueFrom(this.http.patch(`http://localhost:3000/api/tenants/active/branches/${branch.id}/deactivate`,{}, {headers:this.headers()}));await this.reload()}
+  async reload(){this.branches.set(await firstValueFrom(this.http.get<Branch[]>(`${environment.apiUrl}/tenants/active/branches`,{headers:this.headers()})))}
+  async create(){if(this.form.invalid)return;await firstValueFrom(this.http.post<Branch>(`${environment.apiUrl}/tenants/active/branches`,this.form.getRawValue(),{headers:this.headers()}));this.form.reset({name:'',address:'',phone:''});await this.reload()}
+  async deactivate(branch:Branch){await firstValueFrom(this.http.patch(`${environment.apiUrl}/tenants/active/branches/${branch.id}/deactivate`,{}, {headers:this.headers()}));await this.reload()}
 }

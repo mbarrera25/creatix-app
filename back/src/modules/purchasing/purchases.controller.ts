@@ -32,9 +32,11 @@ import {
   CreatePurchaseDto,
   PurchaseCatalogQueryDto,
   PurchaseListQueryDto,
+  PurchasingDashboardQueryDto,
   ResolvePurchaseRateQueryDto,
   UpdatePurchaseDto,
 } from './purchase.dto';
+import { PurchasingDashboardService } from './purchasing-dashboard.service';
 import { PurchasesService } from './purchases.service';
 
 interface AuthenticatedRequest {
@@ -49,9 +51,18 @@ interface AuthenticatedRequest {
 export class PurchasesController {
   constructor(
     private readonly service: PurchasesService,
+    private readonly dashboard: PurchasingDashboardService,
     private readonly operations: PurchaseOperationsService,
     private readonly payments: PurchasePaymentsService,
   ) {}
+
+  @Get('dashboard')
+  getDashboard(
+    @Request() req: AuthenticatedRequest,
+    @Query() query: PurchasingDashboardQueryDto,
+  ) {
+    return this.dashboard.getDashboard(req.user.id, req.user.tenantId, query);
+  }
 
   @Get('form-options')
   getFormOptions(@Request() req: AuthenticatedRequest) {

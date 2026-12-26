@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 interface AuthResult {
   accessToken: string;
@@ -18,13 +19,15 @@ export class AuthService {
   readonly tenant = signal<AuthResult['tenant']>(this.restoreTenant());
   private refreshInFlight: Promise<string | null> | null = null;
 
+  private readonly apiUrl = environment.apiUrl;
+
   isAuthenticated() {
     return !!localStorage.getItem('creatix_session');
   }
 
   async login(email: string, password: string) {
     try {
-      const result = await firstValueFrom(this.http.post<AuthResult>('http://localhost:3000/api/auth/login', {
+      const result = await firstValueFrom(this.http.post<AuthResult>(`${this.apiUrl}/auth/login`, {
         email,
         password,
       }));
@@ -86,7 +89,7 @@ export class AuthService {
     if (!refreshToken) return Promise.resolve(null);
 
     this.refreshInFlight = firstValueFrom(
-      this.http.post<AuthResult>('http://localhost:3000/api/auth/refresh', { refreshToken }),
+      this.http.post<AuthResult>(`${this.apiUrl}/auth/refresh`, { refreshToken }),
     )
       .then((result) => {
         this.save(result);
@@ -103,7 +106,7 @@ export class AuthService {
   }
 
   async switchTenant(tenantId: string) {
-    const result = await firstValueFrom(this.http.post<AuthResult>('http://localhost:3000/api/auth/switch-tenant', { tenantId }, {
+    const result = await firstValueFrom(this.http.post<AuthResult>(`${this.apiUrl}/auth/switch-tenant`, { tenantId }, {
       headers: { Authorization: `Bearer ${this.getAccessToken()}` },
     }));
     this.save(result);
@@ -111,7 +114,7 @@ export class AuthService {
 
   async updateProfile(dto: { firstName?: string; lastName?: string; password?: string }) {
     const result = await firstValueFrom(this.http.patch<{ id: string; email: string; firstName: string; lastName: string | null }>(
-      'http://localhost:3000/api/auth/profile',
+      `${this.apiUrl}/auth/profile`,
       dto,
       { headers: { Authorization: `Bearer ${this.getAccessToken()}` } },
     ));

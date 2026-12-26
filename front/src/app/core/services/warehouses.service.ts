@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const warehousesRoute = '/configuracion/inventario/almacenes';
 
@@ -67,9 +68,8 @@ export interface WarehousePayload {
 export class WarehousesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/warehouses';
-  private readonly branchesUrl =
-    'http://localhost:3000/api/tenants/active/branches';
+  private readonly url = `${environment.apiUrl}/tenants/active/warehouses`;
+  private readonly branchesUrl = `${environment.apiUrl}/tenants/active/branches`;
 
   list({ status, type, branchId, ...pagination }: WarehouseQuery) {
     return firstValueFrom(

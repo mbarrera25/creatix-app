@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 import { WarehouseType } from './warehouses.service';
 
 export const inventoryBalancesRoute = '/inventario/modelo-saldos';
@@ -66,8 +67,7 @@ export interface InventoryBalancePage extends CatalogPage<InventoryBalanceRow> {
 export class InventoryBalancesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url =
-    'http://localhost:3000/api/tenants/active/inventory/balances';
+  private readonly url = `${environment.apiUrl}/tenants/active/inventory/balances`;
 
   list({
     warehouseId,

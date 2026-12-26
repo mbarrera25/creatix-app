@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { PurchaseActor } from './purchases.service';
+import { environment } from '../../../environments/environment';
 
 export type OrderCostOriginType =
   | 'PURCHASE_ALLOCATION'
@@ -305,7 +306,7 @@ export class OrderCostsService {
   }
 
   private base(orderId: string): string {
-    return `/api/tenants/active/orders/${orderId}/costs`;
+    return `${environment.apiUrl}/tenants/active/orders/${orderId}/costs`;
   }
 
   getWorkspace(

@@ -1,5 +1,39 @@
 # Contexto de la última sesión
 
+## 2026-12-26 · Centralización de `environment` en frontend
+
+Se creó la configuración de entornos en Angular (`front/src/environments/`) y se reemplazaron todas las URLs hardcodeadas en los servicios y componentes del frontend para consumir `environment.apiUrl`:
+
+- **Configuración (`front/src/environments/` y `front/angular.json`):**
+  - `front/src/environments/environment.ts` (`production: true`, `apiUrl: 'http://localhost:3000/api'`) y `front/src/environments/environment.development.ts` (`production: false`, `apiUrl: 'http://localhost:3000/api'`).
+  - `fileReplacements` configurado en `front/angular.json` bajo `configurations.development`.
+- **Servicios y componentes actualizados (25 archivos):**
+  - Todos los servicios en `front/src/app/core/services/` (`AuthService`, `CampaignsService`, `CatalogRecordsApi` —que cubre Productos, Variantes, Componentes, Configuración, Identificadores, Imágenes, Ubicaciones, Técnicas, Modalidades de entrega, Canales de venta y Motivos—, `CatalogTemplatesApi`, `ClientsService`, `CurrenciesService`, `ExchangeRatesApi`, `ExpensesPayablesService`, `InventoryBalancesService`, `InventoryMovementsService`, `InventoryOperationsService`, `OrderCostsService` —alineado de `/api/...` a `${environment.apiUrl}/...`—, `OrdersService`, `ProductAttributesService`, `ProductCategoriesService`, `ProductColorsService`, `PurchasesService`, `SuppliersService`, `TenantUsersService`, `TenantService`, `UnitsOfMeasureService`, `WarehouseLocationsService`, `WarehousesService`).
+  - Componentes con llamadas HTTP directas: `AuditComponent` (`front/src/app/features/audit/audit.component.ts`) y `BranchesComponent` (`front/src/app/features/branches/branches.component.ts`).
+- **Verificación:** `npx tsc -p tsconfig.app.json --noEmit` en `front/` (exit code 0), build de producción en imagen Docker `creatix-front` (`ng build`, exit code 0 con las advertencias de budget de estilos existentes), `creatix-front-1` recreado en red `creatix_default` y `creatix-back-1` reiniciado conservando `creatix-postgres-1` (usando comandos `docker` directos porque `docker compose` reportó un carácter `/` inesperado en la línea 8 de `.env`), `http://localhost:3000/api/health` devolviendo `ok` y `http://localhost:4200/` devolviendo HTTP 200.
+
+## 2026-12-26 · Sprint 6 · Ola 6 (CREAT-66 / CRX-077) — Dashboard e integración
+
+Se implementó la **Ola 6** del Sprint 6 (cierre de Compras, gastos y costos) directamente en `main` (sin cambiar el estado en Jira de `CREAT-66` conforme a la regla de no transicionar sin autorización). [CRX-077](sprints/sprint-06/CRX-077.md).
+
+- **Backend (`PurchasingDashboardService`, `PurchasesController`, `PurchasesService`):**
+  - `GET /api/tenants/active/purchases/dashboard`: agrega en `BigInt` compras confirmadas, gastos vigentes, pagos realizados y cuentas por pagar abiertas **separados por moneda**, soporta filtros `branchId`, `currencyId`, `analysisCurrencyId` y `dateFrom`/`dateTo`, calcula serie semanal (`weeklySeries`) usando snapshots históricos congelados (flag `hasIncompleteConversions` si falta tasa histórica), y devuelve `upcomingPayables` y `recentPurchases`.
+  - `GET /api/tenants/active/purchases/form-options`: incluye `orders` (pedidos activos no cancelados) para alimentar el filtro por pedido asociado en `/compras/listado`.
+- **Frontend (`/compras/resumen` y `/compras/listado`):**
+  - `PurchasingDashboardComponent` en `/compras/resumen` (ruta predeterminada de `/compras`) y pestaña **Resumen** habilitada en `PurchasingNavComponent`: selectores de período, sucursal y moneda de análisis (colapsables en móvil 390 px), accesos rápidos (incluyendo alta rápida de proveedor en drawer), 4 KPIs y desglose por moneda, gráfica semanal Compras vs. gastos, próximos pagos pendientes y compras recientes.
+  - `PurchasesComponent` (`/compras/listado`): sección **Más filtros** con filtros de servidor por Moneda, Estado de recepción, Pedido asociado (`orderId`) y Fecha desde / hasta.
+- **Verificación:** `nest build`, ESLint (0 errores), `ng build` (en Docker), **11/11 suites unitarias (43/43 pruebas)**, `purchasing-wave-6.e2e-spec.ts` (**2/2 pruebas**) y batería de regresión E2E de Compras + Comercial + Inventario (**18/18 suites, 38/38 pruebas** en PostgreSQL 17).
+
+## 2026-12-26 · Ajuste transversal de tablas en frontend (`CxTable` y estilos globales)
+
+Se estandarizó el comportamiento visual de todas las tablas de la aplicación para que ocupen el `100%` del ancho disponible y mantengan una altura vertical fija con desplazamiento interno y encabezados fijos:
+
+- **`libs/components/src/lib/table/cx-table.ts` (`CxTable`):** `:host` en `display: block; width: 100%; min-width: 0` y contenedor `.scroll` con `height: var(--cx-table-height, 420px); overflow: auto; border-bottom: 1px solid #eef0f5`.
+- **`front/src/styles.scss`:** reglas globales para `cx-table table` (`width: 100%`, `border-collapse: collapse`) y encabezados fijos (`position: sticky; top: 0; z-index: 2`) junto con estilos base de celdas y hover.
+- **`expenses.component.scss` y `payables.component.scss`:** estilos completos de tabla (ancho completo, encabezados, bordes de filas y hover) que faltaban en `/compras/gastos` y `/compras/cuentas-por-pagar`.
+- **`order-costs-panel.component.scss` y `roles-permissions.component.ts`:** alineación de `.desktop-table-wrap` y `.table-wrap` con la altura fija `var(--cx-table-height, 420px)` y encabezados `sticky`.
+- **Verificación:** imagen `front` reconstruida y recreada en Docker Compose (`ng build` producción exit code 0), `back` reiniciado conservando `postgres`, HTTP 200 en `/compras/gastos` y `/api/health`.
+
 ## 2026-12-19 · Sprint 6 · Ola 5 (CREAT-64)
 
 Se implementó la **Ola 5** del Sprint 6 (Rentabilidad individual por pedido) directamente en `main`, actualizando `CREAT-64` en Jira a `en revision`. [ADR-0027](decisions/ADR-0027-rentabilidad-individual-por-pedido.md).

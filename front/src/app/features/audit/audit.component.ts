@@ -4,6 +4,7 @@ import { CxCard } from '@creatix/components';
 import { DatePipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { environment } from '../../../environments/environment';
 
 interface Audit {id:string;action:string;entityType:string|null;entityId:string|null;createdAt:string}
 @Component({
@@ -16,5 +17,5 @@ interface Audit {id:string;action:string;entityType:string|null;entityId:string|
 export class AuditComponent implements OnInit {
   private readonly http=inject(HttpClient); private readonly auth=inject(AuthService); readonly items=signal<Audit[]>([]);
   ngOnInit(){void this.reload()}
-  async reload(){const token=this.auth.getAccessToken();const headers=token?new HttpHeaders({Authorization:`Bearer ${token}`}):undefined;this.items.set(await firstValueFrom(this.http.get<Audit[]>('http://localhost:3000/api/tenants/active/audit',{headers})));}
+  async reload(){const token=this.auth.getAccessToken();const headers=token?new HttpHeaders({Authorization:`Bearer ${token}`}):undefined;this.items.set(await firstValueFrom(this.http.get<Audit[]>(`${environment.apiUrl}/tenants/active/audit`,{headers})));}
 }

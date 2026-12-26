@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
 import { Warehouse, WarehousePage } from './warehouses.service';
+import { environment } from '../../../environments/environment';
 
 export const warehouseLocationsRoute = '/configuracion/inventario/ubicaciones';
 
@@ -63,10 +64,8 @@ export interface UpdateWarehouseLocationPayload {
 export class WarehouseLocationsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url =
-    'http://localhost:3000/api/tenants/active/warehouse-locations';
-  private readonly warehousesUrl =
-    'http://localhost:3000/api/tenants/active/warehouses';
+  private readonly url = `${environment.apiUrl}/tenants/active/warehouse-locations`;
+  private readonly warehousesUrl = `${environment.apiUrl}/tenants/active/warehouses`;
 
   list({ status, warehouseId, ...pagination }: WarehouseLocationQuery) {
     return firstValueFrom(

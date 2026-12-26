@@ -1,0 +1,402 @@
+<section class="purchasing-dashboard-page">
+  <cx-breadcrumb [items]="breadcrumbs" />
+  <app-purchasing-nav section="overview" />
+
+  <cx-page-header
+    class="stack-on-mobile"
+    title="Compras y gastos"
+    description="Control de abastecimiento, gastos operativos y cuentas por pagar separados por moneda."
+  >
+    @if (data(); as d) {
+      <div class="desktop-filters">
+        <select
+          #periodSel
+          aria-label="Período"
+          [value]="period()"
+          (change)="onPeriodChange(periodSel.value)"
+        >
+          <option value="month">Este mes</option>
+          <option value="prev_month">Mes anterior</option>
+          <option value="30d">Últimos 30 días</option>
+          <option value="90d">Últimos 90 días</option>
+          <option value="all">Todo el historial</option>
+        </select>
+
+        <select
+          #branchSel
+          aria-label="Sucursal"
+          [value]="branchId()"
+          (change)="onBranchChange(branchSel.value)"
+        >
+          <option value="">Todas las sucursales</option>
+          @for (b of d.filterOptions.branches; track b.id) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+        </select>
+
+        <select
+          #currencySel
+          class="analysis-select"
+          aria-label="Moneda de análisis"
+          [value]="analysisCurrencyId()"
+          (change)="onAnalysisCurrencyChange(currencySel.value)"
+        >
+          @for (c of d.filterOptions.currencies; track c.id) {
+            <option [value]="c.id">Moneda análisis: {{ c.code }} ({{ c.symbol }})</option>
+          }
+        </select>
+      </div>
+    }
+  </cx-page-header>
+
+  @if (data(); as d) {
+    <details class="mobile-filters">
+      <summary>
+        Filtros: {{ periodLabel() }} · {{ d.analysisCurrency?.code || 'Moneda' }}
+      </summary>
+      <div class="mobile-filters-body">
+        <select
+          #mobPeriod
+          aria-label="Período móvil"
+          [value]="period()"
+          (change)="onPeriodChange(mobPeriod.value)"
+        >
+          <option value="month">Este mes</option>
+          <option value="prev_month">Mes anterior</option>
+          <option value="30d">Últimos 30 días</option>
+          <option value="90d">Últimos 90 días</option>
+          <option value="all">Todo el historial</option>
+        </select>
+        <select
+          #mobBranch
+          aria-label="Sucursal móvil"
+          [value]="branchId()"
+          (change)="onBranchChange(mobBranch.value)"
+        >
+          <option value="">Todas las sucursales</option>
+          @for (b of d.filterOptions.branches; track b.id) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+        </select>
+        <select
+          #mobCur
+          aria-label="Moneda móvil"
+          [value]="analysisCurrencyId()"
+          (change)="onAnalysisCurrencyChange(mobCur.value)"
+        >
+          @for (c of d.filterOptions.currencies; track c.id) {
+            <option [value]="c.id">Moneda: {{ c.code }} ({{ c.symbol }})</option>
+          }
+        </select>
+      </div>
+    </details>
+  }
+
+  @if (forbidden()) {
+    <cx-card>
+      <cx-empty-state
+        title="Sin permiso para consultar compras y gastos"
+        description="Solicita permiso de visualización operativa (OPERATIONS_VIEW) al administrador de tu empresa."
+      />
+    </cx-card>
+  } @else if (error()) {
+    <cx-card>
+      <div class="card-pad">
+        <cx-empty-state title="No se pudo cargar el dashboard" [description]="error()" />
+        <div class="center-actions">
+          <cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button>
+        </div>
+      </div>
+    </cx-card>
+  } @else if (loading() && !data()) {
+    <cx-card>
+      <div class="card-pad">
+        <p class="subtext" role="status">Cargando resumen de compras y gastos…</p>
+      </div>
+    </cx-card>
+  } @else if (data(); as d) {
+    <section class="quick-actions" aria-label="Accesos rápidos">
+      <div class="quick-buttons">
+        @if (d.canManage) {
+          <a class="primary-cta" [routerLink]="newPurchasePath">＋ Nueva compra</a>
+          <cx-button variant="secondary" (click)="supplierDrawerOpen.set(true)">
+            ＋ Nuevo proveedor
+          </cx-button>
+        }
+        <a class="secondary-cta" [routerLink]="expensesPath">Registrar gasto</a>
+        <a class="secondary-cta" [routerLink]="payablesPath">Registrar pago</a>
+      </div>
+      <span class="subtext">
+        Sin mezcla directa de monedas · Valores expresados por moneda original o tasa histórica.
+      </span>
+    </section>
+
+    <section class="kpi-grid" aria-label="Indicadores de compras y gastos">
+      <cx-stat-card class="uniform" label="Compras confirmadas" [value]="purchasesKpiValue()" tone="primary">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+          <path d="M3 6h18" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card class="uniform" label="Gastos vigentes" [value]="expensesKpiValue()">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card class="uniform" label="Pagos realizados" [value]="paymentsKpiValue()" tone="success">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m5 12 4 4L19 6" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card class="uniform" label="Cuentas por pagar" [value]="payablesKpiValue()" tone="warning">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 6v6l4 2" />
+        </svg>
+      </cx-stat-card>
+    </section>
+
+    @if (
+      d.purchasesByCurrency.length > 1 ||
+      d.expensesByCurrency.length > 1 ||
+      d.paymentsByCurrency.length > 1 ||
+      d.pendingPayablesByCurrency.length > 1
+    ) {
+      <cx-card>
+        <div class="card-pad currency-breakdown">
+          <div>
+            <strong>Desglose separado por moneda</strong>
+            <span class="subtext">Totales exactos por moneda sin conversión cruzada automática</span>
+          </div>
+          <div class="breakdown-cols">
+            <div>
+              <span class="label">Compras</span>
+              @for (item of d.purchasesByCurrency; track item.currencyCode) {
+                <div class="mono cur-line">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }} ({{ item.count }})</div>
+              }
+            </div>
+            <div>
+              <span class="label">Gastos</span>
+              @for (item of d.expensesByCurrency; track item.currencyCode) {
+                <div class="mono cur-line">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }} ({{ item.count }})</div>
+              }
+            </div>
+            <div>
+              <span class="label">Pagos</span>
+              @for (item of d.paymentsByCurrency; track item.currencyCode) {
+                <div class="mono cur-line">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }} ({{ item.count }})</div>
+              }
+            </div>
+            <div>
+              <span class="label">Por pagar</span>
+              @for (item of d.pendingPayablesByCurrency; track item.currencyCode) {
+                <div class="mono cur-line warn-text">{{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }} ({{ item.count }})</div>
+              }
+            </div>
+          </div>
+        </div>
+      </cx-card>
+    }
+
+    <div class="analytics-grid">
+      <cx-card class="chart-card">
+        <div class="card-pad">
+          <header class="panel-head">
+            <div>
+              <h2>Compras vs. gastos por semana</h2>
+              <p class="subtext">
+                Serie expresada en moneda de análisis:
+                <strong class="mono">{{ d.weeklySeries.analysisCurrencyCode || 'N/D' }}</strong>
+              </p>
+            </div>
+            <div class="legend">
+              <span><i class="dot purchases"></i>Compras</span>
+              <span><i class="dot expenses"></i>Gastos</span>
+            </div>
+          </header>
+
+          @if (d.weeklySeries.hasIncompleteConversions) {
+            <p class="warn-banner">
+              {{ d.weeklySeries.incompleteConversionCount }} registro(s) en otra moneda no tienen tasa histórica convertible hacia {{ d.weeklySeries.analysisCurrencyCode }} y se excluyen del gráfico (visibles en el desglose por moneda).
+            </p>
+          }
+
+          <div class="bar-chart" role="img" aria-label="Comparativa semanal de compras y gastos">
+            @for (pt of d.weeklySeries.points; track pt.label) {
+              <div class="bar-group">
+                <div class="bars-pair">
+                  <div
+                    class="bar purchases"
+                    [style.height]="barHeight(pt.purchasesAmount)"
+                    [title]="'Compras ' + pt.label + ': ' + formatMoney(pt.purchasesAmount) + ' ' + (d.weeklySeries.analysisCurrencyCode || '')"
+                  ></div>
+                  <div
+                    class="bar expenses"
+                    [style.height]="barHeight(pt.expensesAmount)"
+                    [title]="'Gastos ' + pt.label + ': ' + formatMoney(pt.expensesAmount) + ' ' + (d.weeklySeries.analysisCurrencyCode || '')"
+                  ></div>
+                </div>
+                <span class="mono bar-label">{{ pt.label }}</span>
+                <span class="mono bar-sub">
+                  {{ formatMoney(pt.purchasesAmount) }} / {{ formatMoney(pt.expensesAmount) }}
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      </cx-card>
+
+      <cx-card class="payables-card">
+        <div class="card-pad">
+          <header class="panel-head">
+            <div>
+              <h2>Próximos pagos pendientes</h2>
+              <p class="subtext">Saldos abiertos en moneda original</p>
+            </div>
+            <a class="entity-link" [routerLink]="payablesPath">Ver todos →</a>
+          </header>
+
+          @if (d.upcomingPayables.length === 0) {
+            <cx-empty-state
+              title="Sin saldos pendientes"
+              description="No hay compras confirmadas con saldo por pagar."
+            />
+          } @else {
+            <ul class="payables-list">
+              @for (item of d.upcomingPayables; track item.purchaseId) {
+                <li>
+                  <div class="pay-left">
+                    <a class="entity-link mono" [routerLink]="['/compras', item.purchaseId]">
+                      #{{ item.purchaseNumber }}
+                    </a>
+                    <a class="supplier-link" [routerLink]="[suppliersPath, item.supplierId]">
+                      {{ item.supplierName }}
+                    </a>
+                    <span class="subtext mono">{{ formatDate(item.purchaseDate) }}</span>
+                  </div>
+                  <strong class="mono warn-text">
+                    {{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }}
+                  </strong>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </cx-card>
+    </div>
+
+    <cx-card>
+      <div class="card-pad">
+        <header class="panel-head">
+          <div>
+            <h2>Compras recientes</h2>
+            <p class="subtext">Últimas adquisiciones registradas en el período seleccionado</p>
+          </div>
+          <a class="entity-link" [routerLink]="purchasesPath">Ir al listado de compras →</a>
+        </header>
+
+        @if (d.recentPurchases.length === 0) {
+          <cx-empty-state
+            title="Sin compras en este período"
+            description="Cambia el período o registra una nueva compra para ver el detalle operativo."
+          />
+        } @else {
+          <div class="desktop-table">
+            <cx-table>
+              <table aria-label="Compras recientes">
+                <thead>
+                  <tr>
+                    <th scope="col">Compra</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Proveedor</th>
+                    <th scope="col">Destino</th>
+                    <th scope="col" class="num">Total</th>
+                    <th scope="col">Estados</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of d.recentPurchases; track item.id) {
+                    <tr>
+                      <td class="mono">
+                        <a class="entity-link" [routerLink]="['/compras', item.id]">
+                          #{{ item.purchaseNumber }}
+                        </a>
+                      </td>
+                      <td class="mono">{{ formatDate(item.purchaseDate) }}</td>
+                      <td>
+                        <a class="supplier-link" [routerLink]="[suppliersPath, item.supplierId]">
+                          {{ item.supplierName }}
+                        </a>
+                      </td>
+                      <td class="subtext">{{ destinationsSummary(item) }}</td>
+                      <td class="num mono">
+                        <strong>{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+                        @if (item.status === 'CONFIRMED' && +item.balanceAmount > 0) {
+                          <div class="subtext warn-text">Saldo: {{ formatMoney(item.balanceAmount) }}</div>
+                        }
+                      </td>
+                      <td>
+                        <div class="badges-stack">
+                          <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                          @if (item.status === 'CONFIRMED') {
+                            <cx-badge [tone]="receptionTone(item.receptionStatus)">
+                              {{ receptionLabel(item.receptionStatus) }}
+                            </cx-badge>
+                            <cx-badge [tone]="paymentTone(item.paymentStatus)">
+                              {{ paymentLabel(item.paymentStatus) }}
+                            </cx-badge>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          </div>
+
+          <section class="mobile-cards" aria-label="Compras recientes móvil">
+            @for (item of d.recentPurchases; track item.id) {
+              <article class="mob-card">
+                <div class="mob-top">
+                  <a class="entity-link mono" [routerLink]="['/compras', item.id]">
+                    #{{ item.purchaseNumber }}
+                  </a>
+                  <strong class="mono">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+                </div>
+                <a class="supplier-link" [routerLink]="[suppliersPath, item.supplierId]">
+                  {{ item.supplierName }}
+                </a>
+                <span class="subtext">{{ destinationsSummary(item) }} · {{ formatDate(item.purchaseDate) }}</span>
+                <div class="badges-stack">
+                  <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                  @if (item.status === 'CONFIRMED') {
+                    <cx-badge [tone]="receptionTone(item.receptionStatus)">
+                      {{ receptionLabel(item.receptionStatus) }}
+                    </cx-badge>
+                    <cx-badge [tone]="paymentTone(item.paymentStatus)">
+                      {{ paymentLabel(item.paymentStatus) }}
+                    </cx-badge>
+                  }
+                </div>
+              </article>
+            }
+          </section>
+        }
+      </div>
+    </cx-card>
+  }
+</section>
+
+<app-supplier-form-drawer
+  [open]="supplierDrawerOpen()"
+  (closed)="supplierDrawerOpen.set(false)"
+  (saved)="onSupplierSaved($event)"
+/>
+
+<div class="toast" [class.visible]="!!feedback()" role="status" aria-live="polite">
+  {{ feedback() }}
+</div>

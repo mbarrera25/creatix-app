@@ -96,6 +96,7 @@ export class PurchasesComponent implements OnInit, OnDestroy {
   readonly query = signal<Required<Pick<PurchaseListQuery, 'page' | 'pageSize' | 'search' | 'status' | 'receptionStatus' | 'paymentStatus' | 'destination' | 'sort'>> & {
     supplierId: string;
     currencyId: string;
+    orderId: string;
     dateFrom: string;
     dateTo: string;
   }>({
@@ -104,6 +105,7 @@ export class PurchasesComponent implements OnInit, OnDestroy {
     search: '',
     supplierId: '',
     currencyId: '',
+    orderId: '',
     status: 'all',
     receptionStatus: 'all',
     paymentStatus: 'all',
@@ -113,6 +115,7 @@ export class PurchasesComponent implements OnInit, OnDestroy {
     sort: 'recent',
   });
 
+  readonly showAdvancedFilters = signal(false);
   readonly cancelTarget = signal<PurchaseSummary | null>(null);
   readonly cancelReason = signal('');
   readonly cancelError = signal('');
@@ -120,12 +123,24 @@ export class PurchasesComponent implements OnInit, OnDestroy {
   private searchTimer?: ReturnType<typeof setTimeout>;
   private feedbackTimer?: ReturnType<typeof setTimeout>;
 
+  readonly activeAdvancedCount = computed(() => {
+    const q = this.query();
+    return [
+      q.currencyId,
+      q.orderId,
+      q.receptionStatus !== 'all' ? q.receptionStatus : '',
+      q.dateFrom,
+      q.dateTo,
+    ].filter(Boolean).length;
+  });
+
   readonly hasFilters = computed(() => {
     const q = this.query();
     return Boolean(
       q.search.trim() ||
         q.supplierId ||
         q.currencyId ||
+        q.orderId ||
         q.status !== 'all' ||
         q.receptionStatus !== 'all' ||
         q.paymentStatus !== 'all' ||
@@ -145,8 +160,26 @@ export class PurchasesComponent implements OnInit, OnDestroy {
   ngOnInit() {
     const params = this.route.snapshot.queryParamMap;
     const supplierId = params.get('supplierId') ?? '';
-    if (supplierId) {
-      this.query.update((q) => ({ ...q, supplierId }));
+    const currencyId = params.get('currencyId') ?? '';
+    const orderId = params.get('orderId') ?? '';
+    const dateFrom = params.get('dateFrom') ?? '';
+    const dateTo = params.get('dateTo') ?? '';
+    const receptionStatus =
+      (params.get('receptionStatus') as 'all' | PurchaseReceptionStatus) ??
+      'all';
+    if (supplierId || currencyId || orderId || dateFrom || dateTo || receptionStatus !== 'all') {
+      this.query.update((q) => ({
+        ...q,
+        supplierId,
+        currencyId,
+        orderId,
+        dateFrom,
+        dateTo,
+        receptionStatus,
+      }));
+      if (currencyId || orderId || dateFrom || dateTo || receptionStatus !== 'all') {
+        this.showAdvancedFilters.set(true);
+      }
     }
     void this.loadOptions();
     void this.load();
@@ -178,6 +211,7 @@ export class PurchasesComponent implements OnInit, OnDestroy {
         search: q.search || undefined,
         supplierId: q.supplierId || undefined,
         currencyId: q.currencyId || undefined,
+        orderId: q.orderId || undefined,
         status: q.status,
         receptionStatus: q.receptionStatus,
         paymentStatus: q.paymentStatus,
@@ -204,6 +238,7 @@ export class PurchasesComponent implements OnInit, OnDestroy {
     patch: Partial<{
       supplierId: string;
       currencyId: string;
+      orderId: string;
       status: 'all' | PurchaseStatus;
       receptionStatus: 'all' | PurchaseReceptionStatus;
       paymentStatus: 'all' | PurchasePaymentStatus;
@@ -224,6 +259,7 @@ export class PurchasesComponent implements OnInit, OnDestroy {
       search: '',
       supplierId: '',
       currencyId: '',
+      orderId: '',
       status: 'all',
       receptionStatus: 'all',
       paymentStatus: 'all',

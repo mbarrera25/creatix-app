@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const purchasingBaseRoute = '/compras';
 export const suppliersRoute = '/compras/proveedores';
@@ -121,7 +122,7 @@ export interface SaveSupplierContactPayload {
 export class SuppliersService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/suppliers';
+  private readonly url = `${environment.apiUrl}/tenants/active/suppliers`;
 
   list(query: SupplierQuery) {
     return firstValueFrom(

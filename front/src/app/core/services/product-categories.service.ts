@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
+import { environment } from '../../../environments/environment';
 
 export type CategoryIcon = 'folder' | 'layers' | 'box' | 'tag';
 
@@ -23,7 +24,7 @@ export interface ProductCategory extends CategoryFields {
 export class ProductCategoriesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/catalogs/product-categories';
+  private readonly url = `${environment.apiUrl}/tenants/active/catalogs/product-categories`;
 
   list() {
     return firstValueFrom(this.http.get<ProductCategory[]>(this.url, this.options()));

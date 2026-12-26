@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
+import { environment } from '../../../environments/environment';
 
 export interface TenantDetails {
   tenant: {
@@ -26,12 +27,13 @@ export interface TenantDetails {
 export class TenantService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly apiUrl = environment.apiUrl;
 
   getActive(): Promise<TenantDetails> {
     const token = this.auth.getAccessToken();
     const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : undefined;
     return firstValueFrom(
-      this.http.get<TenantDetails>('http://localhost:3000/api/tenants/active', { headers }),
+      this.http.get<TenantDetails>(`${this.apiUrl}/tenants/active`, { headers }),
     );
   }
 
@@ -47,13 +49,13 @@ export class TenantService {
     const token = this.auth.getAccessToken();
     const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : undefined;
     return firstValueFrom(
-      this.http.patch<TenantDetails>('http://localhost:3000/api/tenants/active', dto, { headers }),
+      this.http.patch<TenantDetails>(`${this.apiUrl}/tenants/active`, dto, { headers }),
     );
   }
 
   list(): Promise<Array<{ id: string; name: string; slug: string }>> {
     const token = this.auth.getAccessToken();
     const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : undefined;
-    return firstValueFrom(this.http.get<Array<{ id: string; name: string; slug: string }>>('http://localhost:3000/api/tenants', { headers }));
+    return firstValueFrom(this.http.get<Array<{ id: string; name: string; slug: string }>>(`${this.apiUrl}/tenants`, { headers }));
   }
 }

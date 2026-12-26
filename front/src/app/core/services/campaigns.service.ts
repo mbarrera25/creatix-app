@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const campaignsRoute = '/campanas';
 
@@ -57,7 +58,7 @@ export interface CampaignPayload {
 export class CampaignsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/campaigns';
+  private readonly url = `${environment.apiUrl}/tenants/active/campaigns`;
 
   list({ status, selectableForOrder, ...pagination }: CampaignQuery) {
     return firstValueFrom(

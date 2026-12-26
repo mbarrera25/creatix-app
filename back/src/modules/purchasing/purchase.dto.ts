@@ -362,6 +362,11 @@ export interface PurchaseFormOptionsResponseDto {
   defaultCurrencyId: string | null;
   baseCurrencyId: string | null;
   baseCurrencyCode: string | null;
+  orders: {
+    id: string;
+    orderNumber: string;
+    clientName: string;
+  }[];
 }
 
 export interface ResolvedPurchaseRateDto {
@@ -479,5 +484,140 @@ export interface PurchasePageDto {
     cancelled: number;
     pendingReception: number;
     pendingPayment: number;
+  };
+}
+
+export class PurchasingDashboardQueryDto {
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  currencyId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  analysisCurrencyId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateFrom?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateTo?: string;
+}
+
+export interface PurchasingCurrencyPurchaseSummaryDto {
+  currencyCode: string;
+  count: number;
+  totalAmount: string;
+  paidAmount: string;
+  balanceAmount: string;
+}
+
+export interface PurchasingCurrencyExpenseSummaryDto {
+  currencyCode: string;
+  count: number;
+  totalAmount: string;
+  generalCount: number;
+  generalAmount: string;
+  orderCount: number;
+  orderAmount: string;
+}
+
+export interface PurchasingCurrencyPaymentSummaryDto {
+  currencyCode: string;
+  count: number;
+  totalAmount: string;
+}
+
+export interface PurchasingCurrencyPayableSummaryDto {
+  currencyCode: string;
+  count: number;
+  balanceAmount: string;
+}
+
+export interface PurchasingWeeklySeriesPointDto {
+  label: string;
+  dateFrom: string;
+  dateTo: string;
+  purchasesAmount: string;
+  expensesAmount: string;
+  incompleteCount: number;
+}
+
+export interface PurchasingDashboardUpcomingPayableDto {
+  purchaseId: string;
+  purchaseNumber: string;
+  supplierId: string;
+  supplierName: string;
+  purchaseDate: string;
+  currencyCode: string;
+  totalAmount: string;
+  paidAmount: string;
+  balanceAmount: string;
+  paymentStatus: PurchasePaymentStatus;
+}
+
+export interface PurchasingDashboardRecentPurchaseDto {
+  id: string;
+  purchaseNumber: string;
+  purchaseDate: string;
+  supplierId: string;
+  supplierName: string;
+  currencyCode: string;
+  totalAmount: string;
+  paidAmount: string;
+  balanceAmount: string;
+  status: PurchaseStatus;
+  receptionStatus: PurchaseReceptionStatus;
+  paymentStatus: PurchasePaymentStatus;
+  destinations: PurchaseDestination[];
+  associatedOrderNumbers: string[];
+}
+
+export interface PurchasingDashboardResponseDto {
+  tenantName: string;
+  canManage: boolean;
+  baseCurrencyCode: string | null;
+  analysisCurrency: {
+    id: string;
+    code: string;
+    name: string;
+    symbol: string;
+  } | null;
+  kpis: {
+    totalPurchasesCount: number;
+    confirmedPurchasesCount: number;
+    draftPurchasesCount: number;
+    pendingReceptionCount: number;
+    pendingPaymentCount: number;
+    expensesCount: number;
+    paymentsCount: number;
+  };
+  purchasesByCurrency: PurchasingCurrencyPurchaseSummaryDto[];
+  expensesByCurrency: PurchasingCurrencyExpenseSummaryDto[];
+  paymentsByCurrency: PurchasingCurrencyPaymentSummaryDto[];
+  pendingPayablesByCurrency: PurchasingCurrencyPayableSummaryDto[];
+  weeklySeries: {
+    analysisCurrencyCode: string | null;
+    hasIncompleteConversions: boolean;
+    incompleteConversionCount: number;
+    points: PurchasingWeeklySeriesPointDto[];
+  };
+  upcomingPayables: PurchasingDashboardUpcomingPayableDto[];
+  recentPurchases: PurchasingDashboardRecentPurchaseDto[];
+  filterOptions: {
+    branches: { id: string; name: string }[];
+    currencies: {
+      id: string;
+      code: string;
+      name: string;
+      symbol: string;
+      isBase: boolean;
+      isDefault: boolean;
+    }[];
   };
 }

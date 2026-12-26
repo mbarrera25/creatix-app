@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const exchangeRatesRoute = '/configuracion/catalogos/tasas-de-cambio';
 export const rateSources = {
@@ -113,7 +114,7 @@ interface SyncSettings {
 export class ExchangeRatesApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/catalogs/exchange-rates';
+  private readonly url = `${environment.apiUrl}/tenants/active/catalogs/exchange-rates`;
 
   list(query: RateQuery) {
     const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '')) as Record<string, string | number>;

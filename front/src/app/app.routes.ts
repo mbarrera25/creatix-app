@@ -26,7 +26,11 @@ import { clientsRoute } from './core/services/clients.service';
 import { campaignsRoute } from './core/services/campaigns.service';
 import { ordersRoute } from './core/services/orders.service';
 import { purchasingBaseRoute, suppliersRoute } from './core/services/suppliers.service';
-import { newPurchaseRoute, purchasesRoute } from './core/services/purchases.service';
+import {
+  newPurchaseRoute,
+  purchasesRoute,
+  purchasingOverviewRoute,
+} from './core/services/purchases.service';
 import { expensesRoute, payablesRoute } from './core/services/expenses-payables.service';
 
 export const routes: Routes = [
@@ -74,7 +78,8 @@ export const routes: Routes = [
       { path: clientsRoute.slice(1), loadComponent: () => import('./features/commercial/clients.component').then(m => m.ClientsComponent) },
       { path: `${clientsRoute.slice(1)}/:id`, loadComponent: () => import('./features/commercial/client-detail.component').then(m => m.ClientDetailComponent) },
       { path: campaignsRoute.slice(1), loadComponent: () => import('./features/commercial/campaigns.component').then(m => m.CampaignsComponent) },
-      { path: purchasingBaseRoute.slice(1), pathMatch: 'full', redirectTo: purchasesRoute.slice(1) },
+      { path: purchasingBaseRoute.slice(1), pathMatch: 'full', redirectTo: purchasingOverviewRoute.slice(1) },
+      { path: purchasingOverviewRoute.slice(1), loadComponent: () => import('./features/purchasing/purchasing-dashboard.component').then(m => m.PurchasingDashboardComponent) },
       { path: purchasesRoute.slice(1), loadComponent: () => import('./features/purchasing/purchases.component').then(m => m.PurchasesComponent) },
       { path: newPurchaseRoute.slice(1), loadComponent: () => import('./features/purchasing/purchase-editor.component').then(m => m.PurchaseEditorComponent) },
       { path: suppliersRoute.slice(1), loadComponent: () => import('./features/purchasing/suppliers.component').then(m => m.SuppliersComponent) },

@@ -3,7 +3,8 @@
 ## Estado general
 
 - El código, las pruebas y la documentación se versionan en `main`. [Repositorio de Creatix](https://github.com/mbarrera25/creatix-app).
-- Sprint actual: 6, Proveedores, compras, gastos y costos (Olas 1, 2, 3A, 3B, 4 y 5 en `IN_REVIEW`, Jira: `en revision`).
+- Sprint actual: 6, Proveedores, compras, gastos y costos (Olas 1, 2, 3A, 3B, 4 y 5 en `IN_REVIEW`, Jira: `en revision`; **Ola 6 implementada y verificada**, Jira `CREAT-66` pendiente de transición tras revisión).
+- Ola 6 Sprint 6 implementada ([CRX-077 · Listados, dashboard y validación integral de compras](sprints/sprint-06/CRX-077.md), `CREAT-66`): dashboard `/compras/resumen` + filtros avanzados en `/compras/listado` + batería E2E integral y regresión (`18/18` suites, `38/38` pruebas).
 - Ola 5 Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-075 · Rentabilidad individual por pedido](sprints/sprint-06/CRX-075.md) (`CREAT-64`) ([ADR-0027](decisions/ADR-0027-rentabilidad-individual-por-pedido.md)).
 - Ola 4 Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-073 · Costos directos por pedido](sprints/sprint-06/CRX-073.md) (`CREAT-62`) y [CRX-074 · Costos indirectos y estimados](sprints/sprint-06/CRX-074.md) (`CREAT-63`) ([ADR-0026](decisions/ADR-0026-costos-directos-indirectos-y-estimados-por-pedido.md)).
 - Ola 3B Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-072 · Registro de gastos empresariales](sprints/sprint-06/CRX-072.md) (`CREAT-61`) y [CRX-076 · Pagos y cuentas por pagar a proveedores](sprints/sprint-06/CRX-076.md) (`CREAT-65`) ([ADR-0025](decisions/ADR-0025-gastos-empresariales-y-cuentas-por-pagar.md)).
@@ -37,6 +38,8 @@
 
 ### Frontend
 
+- Configuración centralizada de entorno en `front/src/environments/environment.ts` y `front/src/environments/environment.development.ts` (`apiUrl: 'http://localhost:3000/api'`), con `fileReplacements` en `front/angular.json` y todos los servicios de `front/src/app/core/services/` más los llamados directos en `AuditComponent` y `BranchesComponent` apuntando a `environment.apiUrl`.
+- El componente compartido `cx-table` y los estilos globales de tablas aseguran ancho `100%`, altura vertical fija (`420px`) con scroll interno y encabezados `sticky` en todas las tablas de la aplicación, incluyendo `/compras/gastos`, `/compras/cuentas-por-pagar`, `/pedidos/:id` (Costos) y `/roles-permisos`.
 - El breadcrumb compartido muestra la ruta completa en escritorio y **Volver a [nivel padre]** en móvil. En las pestañas de la ficha, el nombre del producto abre General. [Sistema de diseño](DESIGN_SYSTEM.md#ruta-de-navegación).
 - Configuración → Catálogos → Productos abre `/productos` con listado, filtros de servidor, drawer de alta y edición y ficha General en pantalla completa.
 - La ficha de producto permite configurar atributos y valores, pares de ubicación y técnica y unidades alternativas. Las tres pestañas usan el mismo listado paginado y formulario lateral.

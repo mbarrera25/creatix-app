@@ -29,6 +29,7 @@ import {
   PurchaseLine,
 } from './purchase.entity';
 import { PurchasesController } from './purchases.controller';
+import { PurchasingDashboardService } from './purchasing-dashboard.service';
 import { PurchasesService } from './purchases.service';
 import { Supplier, SupplierContact } from './supplier.entity';
 import { SuppliersController } from './suppliers.controller';
@@ -66,6 +67,7 @@ import { SuppliersService } from './suppliers.service';
   providers: [
     SuppliersService,
     PurchasesService,
+    PurchasingDashboardService,
     PurchaseOperationsService,
     ExpensesService,
     PurchasePaymentsService,
@@ -74,6 +76,7 @@ import { SuppliersService } from './suppliers.service';
   exports: [
     SuppliersService,
     PurchasesService,
+    PurchasingDashboardService,
     PurchaseOperationsService,
     ExpensesService,
     PurchasePaymentsService,

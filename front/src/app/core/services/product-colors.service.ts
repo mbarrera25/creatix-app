@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const productColorTypes = { SOLID: 'Sólido', MULTICOLOR: 'Multicolor', PATTERN: 'Estampado' } as const;
 export type ProductColorType = keyof typeof productColorTypes;
@@ -40,7 +41,7 @@ export const productColorsRoute = '/configuracion/catalogos/productos/colores';
 export class ProductColorsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/catalogs/product-colors';
+  private readonly url = `${environment.apiUrl}/tenants/active/catalogs/product-colors`;
 
   list({ page, pageSize, search, type, status }: ProductColorQuery) {
     return firstValueFrom(this.http.get<ProductColorPage>(this.url, {

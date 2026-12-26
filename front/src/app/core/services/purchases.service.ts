@@ -3,11 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 import type {
   CreatePurchasePaymentPayload,
   PurchasePaymentRecord,
 } from './expenses-payables.service';
 
+export const purchasingOverviewRoute = '/compras/resumen';
 export const purchasesRoute = '/compras/listado';
 export const newPurchaseRoute = '/compras/nueva';
 
@@ -77,6 +79,11 @@ export interface PurchaseFormOptions {
   defaultCurrencyId: string | null;
   baseCurrencyId: string | null;
   baseCurrencyCode: string | null;
+  orders: {
+    id: string;
+    orderNumber: string;
+    clientName: string;
+  }[];
 }
 
 export interface ResolvedPurchaseRate {
@@ -280,6 +287,127 @@ export interface PurchasePage extends CatalogPage<PurchaseSummary> {
   };
 }
 
+export interface PurchasingDashboardQuery {
+  branchId?: string;
+  currencyId?: string;
+  analysisCurrencyId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface PurchasingCurrencyPurchaseSummary {
+  currencyCode: string;
+  count: number;
+  totalAmount: string;
+  paidAmount: string;
+  balanceAmount: string;
+}
+
+export interface PurchasingCurrencyExpenseSummary {
+  currencyCode: string;
+  count: number;
+  totalAmount: string;
+  generalCount: number;
+  generalAmount: string;
+  orderCount: number;
+  orderAmount: string;
+}
+
+export interface PurchasingCurrencyPaymentSummary {
+  currencyCode: string;
+  count: number;
+  totalAmount: string;
+}
+
+export interface PurchasingCurrencyPayableSummary {
+  currencyCode: string;
+  count: number;
+  balanceAmount: string;
+}
+
+export interface PurchasingWeeklySeriesPoint {
+  label: string;
+  dateFrom: string;
+  dateTo: string;
+  purchasesAmount: string;
+  expensesAmount: string;
+  incompleteCount: number;
+}
+
+export interface PurchasingDashboardUpcomingPayable {
+  purchaseId: string;
+  purchaseNumber: string;
+  supplierId: string;
+  supplierName: string;
+  purchaseDate: string;
+  currencyCode: string;
+  totalAmount: string;
+  paidAmount: string;
+  balanceAmount: string;
+  paymentStatus: PurchasePaymentStatus;
+}
+
+export interface PurchasingDashboardRecentPurchase {
+  id: string;
+  purchaseNumber: string;
+  purchaseDate: string;
+  supplierId: string;
+  supplierName: string;
+  currencyCode: string;
+  totalAmount: string;
+  paidAmount: string;
+  balanceAmount: string;
+  status: PurchaseStatus;
+  receptionStatus: PurchaseReceptionStatus;
+  paymentStatus: PurchasePaymentStatus;
+  destinations: PurchaseDestination[];
+  associatedOrderNumbers: string[];
+}
+
+export interface PurchasingDashboard {
+  tenantName: string;
+  canManage: boolean;
+  baseCurrencyCode: string | null;
+  analysisCurrency: {
+    id: string;
+    code: string;
+    name: string;
+    symbol: string;
+  } | null;
+  kpis: {
+    totalPurchasesCount: number;
+    confirmedPurchasesCount: number;
+    draftPurchasesCount: number;
+    pendingReceptionCount: number;
+    pendingPaymentCount: number;
+    expensesCount: number;
+    paymentsCount: number;
+  };
+  purchasesByCurrency: PurchasingCurrencyPurchaseSummary[];
+  expensesByCurrency: PurchasingCurrencyExpenseSummary[];
+  paymentsByCurrency: PurchasingCurrencyPaymentSummary[];
+  pendingPayablesByCurrency: PurchasingCurrencyPayableSummary[];
+  weeklySeries: {
+    analysisCurrencyCode: string | null;
+    hasIncompleteConversions: boolean;
+    incompleteConversionCount: number;
+    points: PurchasingWeeklySeriesPoint[];
+  };
+  upcomingPayables: PurchasingDashboardUpcomingPayable[];
+  recentPurchases: PurchasingDashboardRecentPurchase[];
+  filterOptions: {
+    branches: { id: string; name: string }[];
+    currencies: {
+      id: string;
+      code: string;
+      name: string;
+      symbol: string;
+      isBase: boolean;
+      isDefault: boolean;
+    }[];
+  };
+}
+
 export interface PurchaseListQuery {
   page?: number;
   pageSize?: 5 | 10 | 20 | 50;
@@ -333,7 +461,7 @@ export interface PurchasePayload {
 export class PurchasesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly baseUrl = 'http://localhost:3000/api/tenants/active/purchases';
+  private readonly baseUrl = `${environment.apiUrl}/tenants/active/purchases`;
 
   getFormOptions(): Promise<PurchaseFormOptions> {
     return firstValueFrom(
@@ -341,6 +469,24 @@ export class PurchasesService {
         `${this.baseUrl}/form-options`,
         this.options(),
       ),
+    );
+  }
+
+  getDashboard(
+    query: PurchasingDashboardQuery = {},
+  ): Promise<PurchasingDashboard> {
+    let params = new HttpParams();
+    if (query.branchId) params = params.set('branchId', query.branchId);
+    if (query.currencyId) params = params.set('currencyId', query.currencyId);
+    if (query.analysisCurrencyId)
+      params = params.set('analysisCurrencyId', query.analysisCurrencyId);
+    if (query.dateFrom) params = params.set('dateFrom', query.dateFrom);
+    if (query.dateTo) params = params.set('dateTo', query.dateTo);
+    return firstValueFrom(
+      this.http.get<PurchasingDashboard>(`${this.baseUrl}/dashboard`, {
+        ...this.options(),
+        params,
+      }),
     );
   }
 

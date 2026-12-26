@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 import { InventoryBalanceRow } from './inventory-balances.service';
 import {
   InventoryMovementDetail,
@@ -348,7 +349,7 @@ export interface InventoryStockPage extends CatalogPage<InventoryStockItem> {
 export class InventoryOperationsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly apiBase = 'http://localhost:3000/api/tenants/active/inventory';
+  private readonly apiBase = `${environment.apiUrl}/tenants/active/inventory`;
 
   getBalanceIdentity(
     warehouseId: string,

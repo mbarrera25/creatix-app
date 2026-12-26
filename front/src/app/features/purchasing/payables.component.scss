@@ -96,7 +96,36 @@
   cursor: pointer;
 }
 
-.desktop-table { display: block; }
+.desktop-table {
+  display: block;
+  min-width: 0;
+  border: 1px solid #eef0f5;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.desktop-table table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.desktop-table thead th {
+  padding: 13px;
+  background: #fafafd;
+  color: var(--cx-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.desktop-table tbody td {
+  padding: 11px 13px;
+  border-top: 1px solid #f0f0f5;
+  vertical-align: middle;
+}
+.desktop-table tbody tr:hover {
+  background: #faf9ff;
+}
 .mobile-cards { display: none; gap: 12px; }
 .entity-link { color: var(--cx-primary); font-weight: 700; text-decoration: none; }
 .entity-link:hover { text-decoration: underline; }

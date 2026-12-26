@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const catalogTemplatesRoute = '/configuracion/catalogos/plantillas-empresariales';
 
@@ -100,7 +101,7 @@ export interface ApplicationPage extends CatalogPage<ApplicationRow> {
 export class CatalogTemplatesApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly base = 'http://localhost:3000/api/tenants/active/catalogs/';
+  private readonly base = `${environment.apiUrl}/tenants/active/catalogs/`;
   private readonly templates = this.base + 'catalog-templates';
   private readonly applications = this.base + 'catalog-template-applications';
 

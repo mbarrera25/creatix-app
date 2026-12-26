@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const currenciesRoute = '/configuracion/catalogos/monedas';
 
@@ -50,7 +51,7 @@ export interface CurrencySettings {
 export class CurrenciesService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/catalogs/currencies';
+  private readonly url = `${environment.apiUrl}/tenants/active/catalogs/currencies`;
 
   list({ enabled, ...pagination }: CurrencyQuery) {
     return firstValueFrom(this.http.get<CurrencyPage>(this.url, {

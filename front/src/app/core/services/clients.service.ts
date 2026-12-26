@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CatalogPage } from './catalog-page';
+import { environment } from '../../../environments/environment';
 
 export const clientsRoute = '/clientes';
 
@@ -200,7 +201,7 @@ export interface ClientDeliveryOptions {
 export class ClientsService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = 'http://localhost:3000/api/tenants/active/clients';
+  private readonly url = `${environment.apiUrl}/tenants/active/clients`;
 
   list({ status, ...pagination }: ClientQuery) {
     return firstValueFrom(

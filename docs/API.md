@@ -470,10 +470,11 @@ Prefijo `/api/tenants/active/purchases`. JWT, empresa activa y permisos `OPERATI
 
 | Método y ruta relativa | Contrato |
 |---|---|
-| `GET /form-options` | Devuelve sucursales activas, proveedores activos, unidades de medida, monedas habilitadas con última tasa histórica y `canManage`. |
+| `GET /form-options` | Devuelve sucursales activas, proveedores activos, unidades de medida, monedas habilitadas con última tasa histórica, pedidos activos (`orders`) y `canManage`. |
+| `GET /dashboard` | *(Ola 6 · [CRX-077](sprints/sprint-06/CRX-077.md))* Dashboard de Compras y gastos con filtros `branchId`, `currencyId`, `analysisCurrencyId`, `dateFrom`, `dateTo`. Devuelve `kpis`, totales separados por moneda (`purchasesByCurrency`, `expensesByCurrency`, `paymentsByCurrency`, `pendingPayablesByCurrency`), serie semanal en `analysisCurrency` con snapshots históricos (`weeklySeries`), `upcomingPayables` y `recentPurchases`. |
 | `GET /catalog-variants` | Busca productos/variantes activos de la empresa (incluyendo materias primas e insumos `sellable = false`) con unidad base y SKU. |
 | `GET /resolve-rate` | Resuelve la tasa histórica a moneda base para `currencyId` y `purchaseDate` reutilizando `ExchangeRatesService`. |
-| `GET /` | Listado paginado (`pageSize` 5/10/20/50) con `search`, `supplierId`, `branchId`, `currencyId`, `status`, `receptionStatus`, `paymentStatus`, `destination`, `dateFrom`, `dateTo`, `sort` y `stats`. |
+| `GET /` | Listado paginado (`pageSize` 5/10/20/50) con `search`, `supplierId`, `branchId`, `currencyId`, `orderId`, `status`, `receptionStatus`, `paymentStatus`, `destination`, `dateFrom`, `dateTo`, `sort` y `stats`. |
 | `GET /:id` | Ficha integral de compra con líneas (snapshots comerciales y equivalencias), totales e historial `purchase_events`. |
 | `POST /` | Registra compra (`DRAFT` o `CONFIRMED`) con líneas `CATALOG` o `FREE` (`GOOD \| SERVICE`), numeración `CMP-XXXX`, cálculo exacto `BigInt` y auditoría `CRX-010`. Confirmar no genera recepción ni pago. |
 | `PATCH /:id` | Edita cabecera y/o líneas de una compra en estado `DRAFT` (opcionalmente confirmándola). |
