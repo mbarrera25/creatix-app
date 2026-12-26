@@ -32,6 +32,7 @@ export enum InventoryMovementSource {
   COUNT = 'COUNT',
   CONSUMPTION = 'CONSUMPTION',
   REVERSAL = 'REVERSAL',
+  PURCHASE_RECEPTION = 'PURCHASE_RECEPTION',
 }
 
 export enum InventoryMovementDirection {

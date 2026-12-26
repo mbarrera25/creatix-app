@@ -14,6 +14,7 @@ import { unitsOfMeasureRoute } from '../../core/services/units-of-measure.servic
 import { productsRoute } from '../../core/services/products.service';
 import { clientsRoute } from '../../core/services/clients.service';
 import { campaignsRoute } from '../../core/services/campaigns.service';
+import { purchasingBaseRoute } from '../../core/services/suppliers.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -66,7 +67,7 @@ export class MainLayoutComponent {
     { label: 'Producción', icon: '◫', route: '/produccion' },
     { label: 'Inventario', icon: '▤', route: '/inventario' },
     { label: 'Ventas', icon: '◇', route: '/ventas' },
-    { label: 'Reportes', icon: '▥', route: '/reportes' },
+    { label: 'Compras', icon: '⊞', route: purchasingBaseRoute },
     { label: 'Configuración', icon: '⚙', route: '/configuracion' },
   ];
   activeRoute() {
@@ -80,6 +81,7 @@ export class MainLayoutComponent {
       return '/ventas';
     }
     if (route === '/pedidos' || route.startsWith('/pedidos/')) return '/pedidos';
+    if (route === purchasingBaseRoute || route.startsWith(purchasingBaseRoute + '/')) return purchasingBaseRoute;
     if (route.startsWith('/inventario/')) return '/inventario';
     return route.startsWith('/configuracion/') || route === productsRoute || route.startsWith(productsRoute + '/')
       || ['/mi-empresa','/usuarios','/perfil','/sucursales','/auditoria','/configuracion','/roles-permisos'].includes(route)

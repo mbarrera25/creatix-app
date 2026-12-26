@@ -26,6 +26,7 @@ import {
   CreateClientAddressDto,
   CreateClientContactDto,
   CreateClientDto,
+  CurrencyAmountSummaryDto,
   UpdateClientAddressDto,
   UpdateClientContactDto,
   UpdateClientDto,
@@ -37,6 +38,7 @@ import {
   ClientContact,
   ClientDocumentType,
 } from './client.entity';
+import { Order, OrderStatus } from './order.entity';
 import {
   collapseSpaces,
   formatDocumentDisplay,
@@ -168,6 +170,8 @@ export class ClientsService {
             row,
             counts.addresses.get(row.id) ?? 0,
             counts.contacts.get(row.id) ?? 0,
+            counts.orders.get(row.id) ?? 0,
+            counts.pendingBalances.get(row.id) ?? [],
           ),
         ),
         total,
@@ -209,9 +213,10 @@ export class ClientsService {
       );
 
       const client = await this.requireClient(manager, tenant.id, clientId);
-      const [addresses, contacts] = await Promise.all([
+      const [addresses, contacts, counts] = await Promise.all([
         this.loadAddresses(manager, tenant.id, client.id),
         this.loadContacts(manager, tenant.id, client.id),
+        this.countRelations(manager, tenant.id, [client.id]),
       ]);
 
       return {
@@ -219,10 +224,12 @@ export class ClientsService {
           client,
           addresses.filter((a) => a.isActive).length,
           contacts.filter((c) => c.isActive).length,
+          counts.orders.get(client.id) ?? 0,
+          counts.pendingBalances.get(client.id) ?? [],
         ),
         addresses: addresses.map((a) => this.toAddressDto(a)),
         contacts: contacts.map((c) => this.toContactDto(c)),
-        totalPurchasedByCurrency: [],
+        totalPurchasedByCurrency: counts.totalPurchased.get(client.id) ?? [],
       };
     });
   }
@@ -1160,9 +1167,14 @@ export class ClientsService {
   ) {
     const addresses = new Map<string, number>();
     const contacts = new Map<string, number>();
-    if (clientIds.length === 0) return { addresses, contacts };
+    const orders = new Map<string, number>();
+    const pendingBalances = new Map<string, CurrencyAmountSummaryDto[]>();
+    const totalPurchased = new Map<string, CurrencyAmountSummaryDto[]>();
+    if (clientIds.length === 0) {
+      return { addresses, contacts, orders, pendingBalances, totalPurchased };
+    }
 
-    const [addrRows, contactRows] = await Promise.all([
+    const [addrRows, contactRows, orderRows, currencyRows] = await Promise.all([
       manager
         .createQueryBuilder(ClientAddress, 'a')
         .select('a."clientId"', 'clientId')
@@ -1183,11 +1195,72 @@ export class ClientsService {
         )
         .groupBy('ct."clientId"')
         .getRawMany<{ clientId: string; total: number }>(),
+      manager
+        .createQueryBuilder(Order, 'o')
+        .select('o."clientId"', 'clientId')
+        .addSelect('COUNT(*)::int', 'total')
+        .where(
+          'o."tenantId" = :tenantId AND o."clientId" IN (:...clientIds) AND o.status <> :cancelled',
+          {
+            tenantId,
+            clientIds,
+            cancelled: OrderStatus.CANCELLED,
+          },
+        )
+        .groupBy('o."clientId"')
+        .getRawMany<{ clientId: string; total: number }>(),
+      manager
+        .createQueryBuilder(Order, 'o')
+        .select('o."clientId"', 'clientId')
+        .addSelect('o."currencyCode"', 'currencyCode')
+        .addSelect('COALESCE(SUM(o."totalAmount"), 0)', 'totalAmount')
+        .addSelect(
+          'COALESCE(SUM(CASE WHEN o."balanceAmount" > 0 THEN o."balanceAmount" ELSE 0 END), 0)',
+          'pendingAmount',
+        )
+        .where(
+          'o."tenantId" = :tenantId AND o."clientId" IN (:...clientIds) AND o.status <> :cancelled',
+          {
+            tenantId,
+            clientIds,
+            cancelled: OrderStatus.CANCELLED,
+          },
+        )
+        .groupBy('o."clientId"')
+        .addGroupBy('o."currencyCode"')
+        .orderBy('o."currencyCode"', 'ASC')
+        .getRawMany<{
+          clientId: string;
+          currencyCode: string;
+          totalAmount: string;
+          pendingAmount: string;
+        }>(),
     ]);
 
     for (const r of addrRows) addresses.set(r.clientId, Number(r.total));
     for (const r of contactRows) contacts.set(r.clientId, Number(r.total));
-    return { addresses, contacts };
+    for (const r of orderRows) orders.set(r.clientId, Number(r.total));
+    for (const r of currencyRows) {
+      const totalVal = Number(r.totalAmount ?? 0);
+      if (totalVal > 0) {
+        const list = totalPurchased.get(r.clientId) ?? [];
+        list.push({
+          currencyCode: r.currencyCode,
+          amount: totalVal.toFixed(2),
+        });
+        totalPurchased.set(r.clientId, list);
+      }
+      const pendingVal = Number(r.pendingAmount ?? 0);
+      if (pendingVal > 0) {
+        const list = pendingBalances.get(r.clientId) ?? [];
+        list.push({
+          currencyCode: r.currencyCode,
+          amount: pendingVal.toFixed(2),
+        });
+        pendingBalances.set(r.clientId, list);
+      }
+    }
+    return { addresses, contacts, orders, pendingBalances, totalPurchased };
   }
 
   private async loadAddresses(
@@ -1275,6 +1348,8 @@ export class ClientsService {
     row: ClientListRow,
     addressesCount: number,
     contactsCount: number,
+    ordersCount = 0,
+    pendingBalancesByCurrency: CurrencyAmountSummaryDto[] = [],
   ): ClientResponseDto {
     return {
       id: row.id,
@@ -1294,8 +1369,8 @@ export class ClientsService {
       isActive: row.isActive,
       addressesCount,
       contactsCount,
-      ordersCount: 0,
-      pendingBalancesByCurrency: [],
+      ordersCount,
+      pendingBalancesByCurrency,
       createdByUserId: row.createdByUserId,
       updatedByUserId: row.updatedByUserId,
       createdAt: row.createdAt,

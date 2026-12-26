@@ -1,0 +1,273 @@
+<section class="payables-page">
+  <cx-breadcrumb [items]="breadcrumbs" />
+  <app-purchasing-nav section="payables" />
+
+  <header class="page-header">
+    <div>
+      <h1>Cuentas por pagar</h1>
+      <p class="subtitle">
+        Controla los saldos pendientes de compras confirmadas a crédito, separados por moneda y con registro directo de abonos.
+      </p>
+    </div>
+  </header>
+
+  @if (pageData(); as data) {
+    <section class="kpi-grid" aria-label="Resumen de cuentas por pagar">
+      <cx-stat-card
+        class="uniform"
+        label="Saldo pendiente por moneda"
+        [value]="pendingBalancesSummary()"
+        tone="warning"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="20" height="14" x="2" y="5" rx="2" />
+          <path d="M2 10h20" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card
+        class="uniform"
+        label="Compras con saldo"
+        [value]="'' + data.summary.pendingPurchasesCount"
+        tone="primary"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+          <path d="M3 6h18" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card
+        class="uniform"
+        label="Sin pagar / Parciales"
+        [value]="data.summary.unpaidCount + ' / ' + data.summary.partialCount"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 6v6l4 2" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card
+        class="uniform"
+        label="Proveedores con saldo"
+        [value]="'' + data.summary.suppliersWithDebtCount"
+        tone="success"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+        </svg>
+      </cx-stat-card>
+    </section>
+
+    @if (data.summary.balancesByCurrency.length > 0) {
+      <section class="currency-strip" aria-label="Desglose de saldo por moneda">
+        @for (cur of data.summary.balancesByCurrency; track cur.currencyCode) {
+          <div class="currency-pill">
+            <span class="cur-code mono">{{ cur.currencyCode }}</span>
+            <div class="cur-nums">
+              <strong class="mono">{{ formatMoney(cur.balanceAmount) }} {{ cur.currencyCode }}</strong>
+              <span class="subtext">
+                {{ cur.count }} {{ cur.count === 1 ? 'compra' : 'compras' }} · Pagado: {{ formatMoney(cur.paidAmount) }}
+              </span>
+            </div>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <cx-card>
+    <div class="card-pad">
+      <div class="toolbar">
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Buscar por #CMP, proveedor o factura/referencia…"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchChange($event)"
+        />
+
+        <select [ngModel]="supplierFilter()" (ngModelChange)="supplierFilter.set($event); onFilterChange()">
+          <option value="">Todos los proveedores</option>
+          @for (s of formOptions()?.suppliers ?? []; track s.id) {
+            <option [value]="s.id">{{ s.name }}</option>
+          }
+        </select>
+
+        <select [ngModel]="currencyFilter()" (ngModelChange)="currencyFilter.set($event); onFilterChange()">
+          <option value="">Todas las monedas</option>
+          @for (c of formOptions()?.currencies ?? []; track c.id) {
+            <option [value]="c.id">{{ c.code }} — {{ c.name }}</option>
+          }
+        </select>
+
+        <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); onFilterChange()">
+          <option value="pending">Pendientes (Sin pagar + Parcial)</option>
+          <option value="UNPAID">Solo sin pagar</option>
+          <option value="PARTIAL">Solo pago parcial</option>
+          <option value="PAID">Pagadas</option>
+          <option value="all">Todas las confirmadas</option>
+        </select>
+
+        <select [ngModel]="sort()" (ngModelChange)="sort.set($event); onFilterChange()">
+          <option value="recent">Más recientes</option>
+          <option value="-recent">Más antiguas</option>
+          <option value="balance">Mayor saldo</option>
+          <option value="-balance">Menor saldo</option>
+          <option value="supplier">Proveedor A–Z</option>
+        </select>
+
+        <button type="button" class="clear-btn" (click)="clearFilters()">Limpiar</button>
+      </div>
+
+      @if (error()) {
+        <p class="error-banner" role="alert">{{ error() }}</p>
+      }
+
+      @if (loading() && !pageData()) {
+        <p class="subtext">Consultando cuentas por pagar…</p>
+      } @else if (pageData(); as data) {
+        @if (data.items.length === 0) {
+          <cx-empty-state
+            title="Sin saldos pendientes"
+            description="No hay compras confirmadas que coincidan con los filtros actuales."
+          />
+        } @else {
+          <div class="desktop-table">
+            <cx-table>
+              <table aria-label="Cuentas por pagar a proveedores">
+                <thead>
+                  <tr>
+                    <th scope="col">Compra</th>
+                    <th scope="col">Proveedor</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col" class="num">Total</th>
+                    <th scope="col" class="num">Pagado</th>
+                    <th scope="col" class="num">Saldo pendiente</th>
+                    <th scope="col">Estado pago</th>
+                    @if (canManage()) {
+                      <th scope="col" class="num">Acción</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of data.items; track item.purchaseId) {
+                    <tr>
+                      <td>
+                        <a class="entity-link mono" [routerLink]="['/compras', item.purchaseId]">
+                          #{{ item.purchaseNumber }}
+                        </a>
+                        @if (item.supplierReference) {
+                          <div class="subtext mono">Ref: {{ item.supplierReference }}</div>
+                        }
+                      </td>
+                      <td>
+                        <a class="entity-link" [routerLink]="[suppliersPath, item.supplierId]">
+                          {{ item.supplierName }}
+                        </a>
+                        <div class="subtext">{{ item.branchName }}</div>
+                      </td>
+                      <td class="mono">
+                        {{ formatDate(item.purchaseDate) }}
+                        @if (item.lastPaymentDate) {
+                          <div class="subtext">Últ. pago: {{ formatDate(item.lastPaymentDate) }}</div>
+                        }
+                      </td>
+                      <td class="num mono">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</td>
+                      <td class="num mono text-success">{{ formatMoney(item.paidAmount) }} {{ item.currencyCode }}</td>
+                      <td class="num mono">
+                        <strong [class.text-warn]="item.paymentStatus !== 'PAID'">
+                          {{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }}
+                        </strong>
+                      </td>
+                      <td>
+                        <cx-badge [tone]="paymentTone(item.paymentStatus)">
+                          {{ paymentLabel(item.paymentStatus) }}
+                        </cx-badge>
+                      </td>
+                      @if (canManage()) {
+                        <td class="num">
+                          @if (item.paymentStatus !== 'PAID') {
+                            <cx-button variant="secondary" (click)="openPayment(item)">
+                              Registrar pago
+                            </cx-button>
+                          } @else {
+                            <a class="entity-link" [routerLink]="['/compras', item.purchaseId]">Ver ficha</a>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          </div>
+
+          <section class="mobile-cards" aria-label="Tarjetas móviles de cuentas por pagar">
+            @for (item of data.items; track item.purchaseId) {
+              <article class="pay-card">
+                <div class="pay-card-top">
+                  <a class="entity-link mono" [routerLink]="['/compras', item.purchaseId]">
+                    #{{ item.purchaseNumber }}
+                  </a>
+                  <cx-badge [tone]="paymentTone(item.paymentStatus)">
+                    {{ paymentLabel(item.paymentStatus) }}
+                  </cx-badge>
+                </div>
+                <div class="supplier-name">{{ item.supplierName }}</div>
+                <div class="subtext mono">{{ formatDate(item.purchaseDate) }} · {{ item.branchName }}</div>
+                <div class="pay-nums">
+                  <div>
+                    <span class="subtext">Total</span>
+                    <div class="mono">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</div>
+                  </div>
+                  <div>
+                    <span class="subtext">Pagado</span>
+                    <div class="mono text-success">{{ formatMoney(item.paidAmount) }} {{ item.currencyCode }}</div>
+                  </div>
+                  <div>
+                    <span class="subtext">Pendiente</span>
+                    <strong class="mono text-warn">{{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }}</strong>
+                  </div>
+                </div>
+                @if (canManage() && item.paymentStatus !== 'PAID') {
+                  <cx-button (click)="openPayment(item)">Registrar pago</cx-button>
+                }
+              </article>
+            }
+          </section>
+
+          <cx-pagination
+            label="Paginación de cuentas por pagar"
+            [page]="data.page"
+            [totalPages]="data.totalPages"
+            [summary]="paginationSummary()"
+            [busy]="loading()"
+            (pageChange)="onPageChange($event)"
+          >
+            <label class="page-size">
+              <span>Filas:</span>
+              <select [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
+                <option [ngValue]="5">5</option>
+                <option [ngValue]="10">10</option>
+                <option [ngValue]="20">20</option>
+                <option [ngValue]="50">50</option>
+              </select>
+            </label>
+          </cx-pagination>
+        }
+      }
+    </div>
+  </cx-card>
+
+  <app-purchase-payment-drawer
+    [open]="paymentTarget() !== null"
+    [target]="paymentTarget()"
+    (closed)="paymentTarget.set(null)"
+    (saved)="onPaymentSaved()"
+  />
+
+  <div class="toast" [class.visible]="!!feedback()" role="status">{{ feedback() }}</div>
+</section>

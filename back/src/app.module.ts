@@ -10,6 +10,7 @@ import { CatalogsModule } from './modules/catalogs/catalogs.module';
 import { ProductsModule } from './modules/products/products.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { CommercialModule } from './modules/commercial/commercial.module';
+import { PurchasingModule } from './modules/purchasing/purchasing.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { CommercialModule } from './modules/commercial/commercial.module';
     ProductsModule,
     InventoryModule,
     CommercialModule,
+    PurchasingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

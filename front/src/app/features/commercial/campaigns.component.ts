@@ -9,8 +9,10 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   CxActionMenu,
+  CxAvatar,
   CxBadge,
   CxBreadcrumb,
   CxButton,
@@ -33,6 +35,14 @@ import {
   CampaignStatus,
   CampaignsService,
 } from '../../core/services/campaigns.service';
+import { clientsRoute } from '../../core/services/clients.service';
+import {
+  OrderPaymentStatus,
+  OrderStatus,
+  OrderSummary,
+  OrdersService,
+  ordersRoute,
+} from '../../core/services/orders.service';
 import { TenantUsersService } from '../../core/services/tenant-users.service';
 import { homeBreadcrumb } from '../../shared/home-breadcrumb';
 import { CommercialNavComponent } from './commercial-nav.component';
@@ -46,6 +56,7 @@ type CampaignEditor =
   selector: 'app-campaigns',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     CxBreadcrumb,
     CxPageHeader,
     CxButton,
@@ -53,6 +64,7 @@ type CampaignEditor =
     CxCard,
     CxTableToolbar,
     CxTable,
+    CxAvatar,
     CxBadge,
     CxActionMenu,
     CxEmptyState,
@@ -68,10 +80,13 @@ type CampaignEditor =
 })
 export class CampaignsComponent implements OnInit, OnDestroy {
   private readonly service = inject(CampaignsService);
+  private readonly ordersService = inject(OrdersService);
   private readonly users = inject(TenantUsersService);
   private readonly fb = inject(FormBuilder);
 
   readonly breadcrumbs = [homeBreadcrumb, { label: 'Campañas comerciales' }];
+  readonly ordersPath = ordersRoute;
+  readonly clientsPath = clientsRoute;
   readonly pageSizes = [12, 24, 48] as const;
 
   readonly query = signal<CampaignQuery>({
@@ -83,6 +98,20 @@ export class CampaignsComponent implements OnInit, OnDestroy {
   });
   readonly result = signal<CampaignPage | null>(null);
   readonly detailCampaign = signal<Campaign | null>(null);
+  readonly campaignOrders = signal<OrderSummary[]>([]);
+  readonly campaignOrdersPage = signal(1);
+  readonly campaignOrdersTotalPages = signal(1);
+  readonly campaignOrdersTotal = signal(0);
+  readonly campaignOrdersLoading = signal(false);
+
+  readonly campaignOrdersSummary = computed(() => {
+    const total = this.campaignOrdersTotal();
+    if (!total) return 'Sin pedidos';
+    const page = this.campaignOrdersPage();
+    const start = (page - 1) * 10 + 1;
+    const end = Math.min(page * 10, total);
+    return `Mostrando ${start}–${end} de ${total} pedidos`;
+  });
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly canManage = signal(false);
@@ -253,6 +282,93 @@ export class CampaignsComponent implements OnInit, OnDestroy {
 
   openDetail(item: Campaign) {
     this.detailCampaign.set(item);
+    void this.loadCampaignOrders(item.id, 1);
+  }
+
+  changeCampaignOrdersPage(page: number) {
+    const active = this.detailCampaign();
+    if (!active) return;
+    void this.loadCampaignOrders(active.id, page);
+  }
+
+  async loadCampaignOrders(campaignId: string, page = 1) {
+    this.campaignOrdersLoading.set(true);
+    try {
+      const res = await this.ordersService.list({
+        page,
+        pageSize: 10,
+        search: '',
+        scope: 'all',
+        ownerUserId: '',
+        status: '',
+        campaignId,
+        sort: 'recent',
+      });
+      if (this.detailCampaign()?.id === campaignId) {
+        this.campaignOrders.set(res.items);
+        this.campaignOrdersPage.set(res.page);
+        this.campaignOrdersTotalPages.set(res.totalPages);
+        this.campaignOrdersTotal.set(res.total);
+      }
+    } catch {
+      if (this.detailCampaign()?.id === campaignId) {
+        this.campaignOrders.set([]);
+        this.campaignOrdersPage.set(1);
+        this.campaignOrdersTotalPages.set(1);
+        this.campaignOrdersTotal.set(0);
+      }
+    } finally {
+      this.campaignOrdersLoading.set(false);
+    }
+  }
+
+  orderStatusLabel(status: OrderStatus): string {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'Confirmado';
+      case 'DELIVERED':
+        return 'Entregado';
+      case 'CANCELLED':
+        return 'Cancelado';
+      default:
+        return 'Borrador';
+    }
+  }
+
+  orderStatusTone(
+    status: OrderStatus,
+  ): 'success' | 'warning' | 'error' | 'primary' | 'neutral' {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'success';
+      case 'DELIVERED':
+        return 'primary';
+      case 'CANCELLED':
+        return 'error';
+      default:
+        return 'warning';
+    }
+  }
+
+  paymentStatusLabel(status: OrderPaymentStatus): string {
+    switch (status) {
+      case 'PAID':
+        return 'Pagado';
+      case 'PARTIAL':
+        return 'Parcial';
+      case 'REFUNDED':
+        return 'Reembolsado';
+      default:
+        return 'Sin pago';
+    }
+  }
+
+  formatMoney(raw: string): string {
+    const n = Number(raw) || 0;
+    return n.toLocaleString('es-VE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   }
 
   editFromDetail(item: Campaign) {

@@ -1,0 +1,450 @@
+<cx-breadcrumb [items]="breadcrumbs()" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  [title]="existing() ? 'Editar compra #' + existing()!.purchaseNumber : 'Registrar compra'"
+  description="Registra productos de catálogo o artículos libres y define su destino sin obligar recepción ni pago inmediato."
+>
+  <cx-badge tone="neutral">
+    {{ existing() ? 'Borrador editable' : 'Borrador nuevo · Sin recepción ni pago obligatorio' }}
+  </cx-badge>
+</cx-page-header>
+
+@if (loading()) {
+  <cx-card>
+    <div class="card-pad">
+      <p class="loading" role="status">Cargando configuración de compras…</p>
+    </div>
+  </cx-card>
+} @else if (error()) {
+  <cx-card>
+    <div class="card-pad">
+      <cx-empty-state title="No se pudo abrir el formulario de compra" [description]="error()" />
+      <div class="center-actions">
+        <a class="link-btn" [routerLink]="purchasesPath">Volver al listado de compras</a>
+      </div>
+    </div>
+  </cx-card>
+} @else if (options(); as opts) {
+  <div class="editor-stack">
+    <!-- Sección 1: Información general -->
+    <cx-card>
+      <div class="card-pad">
+      <div class="section-head">
+        <h2>1. Información general</h2>
+      </div>
+
+      <div class="header-grid">
+        <div class="field span-2">
+          <div class="field-label-row">
+            <label for="purchase-supplier">Proveedor *</label>
+            <button type="button" class="inline-action" (click)="quickSupplierOpen.set(true)">
+              ＋ Crear proveedor rápido
+            </button>
+          </div>
+          <select
+            id="purchase-supplier"
+            [ngModel]="supplierId()"
+            (ngModelChange)="supplierId.set($event)"
+            [disabled]="saving()"
+          >
+            <option value="">Selecciona un proveedor…</option>
+            @for (s of opts.suppliers; track s.id) {
+              <option [value]="s.id">
+                {{ s.name }}@if (s.documentDisplay) { ({{ s.documentDisplay }}) }
+              </option>
+            }
+          </select>
+        </div>
+
+        <label class="field">
+          <span>Fecha de compra *</span>
+          <input
+            type="date"
+            [ngModel]="purchaseDate()"
+            (ngModelChange)="purchaseDate.set($event); onCurrencyOrDateChange()"
+            [disabled]="saving()"
+          />
+        </label>
+
+        <label class="field">
+          <span>Sucursal *</span>
+          <select
+            [ngModel]="branchId()"
+            (ngModelChange)="branchId.set($event)"
+            [disabled]="saving()"
+          >
+            <option value="">Selecciona sucursal…</option>
+            @for (b of opts.branches; track b.id) {
+              <option [value]="b.id">{{ b.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Referencia del documento (opcional)</span>
+          <input
+            type="text"
+            maxlength="120"
+            placeholder="Ej. FAC-00918 / Nota entrega"
+            [ngModel]="supplierReference()"
+            (ngModelChange)="supplierReference.set($event)"
+            [disabled]="saving()"
+          />
+        </label>
+
+        <label class="field">
+          <span>Moneda de compra *</span>
+          <select
+            [ngModel]="currencyId()"
+            (ngModelChange)="currencyId.set($event); onCurrencyOrDateChange()"
+            [disabled]="saving()"
+          >
+            @for (c of opts.currencies; track c.id) {
+              <option [value]="c.id">{{ c.code }} ({{ c.symbol }}) — {{ c.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>
+            Tasa histórica a {{ opts.baseCurrencyCode || 'VES' }}
+            @if (!isBaseCurrency()) { * }
+          </span>
+          <input
+            type="text"
+            inputmode="decimal"
+            [placeholder]="isBaseCurrency() ? '1,00 (Moneda base)' : 'Ej. 52.40'"
+            [ngModel]="isBaseCurrency() ? '1.00' : exchangeRateValue()"
+            (ngModelChange)="exchangeRateValue.set($event)"
+            [disabled]="saving() || isBaseCurrency()"
+          />
+          @if (exchangeRateSource() && !isBaseCurrency()) {
+            <span class="hint">Fuente: {{ exchangeRateSource() }}</span>
+          }
+        </label>
+
+        <label class="field">
+          <span>Destino predeterminado</span>
+          <select
+            [ngModel]="defaultDestination()"
+            (ngModelChange)="defaultDestination.set($event)"
+            [disabled]="saving()"
+          >
+            <option value="INVENTORY">Inventario</option>
+            <option value="ORDER">Pedido específico</option>
+            <option value="INTERNAL_CONSUMPTION">Consumo interno</option>
+            <option value="UNASSIGNED">Sin asignar</option>
+          </select>
+        </label>
+
+        <label class="field span-4">
+          <span>Observaciones</span>
+          <input
+            type="text"
+            maxlength="2000"
+            placeholder="Notas internas de la compra, lote o condiciones del proveedor…"
+            [ngModel]="notes()"
+            (ngModelChange)="notes.set($event)"
+            [disabled]="saving()"
+          />
+        </label>
+      </div>
+      </div>
+    </cx-card>
+
+    <!-- Sección 2: Detalle de compra -->
+    <cx-card>
+      <div class="card-pad">
+      <div class="section-head lines-head">
+        <div>
+          <h2>2. Detalle de compra</h2>
+          <p class="section-sub">Agrega productos de catálogo o artículos/servicios libres sin crearlos en catálogo.</p>
+        </div>
+        <div class="line-add-actions">
+          <cx-button variant="secondary" [disabled]="saving()" (click)="addFreeLine('GOOD')">
+            ＋ Artículo libre
+          </cx-button>
+          <cx-button variant="secondary" [disabled]="saving()" (click)="addFreeLine('SERVICE')">
+            ＋ Servicio libre
+          </cx-button>
+          <cx-button [disabled]="saving() || catalogOptions().length === 0" (click)="addCatalogLine()">
+            ＋ Producto de catálogo
+          </cx-button>
+        </div>
+      </div>
+
+      <div class="catalog-picker">
+        <div class="catalog-filter-bar">
+          <input
+            type="search"
+            aria-label="Buscar producto del catálogo para agregar"
+            placeholder="Buscar producto del catálogo por nombre, variante, código o SKU para agregar…"
+            [ngModel]="catalogSearch()"
+            (ngModelChange)="onCatalogSearchInput($event)"
+            [disabled]="saving()"
+          />
+          @if (loadingCatalog()) {
+            <span class="hint">Buscando…</span>
+          }
+        </div>
+
+        @if (catalogResults().length > 0) {
+          <ul class="catalog-suggestions" role="listbox" aria-label="Productos encontrados">
+            @for (v of catalogResults(); track v.variantId) {
+              <li>
+                <button type="button" (click)="pickFromSearch(v)">
+                  <span class="sug-main">
+                    <strong>{{ v.productName }}</strong>
+                    <span class="sug-variant">{{ v.variantLabel }}</span>
+                    <span class="sug-meta mono">
+                      {{ v.productCode }}@if (v.sku) { · SKU {{ v.sku }} } · {{ v.baseUnitSymbol }}
+                    </span>
+                  </span>
+                  <span class="sug-add">＋ Agregar</span>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else if (catalogSearched() && !loadingCatalog() && catalogSearch().trim()) {
+          <div class="catalog-no-match">
+            <span>No se encontraron productos de catálogo para "{{ catalogSearch().trim() }}".</span>
+            <button type="button" class="inline-action" (click)="addFreeLine('GOOD')">
+              ＋ Agregar como artículo libre
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (lines().length === 0) {
+        <cx-empty-state
+          title="Sin líneas en esta compra"
+          description="Puedes guardar un borrador vacío o agregar líneas de catálogo o artículos libres para confirmar la compra."
+        />
+      } @else {
+        <div class="lines-list">
+          @for (line of lines(); track line.uid; let i = $index) {
+            <article class="line-card">
+              <div class="line-top">
+                <div class="line-badges">
+                  <span class="line-num">#{{ i + 1 }}</span>
+                  <cx-badge [tone]="line.itemType === 'CATALOG' ? 'primary' : 'neutral'">
+                    {{ line.itemType === 'CATALOG' ? 'Catálogo' : 'Libre' }}
+                  </cx-badge>
+                  <select
+                    class="compact-select"
+                    aria-label="Tipo de bien o servicio"
+                    [ngModel]="line.lineKind"
+                    (ngModelChange)="patchLine(line.uid, { lineKind: $event })"
+                    [disabled]="saving()"
+                  >
+                    <option value="GOOD">Bien / Insumo</option>
+                    <option value="SERVICE">Servicio</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  class="remove-btn"
+                  [attr.aria-label]="'Eliminar línea ' + (i + 1)"
+                  [disabled]="saving()"
+                  (click)="removeLine(line.uid)"
+                >
+                  ✕ Eliminar
+                </button>
+              </div>
+
+              <div class="line-grid">
+                @if (line.itemType === 'CATALOG') {
+                  <label class="field span-2">
+                    <span>Producto y variante *</span>
+                    <select
+                      [ngModel]="line.variantId ?? ''"
+                      (ngModelChange)="onVariantSelected(line.uid, $event)"
+                      [disabled]="saving()"
+                    >
+                      <option value="">Selecciona variante…</option>
+                      @for (v of catalogOptions(); track v.variantId) {
+                        <option [value]="v.variantId">
+                          {{ v.productCode }} · {{ v.productName }} — {{ v.variantLabel }}@if (v.sku) { ({{ v.sku }}) }
+                        </option>
+                      }
+                    </select>
+                  </label>
+                } @else {
+                  <label class="field span-2">
+                    <span>Descripción del artículo o servicio *</span>
+                    <input
+                      type="text"
+                      maxlength="240"
+                      placeholder="Ej. Cinta térmica resistente 10mm / Estampado DTF"
+                      [ngModel]="line.description"
+                      (ngModelChange)="patchLine(line.uid, { description: $event })"
+                      [disabled]="saving()"
+                    />
+                  </label>
+                  <label class="field">
+                    <span>Presentación / Detalle (opcional)</span>
+                    <input
+                      type="text"
+                      maxlength="240"
+                      placeholder="Ej. Rollo 33m / Full color"
+                      [ngModel]="line.variantLabel"
+                      (ngModelChange)="patchLine(line.uid, { variantLabel: $event })"
+                      [disabled]="saving()"
+                    />
+                  </label>
+                }
+
+                <label class="field">
+                  <span>Cantidad *</span>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    [ngModel]="line.quantity"
+                    (ngModelChange)="patchLine(line.uid, { quantity: $event })"
+                    [disabled]="saving()"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>Unidad</span>
+                  <select
+                    [ngModel]="line.unitOfMeasureId"
+                    (ngModelChange)="onUnitSelected(line.uid, $event)"
+                    [disabled]="saving()"
+                  >
+                    <option value="">Personalizada ({{ line.unitSymbol || 'ud' }})</option>
+                    @for (u of opts.unitsOfMeasure; track u.id) {
+                      <option [value]="u.id">{{ u.name }} ({{ u.symbol }})</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Precio unit. ({{ selectedCurrency()?.code || '' }}) *</span>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    [ngModel]="line.unitPrice"
+                    (ngModelChange)="patchLine(line.uid, { unitPrice: $event })"
+                    [disabled]="saving()"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>Desc. línea</span>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    [ngModel]="line.lineDiscountAmount"
+                    (ngModelChange)="patchLine(line.uid, { lineDiscountAmount: $event })"
+                    [disabled]="saving()"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>Destino</span>
+                  <select
+                    [ngModel]="line.destination"
+                    (ngModelChange)="patchLine(line.uid, { destination: $event })"
+                    [disabled]="saving()"
+                  >
+                    <option value="INVENTORY">Inventario</option>
+                    <option value="ORDER">Pedido específico</option>
+                    <option value="INTERNAL_CONSUMPTION">Consumo interno</option>
+                    <option value="UNASSIGNED">Sin asignar</option>
+                  </select>
+                </label>
+
+                <div class="field subtotal-box">
+                  <span>Subtotal línea</span>
+                  <strong class="mono">
+                    {{ formatMoney(lineSubtotal(line)) }} {{ selectedCurrency()?.code || '' }}
+                  </strong>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+      </div>
+    </cx-card>
+
+    <!-- Sección 3: Resumen y acciones -->
+    <section class="summary-grid">
+      <div class="info-banner">
+        <strong>Compra separada de recepción y pago</strong>
+        <p>
+          Confirmar una compra fija sus totales, snapshots comerciales y tasa histórica sin generar movimientos de inventario ni egresos de caja automáticamente. La recepción a almacén y la distribución entre pedidos se operarán desde la ficha en la Ola 3A, y los pagos en la Ola 3B.
+        </p>
+      </div>
+
+      <cx-card>
+        <div class="summary-card card-pad">
+          <h2>Resumen de compra</h2>
+
+          <div class="summary-rows">
+            <div class="sum-row">
+              <span>Subtotal líneas</span>
+              <span class="mono">{{ formatMoney(totals().gross) }} {{ selectedCurrency()?.code }}</span>
+            </div>
+            <div class="sum-row">
+              <span>Descuentos en líneas</span>
+              <span class="mono text-success">-{{ formatMoney(totals().lineDiscounts) }} {{ selectedCurrency()?.code }}</span>
+            </div>
+            <div class="sum-row discount-input-row">
+              <label for="purchase-general-discount">Descuento general</label>
+              <input
+                id="purchase-general-discount"
+                type="text"
+                inputmode="decimal"
+                class="compact-money"
+                [ngModel]="purchaseDiscountAmount()"
+                (ngModelChange)="purchaseDiscountAmount.set($event)"
+                [disabled]="saving()"
+              />
+            </div>
+            <div class="sum-row total-row">
+              <span>Total compra</span>
+              <strong class="mono">{{ formatMoney(totals().total) }} {{ selectedCurrency()?.code }}</strong>
+            </div>
+            @if (!isBaseCurrency() && totals().baseTotal !== null) {
+              <div class="sum-row sub-row">
+                <span>Equivalencia {{ opts.baseCurrencyCode || 'VES' }} (tasa {{ formatMoney(totals().rate) }})</span>
+                <span class="mono">{{ formatMoney(totals().baseTotal!) }} {{ opts.baseCurrencyCode || 'VES' }}</span>
+              </div>
+            }
+            <div class="sum-row sub-row">
+              <span>Pagado</span>
+              <span class="mono">0,00 {{ selectedCurrency()?.code }}</span>
+            </div>
+            <div class="sum-row balance-row">
+              <span>Saldo pendiente</span>
+              <strong class="mono">{{ formatMoney(totals().total) }} {{ selectedCurrency()?.code }}</strong>
+            </div>
+          </div>
+
+          @if (formError()) {
+            <p class="error" role="alert">{{ formError() }}</p>
+          }
+
+          <div class="summary-actions">
+            <a class="link-btn" [routerLink]="purchasesPath">Cancelar</a>
+            <cx-button variant="secondary" [disabled]="saving()" (click)="submit(false)">
+              {{ saving() ? 'Guardando…' : 'Guardar borrador' }}
+            </cx-button>
+            <cx-button [disabled]="saving()" (click)="submit(true)">
+              {{ saving() ? 'Confirmando…' : 'Confirmar compra' }}
+            </cx-button>
+          </div>
+        </div>
+      </cx-card>
+    </section>
+  </div>
+}
+
+<app-supplier-form-drawer
+  [open]="quickSupplierOpen()"
+  (closed)="quickSupplierOpen.set(false)"
+  (saved)="onSupplierQuickCreated($event)"
+/>

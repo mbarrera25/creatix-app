@@ -1,5 +1,3 @@
-import { ClientDocumentType } from './client.entity';
-
 export function collapseSpaces(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }
@@ -36,7 +34,7 @@ export function normalizeDigits(
 }
 
 export function normalizeDocument(
-  type: ClientDocumentType | null | undefined,
+  type: string | null | undefined,
   number: string | null | undefined,
 ): string | null {
   const cleaned = normalizeOptionalText(number);
@@ -47,12 +45,12 @@ export function normalizeDocument(
 }
 
 export function formatDocumentDisplay(
-  type: ClientDocumentType | null | undefined,
+  type: string | null | undefined,
   number: string | null | undefined,
 ): string | null {
   const cleaned = normalizeOptionalText(number);
   if (!cleaned) return null;
-  if (!type || type === ClientDocumentType.OTHER) return cleaned;
+  if (!type || type === 'OTHER') return cleaned;
   const upper = cleaned.toUpperCase();
   if (upper.startsWith(`${type}-`)) return cleaned;
   return `${type}-${cleaned}`;

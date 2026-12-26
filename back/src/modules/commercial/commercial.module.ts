@@ -6,6 +6,7 @@ import { Campaign } from './campaign.entity';
 import { CampaignsController } from './campaigns.controller';
 import { CampaignsService } from './campaigns.service';
 import { Client, ClientAddress, ClientContact } from './client.entity';
+import { CourierAgency } from './courier-agency.entity';
 import { ClientsController } from './clients.controller';
 import { ClientsService } from './clients.service';
 import { CommercialAuthorizationService } from './commercial-authorization.service';
@@ -14,6 +15,12 @@ import {
   OrderLineCustomization,
 } from './order-customization.entity';
 import { OrderCustomizationsService } from './order-customizations.service';
+import {
+  OrderDelivery,
+  OrderDeliveryLine,
+  OrderPayment,
+} from './order-operations.entity';
+import { OrderOperationsService } from './order-operations.service';
 import {
   Order,
   OrderDocumentSequence,
@@ -31,6 +38,7 @@ import { OrdersService } from './orders.service';
       Client,
       ClientAddress,
       ClientContact,
+      CourierAgency,
       Campaign,
       OrderDocumentSequence,
       Order,
@@ -38,6 +46,9 @@ import { OrdersService } from './orders.service';
       OrderEvent,
       OrderLineCustomization,
       OrderCustomizationAttachment,
+      OrderPayment,
+      OrderDelivery,
+      OrderDeliveryLine,
     ]),
   ],
   controllers: [ClientsController, CampaignsController, OrdersController],
@@ -46,6 +57,7 @@ import { OrdersService } from './orders.service';
     ClientsService,
     CampaignsService,
     OrderCustomizationsService,
+    OrderOperationsService,
     OrdersService,
   ],
   exports: [
@@ -53,6 +65,7 @@ import { OrdersService } from './orders.service';
     ClientsService,
     CampaignsService,
     OrderCustomizationsService,
+    OrderOperationsService,
     OrdersService,
   ],
 })

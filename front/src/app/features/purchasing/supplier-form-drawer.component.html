@@ -1,0 +1,142 @@
+<cx-drawer
+  [open]="open()"
+  [title]="drawerTitle()"
+  [centered]="confirmDiscard()"
+  [class.supplier-form-drawer]="!confirmDiscard()"
+  (closed)="requestClose()"
+>
+  @if (confirmDiscard()) {
+    <div class="confirm-body">
+      <p>Tienes cambios sin guardar en el formulario del proveedor. ¿Deseas descartarlos?</p>
+    </div>
+  } @else {
+    <form id="supplier-drawer-form" class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset class="editor-fields" [disabled]="saving()">
+        <div class="field-group">
+          <label class="field-label" for="sup-person-type">Tipo de persona *</label>
+          <select
+            id="sup-person-type"
+            formControlName="personType"
+            (change)="onPersonTypeChange($any(form.controls.personType.value))"
+          >
+            <option value="LEGAL">Persona jurídica (Empresa)</option>
+            <option value="NATURAL">Persona natural</option>
+          </select>
+        </div>
+
+        <cx-input [label]="form.controls.personType.value === 'LEGAL' ? 'Razón social / Nombre comercial *' : 'Nombre completo *'">
+          <input
+            data-drawer-focus
+            formControlName="name"
+            required
+            maxlength="180"
+            [placeholder]="form.controls.personType.value === 'LEGAL' ? 'Ej. Textiles Caracas C.A.' : 'Ej. José Pérez'"
+            (input)="scheduleDuplicateCheck()"
+          />
+        </cx-input>
+
+        <div class="doc-row">
+          <div class="field-group">
+            <label class="field-label" for="sup-doc-type">Tipo doc.</label>
+            <select id="sup-doc-type" formControlName="documentType" (change)="scheduleDuplicateCheck()">
+              @for (dt of documentTypes; track dt.value) {
+                <option [value]="dt.value">{{ dt.label }}</option>
+              }
+            </select>
+          </div>
+          <cx-input label="Documento / RIF (opcional)">
+            <input
+              formControlName="documentNumber"
+              maxlength="40"
+              placeholder="Ej. 40291834-2"
+              (input)="scheduleDuplicateCheck()"
+            />
+          </cx-input>
+        </div>
+
+        @if (duplicates().length) {
+          <aside class="duplicate-alert" role="status" aria-live="polite">
+            <strong>Posible proveedor duplicado (no bloqueante):</strong>
+            <ul>
+              @for (dup of duplicates(); track dup.id) {
+                <li>
+                  <span>
+                    <strong>{{ dup.name }}</strong>
+                    @if (dup.documentDisplay) { · <span class="mono">{{ dup.documentDisplay }}</span> }
+                    @if (dup.whatsapp || dup.phone) { · <span class="mono">{{ dup.whatsapp || dup.phone }}</span> }
+                  </span>
+                  <span class="dup-reasons">
+                    @for (r of dup.reasons; track r) {
+                      <cx-badge tone="warning">{{ reasonLabel(r) }}</cx-badge>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          </aside>
+        }
+
+        <div class="field-row">
+          <cx-input label="WhatsApp">
+            <input
+              formControlName="whatsapp"
+              maxlength="40"
+              placeholder="+58 412 000 0000"
+              (input)="scheduleDuplicateCheck()"
+            />
+          </cx-input>
+          <cx-input label="Teléfono">
+            <input
+              formControlName="phone"
+              maxlength="40"
+              placeholder="+58 212 000 0000"
+              (input)="scheduleDuplicateCheck()"
+            />
+          </cx-input>
+        </div>
+
+        <cx-input label="Correo electrónico">
+          <input
+            type="email"
+            formControlName="email"
+            maxlength="160"
+            placeholder="ventas@proveedor.com"
+          />
+        </cx-input>
+
+        <cx-input label="Dirección">
+          <input
+            formControlName="address"
+            maxlength="500"
+            placeholder="Zona, ciudad, estado o punto de retiro..."
+          />
+        </cx-input>
+
+        <cx-input label="Notas y condiciones comerciales">
+          <textarea
+            formControlName="notes"
+            maxlength="2000"
+            rows="3"
+            placeholder="Horarios de despacho, crédito acordado, observaciones..."
+          ></textarea>
+        </cx-input>
+
+        @if (formError()) {
+          <p class="error" role="alert">{{ formError() }}</p>
+        }
+      </fieldset>
+    </form>
+  }
+
+  <div drawer-footer class="drawer-actions">
+    @if (confirmDiscard()) {
+      <button type="button" class="secondary" (click)="confirmDiscard.set(false)">Seguir editando</button>
+      <button type="button" class="primary danger" (click)="discardAndClose()">Descartar</button>
+    } @else {
+      <button type="button" class="secondary" [disabled]="saving()" (click)="requestClose()">Cancelar</button>
+      <button type="submit" form="supplier-drawer-form" class="primary" [disabled]="saving()">
+        {{ saving() ? 'Guardando…' : (supplier() ? 'Guardar cambios' : 'Crear proveedor') }}
+      </button>
+    }
+  </div>
+</cx-drawer>

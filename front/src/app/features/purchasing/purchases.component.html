@@ -1,0 +1,315 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-purchasing-nav section="purchases" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Compras"
+  description="Control de compras con estado documental, recepción física y pagos separados."
+>
+  @if (canManage()) {
+    <a class="primary-cta" [routerLink]="newRoute">
+      <span aria-hidden="true">＋</span> Nueva compra
+    </a>
+  }
+</cx-page-header>
+
+@if (result(); as list) {
+  <section class="stats stats-4" aria-label="Resumen de compras">
+    <cx-stat-card class="compact-mobile uniform" label="Total compras" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Confirmadas" tone="primary" [value]="list.stats.confirmed">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Pend. recepción" tone="warning" [value]="list.stats.pendingReception">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Pend. pago" tone="neutral" [value]="list.stats.pendingPayment">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2" /><path d="M2 10h20" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar compra"
+        placeholder="Buscar por n.º compra, proveedor, referencia o artículo..."
+        maxlength="120"
+        [value]="query().search"
+        [disabled]="saving()"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select
+      #supplierFilter
+      aria-label="Filtrar por proveedor"
+      [value]="query().supplierId"
+      [disabled]="saving()"
+      (change)="updateFilter({ supplierId: supplierFilter.value })"
+    >
+      <option value="">Proveedor: Todos</option>
+      @for (s of options()?.suppliers ?? []; track s.id) {
+        <option [value]="s.id">{{ s.name }}</option>
+      }
+    </select>
+
+    <select
+      #statusFilter
+      aria-label="Filtrar por estado de compra"
+      [value]="query().status"
+      [disabled]="saving()"
+      (change)="updateFilter({ status: $any(statusFilter.value) })"
+    >
+      <option value="all">Compra: Todos</option>
+      <option value="DRAFT">Borrador</option>
+      <option value="CONFIRMED">Confirmada</option>
+      <option value="CANCELLED">Anulada</option>
+    </select>
+
+    <select
+      #paymentFilter
+      aria-label="Filtrar por estado de pago"
+      [value]="query().paymentStatus"
+      [disabled]="saving()"
+      (change)="updateFilter({ paymentStatus: $any(paymentFilter.value) })"
+    >
+      <option value="all">Pago: Todos</option>
+      <option value="UNPAID">Pendiente de pago</option>
+      <option value="PARTIAL">Pago parcial</option>
+      <option value="PAID">Pagada</option>
+    </select>
+
+    <select
+      #destFilter
+      aria-label="Filtrar por destino"
+      [value]="query().destination"
+      [disabled]="saving()"
+      (change)="updateFilter({ destination: $any(destFilter.value) })"
+    >
+      <option value="all">Destino: Todos</option>
+      <option value="INVENTORY">Inventario</option>
+      <option value="ORDER">Pedido específico</option>
+      <option value="INTERNAL_CONSUMPTION">Consumo interno</option>
+      <option value="UNASSIGNED">Sin asignar</option>
+    </select>
+
+    <select
+      #sortSelect
+      aria-label="Ordenar compras"
+      [value]="query().sort"
+      [disabled]="saving()"
+      (change)="updateFilter({ sort: $any(sortSelect.value) })"
+    >
+      <option value="recent">Más recientes</option>
+      <option value="-recent">Más antiguas</option>
+      <option value="-number">N.º compra (Z–A)</option>
+      <option value="number">N.º compra (A–Z)</option>
+      <option value="-total">Mayor monto</option>
+      <option value="total">Menor monto</option>
+    </select>
+
+    <cx-button variant="secondary" [disabled]="saving() || !hasFilters()" (click)="clearFilters()">
+      Limpiar
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron cargar las compras" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando compras…</p>
+    }
+
+    @if (list.items.length === 0) {
+      <cx-empty-state
+        [title]="hasFilters() ? 'No hay compras que coincidan con los filtros' : 'Aún no hay compras registradas'"
+        [description]="hasFilters() ? 'Prueba limpiando los filtros o ampliando tu búsqueda.' : 'Registra tu primera compra con productos de catálogo o artículos libres.'"
+      >
+        @if (canManage() && !hasFilters()) {
+          <a class="primary-cta" [routerLink]="newRoute">＋ Registrar primera compra</a>
+        }
+      </cx-empty-state>
+    } @else {
+      <div class="desktop-table">
+        <cx-table>
+          <table>
+            <thead>
+              <tr>
+                <th>N.º compra</th>
+                <th>Fecha</th>
+                <th>Proveedor</th>
+                <th>Destino</th>
+                <th class="num">Total</th>
+                <th class="num">Pagado</th>
+                <th class="num">Saldo</th>
+                <th>Estados (Compra / Recepción / Pago)</th>
+                <th class="actions">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of list.items; track item.id) {
+                <tr>
+                  <td>
+                    <a class="purchase-link mono" [routerLink]="['/compras', item.id]">
+                      #{{ item.purchaseNumber }}
+                    </a>
+                    @if (item.supplierReference) {
+                      <div class="subtext mono">Ref: {{ item.supplierReference }}</div>
+                    }
+                  </td>
+                  <td class="mono">{{ formatDate(item.purchaseDate) }}</td>
+                  <td>
+                    <a class="supplier-link" [routerLink]="[suppliersPath, item.supplierId]">
+                      {{ item.supplierName }}
+                    </a>
+                    <div class="subtext">{{ item.branchName }} · {{ item.linesCount }} {{ item.linesCount === 1 ? 'línea' : 'líneas' }}</div>
+                  </td>
+                  <td>{{ destinationsSummary(item) }}</td>
+                  <td class="num mono">
+                    <strong>{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+                    @if (item.baseTotalAmount && item.baseCurrencyCode && item.baseCurrencyCode !== item.currencyCode) {
+                      <div class="subtext">≈ {{ formatMoney(item.baseTotalAmount) }} {{ item.baseCurrencyCode }}</div>
+                    }
+                  </td>
+                  <td class="num mono text-success">{{ formatMoney(item.paidAmount) }} {{ item.currencyCode }}</td>
+                  <td class="num mono" [class.text-warning]="item.status === 'CONFIRMED' && item.balanceAmount !== '0.00'">
+                    {{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }}
+                  </td>
+                  <td>
+                    <div class="badges-stack">
+                      <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                      @if (item.status !== 'CANCELLED') {
+                        <cx-badge [tone]="receptionTone(item.receptionStatus)">{{ receptionLabel(item.receptionStatus) }}</cx-badge>
+                        <cx-badge [tone]="paymentTone(item.paymentStatus)">{{ paymentLabel(item.paymentStatus) }}</cx-badge>
+                      }
+                    </div>
+                  </td>
+                  <td class="actions">
+                    <cx-action-menu
+                      [menuId]="'pur-' + item.id"
+                      [label]="'Acciones para ' + item.purchaseNumber"
+                      [actions]="actionsFor(item)"
+                      (selected)="onAction($event, item)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+      </div>
+
+      <div class="mobile-cards" aria-label="Listado móvil de compras">
+        @for (item of list.items; track item.id) {
+          <article class="purchase-card">
+            <div class="card-top">
+              <div>
+                <a class="purchase-link mono" [routerLink]="['/compras', item.id]">#{{ item.purchaseNumber }}</a>
+                <div class="card-supplier">{{ item.supplierName }}</div>
+                <div class="subtext">{{ formatDate(item.purchaseDate) }} · {{ item.branchName }}</div>
+              </div>
+              <cx-action-menu
+                [menuId]="'pur-mob-' + item.id"
+                [label]="'Acciones para ' + item.purchaseNumber"
+                [actions]="actionsFor(item)"
+                (selected)="onAction($event, item)"
+              />
+            </div>
+
+            <div class="badges-stack">
+              <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+              @if (item.status !== 'CANCELLED') {
+                <cx-badge [tone]="receptionTone(item.receptionStatus)">{{ receptionLabel(item.receptionStatus) }}</cx-badge>
+                <cx-badge [tone]="paymentTone(item.paymentStatus)">{{ paymentLabel(item.paymentStatus) }}</cx-badge>
+              }
+            </div>
+
+            <div class="card-bottom">
+              <div>
+                <div class="subtext">Total</div>
+                <strong class="mono">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+              </div>
+              <div class="num">
+                <div class="subtext">Saldo</div>
+                <strong class="mono" [class.text-warning]="item.status === 'CONFIRMED' && item.balanceAmount !== '0.00'">
+                  {{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }}
+                </strong>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+
+      <cx-pagination
+        label="Paginación de compras"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="list.total + ' compra(s)'"
+        [busy]="loading() || saving()"
+        (pageChange)="changePage($event)"
+      >
+        <label class="page-size">
+          Por página
+          <select
+            #sizeSelect
+            aria-label="Registros por página"
+            [value]="query().pageSize"
+            (change)="changePageSize(sizeSelect.value)"
+          >
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </label>
+      </cx-pagination>
+    }
+  } @else if (loading()) {
+    <p class="loading" role="status">Cargando compras…</p>
+  }
+</cx-card>
+
+<cx-drawer
+  [open]="cancelTarget() !== null"
+  title="Anular compra"
+  (closed)="cancelTarget.set(null)"
+>
+  <div class="confirm-body">
+    @if (cancelTarget(); as target) {
+      <p><strong>#{{ target.purchaseNumber }}</strong> · {{ target.supplierName }}</p>
+    }
+    <p>Al anular la compra se conservará el registro y su trazabilidad histórica, pero no podrá confirmarse, recibirse ni pagarse.</p>
+    <label class="field-label">
+      <span>Motivo de anulación *</span>
+      <textarea
+        rows="3"
+        maxlength="1000"
+        placeholder="Ej. Error en factura del proveedor, compra duplicada..."
+        [ngModel]="cancelReason()"
+        (ngModelChange)="cancelReason.set($event)"
+      ></textarea>
+    </label>
+    @if (cancelError()) {
+      <p class="error" role="alert">{{ cancelError() }}</p>
+    }
+  </div>
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="cancelTarget.set(null)">Cerrar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitCancel()">
+      {{ saving() ? 'Anulando…' : 'Confirmar anulación' }}
+    </cx-button>
+  </div>
+</cx-drawer>
+
+<div class="status-message" [class.visible]="!!feedback()" role="status" aria-live="polite">
+  {{ feedback() }}
+</div>

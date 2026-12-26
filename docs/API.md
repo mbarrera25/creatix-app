@@ -408,3 +408,128 @@ Prefijo `/api/tenants/active/orders`. JWT, empresa activa y permisos comerciales
 | `POST /:orderId/lines/:lineId/customizations/:customizationId/attachments` | Sube archivo privado `ORIGINAL` o `PRINTABLE` (`multipart/form-data`, máx. 15 MB, PNG/JPG/WEBP/SVG/PDF/AI/EPS). |
 | `GET /:orderId/lines/:lineId/customizations/:customizationId/attachments/:attachmentId/download` | Descarga autorizada (`Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`). |
 | `DELETE /:orderId/lines/:lineId/customizations/:customizationId/attachments/:attachmentId` | Eliminación lógica del adjunto con limpieza de bytes y auditoría. |
+
+
+## Pagos, estados, cancelación y entregas de Pedidos (Ola 4)
+
+Prefijo `/api/tenants/active/orders`. JWT, empresa activa y permisos comerciales separados. [ADR-0019](decisions/ADR-0019-pagos-estados-cancelacion-y-entregas.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `POST /:id/payments` | `ORDERS_PAYMENTS_MANAGE`. Registra pago/abono multimoneda con tasa histórica inmutable, equivalencia `VES`, validación de sobrepago y referencia única activa por método (409). |
+| `POST /:id/payments/:paymentId/reverse` | `ORDERS_PAYMENTS_REVERSE`. Revierte pago con motivo obligatorio y recalcula saldo y `paymentStatus`. |
+| `PATCH /:id/production-status` | `ORDERS_PRODUCTION_MANAGE`. Actualiza manualmente `productionStatus` con evento auditado. |
+| `POST /:id/cancel` | `ORDERS_CANCEL`. Cancela pedido validando motivo activo `CANCELLATION`, observaciones requeridas (`ADR-0005`), ausencia de abonos vigentes y registrando su uso en la misma transacción. |
+| `POST /:id/deliveries` | `ORDERS_DELIVERIES_MANAGE`. Registra entrega parcial o total con idempotencia, snapshot de dirección/agencia, tracking y responsable logístico opcional. Promueve el pedido a `DELIVERED` al completar todas las líneas. |
+| `PATCH /:id/deliveries/:deliveryId/status` | `ORDERS_DELIVERIES_MANAGE`. Actualiza estado de entrega programada/en tránsito. |
+| `POST /:id/deliveries/:deliveryId/evidence` | `ORDERS_DELIVERIES_MANAGE`. Adjunta evidencia privada (`multipart/form-data`, PNG/JPG/WEBP/PDF <= 10 MB). |
+| `GET /:id/deliveries/:deliveryId/evidence/download` | `ORDERS_VIEW`. Descarga autorizada privada (`Cache-Control: private, no-store`). |
+
+
+## Filtros avanzados y comprobante comercial no fiscal de Pedidos (Ola 5)
+
+Prefijo `/api/tenants/active/orders`. JWT, empresa activa y permiso `ORDERS_VIEW`. [ADR-0020](decisions/ADR-0020-listado-ficha-integral-y-comprobante-no-fiscal.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /` | Amplía query con `paymentStatus`, `productionStatus`, `salesChannelId`, `dateFrom`, `dateTo` y `sort` (`recent \| oldest \| total_desc \| total_asc \| number`). Devuelve `stats.pendingBalance`. |
+| `GET /:id/receipt` | Devuelve `OrderReceiptDto` (`tenantName`, `orderNumber`, `emittedAt`, `whatsappText` y `order` sanitizado sin archivos privados ni evidencias). |
+| `GET /:id/receipt/pdf` | Descarga comprobante comercial **NO FISCAL** en PDF 1.4 (`application/pdf`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`). |
+
+
+## Dashboard comercial (Ola 6)
+
+Prefijo `/api/tenants/active/orders`. JWT, empresa activa y permiso `ORDERS_VIEW`. [ADR-0021](decisions/ADR-0021-dashboard-comercial-y-cierre-sprint-5.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /dashboard` | Acepta `scope` (`all` \| `mine`), `ownerUserId`, `campaignId`, `branchId`, `dateFrom`, `dateTo`. Devuelve `kpis`, `salesByCurrency` (pedidos no cancelados por moneda), `collectionsByCurrency` (pagos `POSTED` por moneda, separado de ventas), `productionBreakdown`, `byOwner`, `recentOrders` y `recentPayments`. |
+
+
+## Proveedores y contactos (Sprint 6 · Ola 1)
+
+Prefijo `/api/tenants/active/suppliers`. JWT, empresa activa y permisos `OPERATIONS_VIEW` (lectura y duplicados) / `OPERATIONS_MANAGE` (escritura). [ADR-0022](decisions/ADR-0022-proveedores-y-contactos.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /` | Lista paginada (`pageSize` 5/10/20/50) con `search`, `status` (`all \| active \| inactive`), `personType` (`all \| NATURAL \| LEGAL`), `sort` (`name \| -name \| recent \| -recent`) y `stats`. |
+| `POST /check-duplicates` | Detecta posibles duplicados por documento, teléfono/WhatsApp o nombre (advertencia no bloqueante). |
+| `GET /:id` | Ficha de proveedor con su listado completo de contactos. |
+| `POST /` | Crea proveedor (natural o jurídica, documento opcional) con auditoría `CRX-010`. |
+| `PATCH /:id` | Actualiza datos del proveedor. |
+| `PATCH /:id/status` | Activa o desactiva un proveedor preservando historial. |
+| `GET /:supplierId/contacts` | Lista contactos asociados al proveedor. |
+| `POST /:supplierId/contacts` | Agrega contacto (múltiples opcionales, `isPrimary` opcional bajo bloqueo `FOR UPDATE`). |
+| `PATCH /:supplierId/contacts/:contactId` | Edita contacto y gestiona cambio atómico de contacto principal. |
+| `PATCH /:supplierId/contacts/:contactId/status` | Activa o desactiva contacto (al desactivar limpia `isPrimary`). |
+
+
+## Compras y detalle (Sprint 6 · Ola 2)
+
+Prefijo `/api/tenants/active/purchases`. JWT, empresa activa y permisos `OPERATIONS_VIEW` (lectura, opciones y catálogo) / `OPERATIONS_MANAGE` (alta, edición, confirmación y anulación). [ADR-0023](decisions/ADR-0023-registro-y-detalle-de-compras.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /form-options` | Devuelve sucursales activas, proveedores activos, unidades de medida, monedas habilitadas con última tasa histórica y `canManage`. |
+| `GET /catalog-variants` | Busca productos/variantes activos de la empresa (incluyendo materias primas e insumos `sellable = false`) con unidad base y SKU. |
+| `GET /resolve-rate` | Resuelve la tasa histórica a moneda base para `currencyId` y `purchaseDate` reutilizando `ExchangeRatesService`. |
+| `GET /` | Listado paginado (`pageSize` 5/10/20/50) con `search`, `supplierId`, `branchId`, `currencyId`, `status`, `receptionStatus`, `paymentStatus`, `destination`, `dateFrom`, `dateTo`, `sort` y `stats`. |
+| `GET /:id` | Ficha integral de compra con líneas (snapshots comerciales y equivalencias), totales e historial `purchase_events`. |
+| `POST /` | Registra compra (`DRAFT` o `CONFIRMED`) con líneas `CATALOG` o `FREE` (`GOOD \| SERVICE`), numeración `CMP-XXXX`, cálculo exacto `BigInt` y auditoría `CRX-010`. Confirmar no genera recepción ni pago. |
+| `PATCH /:id` | Edita cabecera y/o líneas de una compra en estado `DRAFT` (opcionalmente confirmándola). |
+| `POST /:id/confirm` | Confirma un borrador con al menos una línea válida, derivando `receptionStatus` (`PENDING \| NOT_APPLICABLE`) y `paymentStatus = UNPAID`. |
+| `POST /:id/cancel` | Anula una compra con `reason` obligatorio (bloqueado si ya existen recepciones o pagos), preservando trazabilidad en `purchase_events` y `CRX-010`. |
+
+
+## Asignación a pedidos y recepción a inventario (Sprint 6 · Ola 3A)
+
+Prefijo `/api/tenants/active/purchases`. JWT, empresa activa y permisos `OPERATIONS_VIEW` / `OPERATIONS_MANAGE`. [ADR-0024](decisions/ADR-0024-asignacion-de-compras-a-pedidos-y-recepcion-a-inventario.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /order-options` | Lista pedidos activos (borradores y confirmados) con cliente y líneas para asignar líneas de compra. |
+| `GET /reception-options` | Lista almacenes físicos activos y sus ubicaciones internas para recepción a inventario. |
+| `PUT /:id/lines/:lineId/allocations` | Reemplaza la distribución de una línea de compra entre uno o varios pedidos/líneas en `BigInt` (sin exceder cantidad comprada ni modificar el estado del pedido). |
+| `POST /:id/receptions` | Registra recepción física total o parcial idempotente (`Idempotency-Key`), genera `ENTRY` en el motor `CREAT-29` (`sourceType = PURCHASE_RECEPTION`) y actualiza `receivedQuantity` y `receptionStatus`. Rechaza artículos libres, servicios o sin control de inventario. |
+| `POST /:id/receptions/:receptionId/reverse` | Revierte de forma auditada una recepción con `reason` obligatorio mediante movimiento compensatorio `REVERSAL` en Inventario, rechazando la operación si generaría stock negativo. |
+
+
+## Gastos empresariales y cuentas por pagar (Sprint 6 · Ola 3B)
+
+Prefijos `/api/tenants/active/expenses`, `/api/tenants/active/payables` y `/api/tenants/active/purchases`. JWT, empresa activa y permisos `OPERATIONS_VIEW` / `OPERATIONS_MANAGE`. [ADR-0025](decisions/ADR-0025-gastos-empresariales-y-cuentas-por-pagar.md).
+
+| Método y ruta | Contrato |
+|---|---|
+| `GET /expenses/form-options` | Sucursales, proveedores, pedidos activos recientes, monedas habilitadas con última tasa y `canManage`. |
+| `GET /expenses/resolve-rate` | Resuelve tasa histórica a moneda base para `currencyId` y `expenseDate`. |
+| `GET /expenses` | Listado paginado (`5/10/20/50`) con búsqueda, categoría, alcance (`GENERAL \| ORDER`), proveedor, pedido, moneda, estado, fechas, orden y `stats.totalsByCurrency` separados por moneda. |
+| `POST /expenses` / `PATCH /expenses/:id` | Alta y edición de gastos vigentes con numeración `GST-XXXX`, validación `CHK_expenses_scope_order` y bloqueo contra duplicar compras activas (`#CMP`). |
+| `POST /expenses/:id/cancel` | Anulación auditada de gasto con `reason` obligatorio (`CRX-010`). |
+| `POST /purchases/:id/payments` | Registra pago total o parcial a proveedor (idempotente por `Idempotency-Key`), conversión multimoneda exacta `BigInt` (`MULTIPLY \| DIVIDE`), control de sobrepago (`400`) y referencia duplicada (`409`). |
+| `POST /purchases/:id/payments/:paymentId/reverse` | Revierte un pago con `reason` obligatorio, recalcula `paidAmount`/`balanceAmount`/`paymentStatus` y registra `purchase_events` + `CRX-010`. |
+| `GET /payables` | Cuentas por pagar paginadas (`5/10/20/50`) de compras confirmadas con `summary.balancesByCurrency` separados por moneda. |
+| `GET /payables/resolve-rate` | Resuelve tasa sugerida y dirección (`DIVIDE \| MULTIPLY`) entre moneda de pago y moneda de la compra. |
+| `GET /payables/suppliers/:supplierId/payments` | Historial paginado de pagos aplicados a compras de un proveedor. |
+
+## Agencias de envío (MRW / ZOOM) y etiqueta PDF (Pedidos)
+
+Prefijo `/api/tenants/active/orders`. JWT, empresa activa y permiso `ORDERS_VIEW`.
+
+| Método y ruta | Contrato |
+|---|---|
+| `GET /courier-agencies` | Lista el catálogo de agencias de envío (`MRW`, `ZOOM`, globales y propias) filtrable por `courier`, `state`, `city` y `search`, devolviendo `states`, `cities` y `agencies`. |
+| `GET /:id/shipping-label/pdf` | Genera y descarga la etiqueta de envío compacta (10 × 7 cm) en PDF 1.4 (`etiqueta-envio-PED-XXXX.pdf`) con remitente, destinatario (nombre y apellido, cédula/RIF, teléfono), agencia destino y guía. |
+
+## Costos directos, indirectos y estimados por pedido (Sprint 6 · Ola 4)
+
+Prefijo `/api/tenants/active/orders/:orderId/costs`. JWT, empresa activa y permisos `OPERATIONS_VIEW` / `OPERATIONS_MANAGE`. [ADR-0026](decisions/ADR-0026-costos-directos-indirectos-y-estimados-por-pedido.md).
+
+| Método y ruta relativa | Contrato |
+|---|---|
+| `GET /` | Consolida en vivo compras asignadas (`PURCHASE_ALLOCATION` con enlace `/compras/:id`), gastos directos (`EXPENSE` con enlace `/compras/gastos`), costos manuales (`MANUAL`) y consumo manual de stock (`STOCK_MANUAL`) con filtros (`search`, `origin`, `costClass`, `precision`, `includeInactive`), paginación `5/10/20/50` y resumen autoritativo `BigInt` (`totalsByCurrency`, `orderCurrencyTotals`, `baseCurrencyTotals`, `replaceableEstimates` y `realSourceOptions`). |
+| `GET /resolve-rate` | Resuelve la tasa histórica a moneda base y tasa cruzada a la moneda del pedido para `currencyId` y `costDate`. |
+| `POST /` | Registra costo manual directo o indirecto (`REAL` o `ESTIMATED`, incluyendo `STOCK_USAGE` → `STOCK_MANUAL`), bloqueando duplicación de `#CMP-XXXX`/`#GST-XXXX` ya vinculados y permitiendo sustituir un estimado activo vía `replaceEstimatedCostId` en la misma transacción. |
+| `PATCH /:costId` | Edita un costo manual activo con recálculo exacto y auditoría `CRX-010`. |
+| `POST /:costId/replace` | Sustituye un costo estimado activo por una compra asignada (`PURCHASE_ALLOCATION`), un gasto directo (`EXPENSE`) o un nuevo costo real manual (`MANUAL_COST`) sin doble cómputo. |
+| `POST /:costId/void` | Anula trazablemente un costo manual activo con `reason` obligatorio, excluyéndolo de totales vigentes. |
+| `GET /profitability` | *(Ola 5 · [ADR-0027](decisions/ADR-0027-rentabilidad-individual-por-pedido.md))* Calcula rentabilidad individual en `BigInt` (`analysisCurrency=ORDER\|BASE`), separando venta neta, cobros y saldo cliente; reporta `NO_COSTS` (sin asumir costo cero), `INCOMPLETE_CONVERSION`, `PROVISIONAL` o `CONFIRMED`, margen (o `No aplicable` en venta cero), desglose por tipo/origen y trazabilidad de tasas históricas. |

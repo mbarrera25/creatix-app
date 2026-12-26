@@ -1102,6 +1102,145 @@ export class InventoryMovementsService {
   }
 
   /**
+   * Revierte un movimiento confirmado dentro de la transacción del llamador
+   * (usado por reversión auditada de recepciones de compra, CREAT-60).
+   */
+  async reverseSystemMovementInTransaction(
+    manager: EntityManager,
+    tenant: Tenant,
+    userId: string,
+    movementId: string,
+    reason: string,
+    idempotencyKey?: string | null,
+  ): Promise<InventoryMovement> {
+    const key = idempotencyKey?.trim() || null;
+    if (key) {
+      await this.acquireIdempotencyLock(manager, tenant.id, key);
+      const existingByKey = await manager.findOne(InventoryMovement, {
+        where: { tenantId: tenant.id, idempotencyKey: key },
+      });
+      if (existingByKey) {
+        return existingByKey;
+      }
+    }
+
+    const original = await manager.findOne(InventoryMovement, {
+      where: { id: movementId, tenantId: tenant.id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!original) {
+      throw new NotFoundException('Movimiento de inventario no encontrado.');
+    }
+    if (original.status !== InventoryMovementStatus.CONFIRMED) {
+      throw new BadRequestException(
+        'Solo los movimientos confirmados pueden revertirse.',
+      );
+    }
+    if (original.type === InventoryMovementType.REVERSAL) {
+      throw new ConflictException(
+        'No se puede revertir un movimiento de reversión.',
+      );
+    }
+
+    const existingReversal = await manager.findOne(InventoryMovement, {
+      where: { tenantId: tenant.id, reversalOfId: original.id },
+    });
+    if (existingReversal) {
+      if (key && existingReversal.idempotencyKey === key) {
+        return existingReversal;
+      }
+      throw new ConflictException(
+        `El movimiento ${original.number} ya fue revertido por ${existingReversal.number}.`,
+      );
+    }
+
+    const originalLines = await manager.find(InventoryMovementLine, {
+      where: { tenantId: tenant.id, movementId: original.id },
+      order: { lineNumber: 'ASC' },
+    });
+
+    const number = await this.nextDocumentNumber(
+      manager,
+      tenant.id,
+      InventoryMovementType.REVERSAL,
+    );
+
+    const reversalHeader = await manager.save(
+      InventoryMovement,
+      manager.create(InventoryMovement, {
+        tenantId: tenant.id,
+        number,
+        type: InventoryMovementType.REVERSAL,
+        status: InventoryMovementStatus.DRAFT,
+        sourceType: InventoryMovementSource.REVERSAL,
+        sourceId: original.id,
+        warehouseId: original.warehouseId,
+        locationId: original.locationId,
+        reference: original.number,
+        reason,
+        reversalOfId: original.id,
+        idempotencyKey: null,
+        createdById: userId,
+        confirmedById: null,
+        confirmedAt: null,
+      }),
+    );
+
+    const reversalDrafts: ResolvedLineDraft[] = originalLines.map((line) => ({
+      warehouseId: line.warehouseId,
+      locationId: line.locationId,
+      productId: line.productId,
+      variantId: line.variantId,
+      direction:
+        line.direction === InventoryMovementDirection.IN
+          ? InventoryMovementDirection.OUT
+          : InventoryMovementDirection.IN,
+      quantity: normalizeDecimalString(line.quantity),
+      unitId: line.unitId,
+      unitEquivalenceId: line.unitEquivalenceId,
+      factor: normalizeDecimalString(line.factor),
+      baseQuantity: normalizeDecimalString(line.baseQuantity),
+      reservedDelta: negateDecimal(line.reservedDelta),
+      transitDelta: negateDecimal(line.transitDelta),
+      notes: line.notes,
+    }));
+
+    const savedLines = await this.insertLines(
+      manager,
+      tenant.id,
+      reversalHeader.id,
+      reversalDrafts,
+    );
+
+    await this.commitMovementInTransaction(
+      manager,
+      tenant,
+      userId,
+      reversalHeader,
+      savedLines,
+      key,
+      false,
+    );
+
+    await this.audit.log(
+      tenant.id,
+      userId,
+      'INVENTORY_MOVEMENT_REVERSED',
+      'InventoryMovement',
+      original.id,
+      {
+        originalNumber: original.number,
+        reversalId: reversalHeader.id,
+        reversalNumber: reversalHeader.number,
+        reason,
+      },
+      manager,
+    );
+
+    return reversalHeader;
+  }
+
+  /**
    * Crea un borrador de movimiento del sistema (ej. apertura) sin confirmar ni afectar saldos.
    */
   async createSystemDraft(

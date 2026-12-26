@@ -171,25 +171,81 @@
       </div>
 
       <div class="detail-orders">
-        <h3>Pedidos asociados</h3>
-        <cx-table>
-          <table aria-label="Pedidos asociados a la campaña">
-            <thead>
-              <tr>
-                <th scope="col"># Pedido</th>
-                <th scope="col">Cliente</th>
-                <th scope="col">Responsable</th>
-                <th scope="col">Total</th>
-                <th scope="col">Estado</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </cx-table>
-        <cx-empty-state
-          title="Aún no hay pedidos asociados a esta campaña"
-          description="Los pedidos vinculados a esta campaña y su responsable aparecerán aquí."
-        />
+        <div class="detail-orders-head">
+          <h3>Pedidos asociados</h3>
+          <a
+            class="order-link"
+            [routerLink]="[ordersPath]"
+            [queryParams]="{ campaignId: active.id }"
+            (click)="detailCampaign.set(null)"
+          >
+            Ver todos en Pedidos →
+          </a>
+        </div>
+        @if (campaignOrdersLoading() && !campaignOrders().length) {
+          <cx-empty-state title="Cargando pedidos asociados…" />
+        } @else if (campaignOrders().length) {
+          <cx-table>
+            <table aria-label="Pedidos asociados a la campaña">
+              <thead>
+                <tr>
+                  <th scope="col"># Pedido</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Responsable</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ord of campaignOrders(); track ord.id) {
+                  <tr>
+                    <td class="mono">
+                      <a class="order-link" [routerLink]="[ordersPath, ord.id]" (click)="detailCampaign.set(null)">
+                        {{ ord.orderNumber }}
+                      </a>
+                      <div class="subtext">{{ ord.orderDate }}</div>
+                    </td>
+                    <td>
+                      <a class="client-link" [routerLink]="[clientsPath, ord.clientId]" (click)="detailCampaign.set(null)">
+                        {{ ord.clientName }}
+                      </a>
+                    </td>
+                    <td>
+                      <div class="owner-cell">
+                        <cx-avatar [name]="ord.owner.fullName" />
+                        <span>{{ ord.owner.fullName }}</span>
+                      </div>
+                    </td>
+                    <td class="mono">
+                      <strong>{{ formatMoney(ord.totalAmount) }} {{ ord.currencyCode }}</strong>
+                    </td>
+                    <td>
+                      <div class="badges-stack">
+                        <cx-badge [tone]="orderStatusTone(ord.status)">{{ orderStatusLabel(ord.status) }}</cx-badge>
+                        <cx-badge [tone]="ord.paymentStatus === 'PAID' ? 'success' : ord.paymentStatus === 'PARTIAL' ? 'warning' : 'neutral'">
+                          {{ paymentStatusLabel(ord.paymentStatus) }}
+                        </cx-badge>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+          <cx-pagination
+            label="Paginación de pedidos de campaña"
+            [page]="campaignOrdersPage()"
+            [totalPages]="campaignOrdersTotalPages()"
+            [summary]="campaignOrdersSummary()"
+            [busy]="campaignOrdersLoading()"
+            (pageChange)="changeCampaignOrdersPage($event)"
+          />
+        } @else {
+          <cx-empty-state
+            title="Aún no hay pedidos asociados a esta campaña"
+            description="Los pedidos vinculados a esta campaña y su responsable aparecerán aquí."
+          />
+        }
       </div>
     </div>
   }

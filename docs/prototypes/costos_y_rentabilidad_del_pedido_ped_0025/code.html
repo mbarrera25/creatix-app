@@ -1,0 +1,494 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Costos y Rentabilidad — PED-0025 · Creatix · Cielo Print</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary-bright': '#7C3AED',
+        'cyan-bright': '#14B8A6',
+        'primary-tint': '#F3E8FF',
+        'on-primary-tint': '#5B21B6',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'light-primary': '#420093',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#5B21B6',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006781',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#8FDFFF',
+        'light-on-secondary-container': '#004D62',
+        'light-tertiary': '#552400',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#783600',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E8DFF2',
+        'light-on-surface-variant': '#4A4453',
+        'light-outline': '#7B7485',
+        'light-outline-variant': '#CCC3D6',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#D3BBFF',
+        'dark-primary': '#D3BBFF',
+        'dark-on-primary': '#3F008D',
+        'dark-primary-container': '#5B21B6',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#81D1F0',
+        'dark-on-secondary': '#003544',
+        'dark-secondary-container': '#006F8A',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB68B',
+        'dark-on-tertiary': '#522300',
+        'dark-tertiary-container': '#783600',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#4A4453',
+        'dark-on-surface-variant': '#CCC3D6',
+        'dark-outline': '#958E9F',
+        'dark-outline-variant': '#4A4453',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#713DCC',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Application Bar -->
+  <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin py-3">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="#inicio" class="flex items-center gap-gutter-sm rounded-DEFAULT">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-gradient-to-br from-light-primary to-light-secondary text-light-on-primary shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">layers</span>
+          </span>
+          <span class="font-headline text-headline-md text-light-on-surface tracking-tight">creatix</span>
+        </a>
+        <div class="hidden sm:flex items-center gap-gutter-sm px-3 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+          <span class="w-7 h-7 rounded-DEFAULT bg-gradient-to-br from-primary-bright to-cyan-bright shrink-0" aria-hidden="true"></span>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Empresa activa</span>
+            <span class="font-label text-label-md text-light-on-surface">Cielo Print</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary-tint text-on-primary-tint font-label text-label-md">MB</span>
+        <span class="hidden sm:inline font-label text-label-md text-light-on-surface">Mariana</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-7xl mx-auto px-page-margin pt-gutter-lg pb-32 flex flex-col gap-gutter-lg">
+
+    <!-- Breadcrumb & Order Header -->
+    <div class="flex flex-col gap-gutter-sm">
+      <nav aria-label="Ruta de navegación" class="flex items-center gap-gutter-xs text-body-sm text-light-on-surface-variant">
+        <a href="#inicio" class="inline-flex items-center gap-1 hover:text-light-primary">
+          <span class="material-symbols-outlined text-body-md text-primary-bright" aria-hidden="true">home</span>
+          <span>Inicio</span>
+        </a>
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">chevron_right</span>
+        <a href="#pedidos" class="hover:text-light-primary">Pedidos</a>
+        <span class="material-symbols-outlined text-body-sm" aria-hidden="true">chevron_right</span>
+        <span class="text-light-on-surface font-label text-label-md">PED-0025</span>
+      </nav>
+
+      <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-lg text-light-on-surface tabular-nums">Pedido PED-0025</h1>
+            <span class="px-2.5 py-0.5 rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">9 franelas personalizadas</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Campaña: Shakira 2027</span>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Cliente: Camila Rojas · Venta pactada en EUR (€135,00) · Costos reales y estimados integrados</span>
+        </div>
+        <button id="btn-add-cost" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span>Agregar costo manual</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Order Tabs (Costos & Rentabilidad Integrated) -->
+    <div class="border-b border-light-outline-variant flex items-center gap-gutter-lg overflow-x-auto">
+      <button type="button" data-tab="resumen" class="ped-tab pb-2.5 border-b-2 border-transparent font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Resumen</button>
+      <button type="button" data-tab="costos" class="ped-tab pb-2.5 border-b-2 border-transparent font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Costos (4)</button>
+      <button type="button" data-tab="rentabilidad" class="ped-tab pb-2.5 border-b-2 border-primary-bright font-label text-label-md text-on-primary-tint whitespace-nowrap">Rentabilidad</button>
+    </div>
+
+    <!-- SCREEN 13: RENTABILIDAD DEL PEDIDO -->
+    <section id="panel-rentabilidad" class="ped-panel flex flex-col gap-gutter-lg">
+
+      <!-- Provisional Warning Banner -->
+      <div class="p-3.5 rounded-lg bg-warning-container/70 border border-warning/30 flex items-center gap-gutter-sm text-on-warning-container">
+        <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">warning</span>
+        <p class="font-body text-body-sm">
+          <strong>Rentabilidad provisional:</strong> Existen consumibles estimados (€3,00) pendientes de confirmación o cierre definitivo.
+        </p>
+      </div>
+
+      <!-- 4 Main Profitability Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Total de venta</span>
+          <p class="font-headline text-headline-lg tabular-nums text-light-on-surface">€135,00</p>
+          <span class="font-body text-body-sm text-light-on-surface-variant">9 franelas × €15,00</span>
+        </article>
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md shadow-sm">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Costos acumulados</span>
+          <p class="font-headline text-headline-lg tabular-nums text-light-on-surface">€61,50</p>
+          <span class="font-body text-body-sm text-warning">€58,50 reales + €3,00 est.</span>
+        </article>
+        <article class="bg-light-surface-container-lowest border border-success/40 rounded-lg p-gutter-md shadow-sm">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Utilidad estimada</span>
+          <p class="font-headline text-headline-lg tabular-nums text-success">+€73,50</p>
+          <span class="font-body text-body-sm text-success">Utilidad positiva provisional</span>
+        </article>
+        <article class="bg-light-surface-container-lowest border border-success/40 rounded-lg p-gutter-md shadow-sm">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Margen porcentual</span>
+          <p class="font-headline text-headline-lg tabular-nums text-success">54,44 %</p>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Objetivo taller: ≥ 45,00 %</span>
+        </article>
+      </div>
+
+      <!-- Composition Bar + Commercial vs Cost Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+        <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <h2 class="font-title text-title-md text-light-on-surface">Composición de costos y utilidad (€135,00)</h2>
+          <!-- Visual Composition Bar (45.56% cost vs 54.44% profit) -->
+          <div class="w-full h-7 rounded-md overflow-hidden flex border border-light-outline-variant" role="img" aria-label="Barra de composición: 43,33% costos reales, 2,22% estimados, 54,44% utilidad">
+            <div class="bg-primary-bright h-full flex items-center justify-center text-light-on-primary font-mono text-mono-sm" style="width: 43.33%">43,3%</div>
+            <div class="bg-warning h-full flex items-center justify-center text-on-warning font-mono text-mono-sm" style="width: 2.22%"></div>
+            <div class="bg-success h-full flex items-center justify-center text-on-success font-mono text-mono-sm" style="width: 54.45%">54,4%</div>
+          </div>
+          <div class="flex flex-wrap gap-gutter-md font-label text-label-sm">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-primary-bright"></span>Costos reales (€58,50)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-warning"></span>Costos estimados (€3,00)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-success"></span>Utilidad estimada (€73,50)</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm pt-2 border-t border-light-outline-variant">
+            <div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Franelas</span>
+              <p class="font-mono text-mono-md tabular-nums">€36,00</p>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Impresión DTF</span>
+              <p class="font-mono text-mono-md tabular-nums">€18,00</p>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Empaques</span>
+              <p class="font-mono text-mono-md tabular-nums">€4,50</p>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-warning">Consumibles (Est.)</span>
+              <p class="font-mono text-mono-md tabular-nums text-warning">€3,00</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Separated Commercial vs Cost Summary -->
+        <article class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-light-on-surface">Desglose financiero separado</h2>
+          <div class="flex flex-col gap-2 text-body-sm">
+            <div class="flex justify-between">
+              <span class="text-light-on-surface-variant">Ingreso por venta</span>
+              <strong class="font-mono tabular-nums">€135,00</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-light-on-surface-variant">Dinero cobrado al cliente</span>
+              <strong class="font-mono tabular-nums text-success">€90,00</strong>
+            </div>
+            <div class="flex justify-between pb-2 border-b border-light-outline-variant">
+              <span class="text-light-on-surface-variant">Saldo por cobrar del cliente</span>
+              <strong class="font-mono tabular-nums text-warning">€45,00</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-light-on-surface-variant">Costos reales registrados</span>
+              <strong class="font-mono tabular-nums">€58,50</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-warning">Costos estimados</span>
+              <strong class="font-mono tabular-nums text-warning">€3,00</strong>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-light-outline-variant font-label text-label-md">
+              <span>Utilidad provisional</span>
+              <strong class="font-mono tabular-nums text-success">+€73,50 (54,44 %)</strong>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SCREEN 12: COSTOS DENTRO DE LA FICHA DEL PEDIDO -->
+    <section id="panel-costos" class="ped-panel bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-sm overflow-hidden flex flex-col">
+      <header class="p-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div>
+          <h2 class="font-title text-title-md text-light-on-surface">Costos asociados al pedido PED-0025</h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant">Los costos provenientes de compras muestran su enlace directo y no se duplican.</p>
+        </div>
+        <button id="btn-add-cost-2" type="button" class="px-3.5 py-1.5 rounded-md bg-primary-tint text-on-primary-tint font-label text-label-sm">+ Agregar costo manual</button>
+      </header>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-light-outline-variant bg-light-surface-container-low/50">
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Concepto</th>
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Origen</th>
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Tipo de costo</th>
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Real / Estimado</th>
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Moneda</th>
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant">Importe original</th>
+              <th class="py-3 px-4 font-label text-label-sm text-light-on-surface-variant text-right">Equivalencia (EUR)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-light-outline-variant">
+            <tr>
+              <td class="py-3 px-4 font-label text-label-md">9 Franelas blancas algodón peinado</td>
+              <td class="py-3 px-4"><a href="#cmp-0042" class="font-mono text-mono-sm text-on-primary-tint hover:underline">Compra #CMP-0042 →</a></td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-primary-tint text-on-primary-tint font-label text-label-sm">Materiales</span></td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Real</span></td>
+              <td class="py-3 px-4 font-mono text-mono-sm">USD</td>
+              <td class="py-3 px-4 font-mono text-mono-sm tabular-nums">$39,00</td>
+              <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-right">€36,00</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-label text-label-md">Impresión DTF frente y espalda</td>
+              <td class="py-3 px-4"><a href="#cmp-0041" class="font-mono text-mono-sm text-on-primary-tint hover:underline">Compra #CMP-0041 →</a></td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Servicios externos</span></td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Real</span></td>
+              <td class="py-3 px-4 font-mono text-mono-sm">EUR</td>
+              <td class="py-3 px-4 font-mono text-mono-sm tabular-nums">€18,00</td>
+              <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-right">€18,00</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-label text-label-md">Bolsas kraft y etiquetas</td>
+              <td class="py-3 px-4 font-body text-body-sm text-light-on-surface-variant">Gasto asociado</td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-light-surface-container-high text-light-on-surface-variant font-label text-label-sm">Empaques</span></td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Real</span></td>
+              <td class="py-3 px-4 font-mono text-mono-sm">EUR</td>
+              <td class="py-3 px-4 font-mono text-mono-sm tabular-nums">€4,50</td>
+              <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-right">€4,50</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-label text-label-md">Papel siliconado y cinta térmica</td>
+              <td class="py-3 px-4 font-body text-body-sm text-light-on-surface-variant">Registro manual</td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Consumibles</span></td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Estimado</span></td>
+              <td class="py-3 px-4 font-mono text-mono-sm">EUR</td>
+              <td class="py-3 px-4 font-mono text-mono-sm tabular-nums">€3,00</td>
+              <td class="py-3 px-4 font-mono text-mono-md tabular-nums text-right text-warning">€3,00</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panel-resumen" hidden class="ped-panel bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm">
+      <h2 class="font-title text-title-md mb-2">Resumen PED-0025</h2>
+      <p class="font-body text-body-md text-light-on-surface-variant">9 franelas personalizadas · Venta €135,00 · Costo acumulado €61,50 · Utilidad €73,50.</p>
+    </section>
+
+  </main>
+
+  <!-- Right Side Drawer (460px): Agregar Costo Manual -->
+  <aside id="cost-drawer" hidden class="fixed top-0 right-0 z-50 w-full sm:w-[460px] h-[1024px] bg-light-surface-container-lowest border-l border-light-outline-variant shadow-2xl flex flex-col" data-stitch-vh="h-[1024px]===h-screen">
+    <header class="p-gutter-md border-b border-light-outline-variant flex items-center justify-between shrink-0">
+      <div>
+        <span class="font-label text-label-sm text-on-primary-tint">PED-0025</span>
+        <h2 class="font-headline text-headline-md text-light-on-surface">Agregar costo manual</h2>
+      </div>
+      <button id="btn-close-cost" type="button" aria-label="Cerrar drawer" class="w-9 h-9 rounded-DEFAULT border border-light-outline-variant inline-flex items-center justify-center">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div class="flex-1 overflow-y-auto p-gutter-md flex flex-col gap-gutter-md">
+      <label class="flex flex-col gap-1">
+        <span class="font-label text-label-md">Concepto *</span>
+        <input type="text" placeholder="Ej. Mano de obra planchado" class="rounded-md border border-light-outline-variant px-3 py-2 text-body-md focus:border-primary-bright focus-visible:ring-2 focus-visible:ring-primary-bright focus:outline-none">
+      </label>
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-md">Tipo de costo</span>
+          <select class="rounded-md border border-light-outline-variant px-3 py-2 text-body-sm focus:border-primary-bright focus-visible:ring-2 focus-visible:ring-primary-bright focus:outline-none">
+            <option>Materiales</option>
+            <option>Servicios externos</option>
+            <option selected>Mano de obra</option>
+            <option>Consumibles</option>
+            <option>Costos indirectos</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-md">Naturaleza</span>
+          <select class="rounded-md border border-light-outline-variant px-3 py-2 text-body-sm focus:border-primary-bright focus-visible:ring-2 focus-visible:ring-primary-bright focus:outline-none">
+            <option selected>Costo real</option>
+            <option>Costo estimado</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-md">Moneda</span>
+          <select class="rounded-md border border-light-outline-variant px-3 py-2 font-mono text-mono-sm focus:border-primary-bright focus-visible:ring-2 focus-visible:ring-primary-bright focus:outline-none">
+            <option selected>EUR (€)</option>
+            <option>USD ($)</option>
+            <option>VES (Bs.)</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-md">Importe *</span>
+          <input type="text" value="5,00" class="rounded-md border border-light-outline-variant px-3 py-2 font-mono text-mono-md tabular-nums focus:border-primary-bright focus-visible:ring-2 focus-visible:ring-primary-bright focus:outline-none">
+        </label>
+      </div>
+    </div>
+    <footer class="p-gutter-md border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm shrink-0">
+      <button id="btn-cancel-cost" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant font-label text-label-md">Cancelar</button>
+      <button type="button" class="px-5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md">Guardar</button>
+    </footer>
+  </aside>
+
+  <!-- Signature Creatix Bottom Floating Navigation Dock -->
+  <nav aria-label="Navegación principal Creatix" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-3xl w-[94%] sm:w-auto">
+    <div class="flex items-center justify-around sm:justify-center gap-gutter-sm sm:gap-gutter-md px-5 py-2.5 rounded-full bg-gradient-to-r from-light-primary to-light-secondary text-light-on-primary shadow-xl">
+      <a href="#inicio" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+        <span class="font-label text-label-sm">Inicio</span>
+      </a>
+      <a href="#pedidos" aria-current="page" class="flex flex-col items-center gap-0.5 px-3.5 py-1 rounded-full bg-light-surface-container-lowest text-light-primary shadow-sm">
+        <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">receipt_long</span>
+        <span class="font-label text-label-sm">Pedidos</span>
+      </a>
+      <a href="#compras" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">shopping_bag</span>
+        <span class="font-label text-label-sm">Compras</span>
+      </a>
+      <a href="#clientes" class="hidden sm:flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">group</span>
+        <span class="font-label text-label-sm">Clientes</span>
+      </a>
+      <a href="#config" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-DEFAULT hover:bg-light-surface-container-lowest/15">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+        <span class="font-label text-label-sm">Ajustes</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      const drawer = document.getElementById('cost-drawer');
+      [document.getElementById('btn-add-cost'), document.getElementById('btn-add-cost-2')].forEach(b => b && b.addEventListener('click', () => { drawer.hidden = false; }));
+      [document.getElementById('btn-close-cost'), document.getElementById('btn-cancel-cost')].forEach(b => b && b.addEventListener('click', () => { drawer.hidden = true; }));
+    })();
+  </script>
+
+
+</body></html>

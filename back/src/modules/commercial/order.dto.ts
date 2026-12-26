@@ -20,6 +20,11 @@ import { ClientDeliverySnapshotDto } from './client.dto';
 import { CommercialPermission } from './commercial-authorization.service';
 import { OrderLineCustomizationDto } from './order-customization.dto';
 import {
+  OrderCancellationReasonOptionDto,
+  OrderDeliveryResponseDto,
+  OrderPaymentResponseDto,
+} from './order-operations.dto';
+import {
   OrderEventType,
   OrderPaymentStatus,
   OrderProductionStatus,
@@ -189,6 +194,9 @@ export class OrderFormOptionsResponseDto {
   @ApiProperty({ type: [OrderFormOptionItemDto] })
   locations: OrderFormOptionItemDto[];
 
+  @ApiProperty({ type: [OrderCancellationReasonOptionDto] })
+  cancellationReasons: OrderCancellationReasonOptionDto[];
+
   @ApiProperty({ type: [OrderCampaignOptionDto] })
   campaigns: OrderCampaignOptionDto[];
 
@@ -308,6 +316,75 @@ export class CreateOrderDto {
   @IsUUID('4')
   deliveryContactId?: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== '')
+  @IsUUID('4')
+  courierAgencyId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  courierAgencyName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  courierAgencyCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(160)
+  courierAgencyBranch?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(80)
+  courierAgencyState?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(100)
+  courierAgencyCity?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(500)
+  courierAgencyAddress?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(180)
+  recipientName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  recipientDocument?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  recipientPhone?: string | null;
+
   @ApiPropertyOptional({
     description:
       'Responsable inicial opcional (por defecto el creador; seleccionar a otro miembro requiere permiso ORDERS_REASSIGN)',
@@ -426,6 +503,75 @@ export class UpdateOrderDto {
   @ValidateIf((_, value) => value !== null && value !== '')
   @IsUUID('4')
   deliveryContactId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== '')
+  @IsUUID('4')
+  courierAgencyId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  courierAgencyName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  courierAgencyCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(160)
+  courierAgencyBranch?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(80)
+  courierAgencyState?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(100)
+  courierAgencyCity?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(500)
+  courierAgencyAddress?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(180)
+  recipientName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  recipientDocument?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(40)
+  recipientPhone?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -559,6 +705,59 @@ export class OrderListQueryDto {
   @IsOptional()
   @IsIn(['all', 'DRAFT', 'CONFIRMED', 'DELIVERED', 'CANCELLED'])
   status?: 'all' | OrderStatus;
+
+  @ApiPropertyOptional({
+    enum: ['all', 'UNPAID', 'PARTIAL', 'PAID', 'REFUNDED'],
+    default: 'all',
+  })
+  @IsOptional()
+  @IsIn(['all', 'UNPAID', 'PARTIAL', 'PAID', 'REFUNDED'])
+  paymentStatus?: 'all' | OrderPaymentStatus;
+
+  @ApiPropertyOptional({
+    enum: [
+      'all',
+      'PENDING',
+      'IN_DESIGN',
+      'IN_PRODUCTION',
+      'READY',
+      'NOT_APPLICABLE',
+    ],
+    default: 'all',
+  })
+  @IsOptional()
+  @IsIn([
+    'all',
+    'PENDING',
+    'IN_DESIGN',
+    'IN_PRODUCTION',
+    'READY',
+    'NOT_APPLICABLE',
+  ])
+  productionStatus?: 'all' | OrderProductionStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  salesChannelId?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01' })
+  @IsOptional()
+  @IsDateString()
+  dateFrom?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-31' })
+  @IsOptional()
+  @IsDateString()
+  dateTo?: string;
+
+  @ApiPropertyOptional({
+    enum: ['recent', 'oldest', 'total_desc', 'total_asc', 'number'],
+    default: 'recent',
+  })
+  @IsOptional()
+  @IsIn(['recent', 'oldest', 'total_desc', 'total_asc', 'number'])
+  sort?: 'recent' | 'oldest' | 'total_desc' | 'total_asc' | 'number';
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -835,8 +1034,29 @@ export class OrderDetailDto extends OrderSummaryDto {
   @ApiPropertyOptional({ nullable: true })
   notes: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  cancelledAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  cancellationReasonId: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  cancellationReasonNameSnapshot: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  cancellationObservations: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  deliveredAt: Date | null;
+
   @ApiProperty({ type: [OrderLineResponseDto] })
   lines: OrderLineResponseDto[];
+
+  @ApiProperty({ type: [OrderPaymentResponseDto] })
+  payments: OrderPaymentResponseDto[];
+
+  @ApiProperty({ type: [OrderDeliveryResponseDto] })
+  deliveries: OrderDeliveryResponseDto[];
 
   @ApiProperty({ type: [OrderEventResponseDto] })
   events: OrderEventResponseDto[];
@@ -857,6 +1077,26 @@ export class OrderStatsDto {
 
   @ApiProperty()
   cancelled: number;
+
+  @ApiProperty()
+  pendingBalance: number;
+}
+
+export class OrderReceiptDto {
+  @ApiProperty()
+  tenantName: string;
+
+  @ApiProperty()
+  orderNumber: string;
+
+  @ApiProperty()
+  emittedAt: string;
+
+  @ApiProperty()
+  whatsappText: string;
+
+  @ApiProperty({ type: OrderDetailDto })
+  order: OrderDetailDto;
 }
 
 export class OrderPageDto {
@@ -877,4 +1117,253 @@ export class OrderPageDto {
 
   @ApiProperty({ type: OrderStatsDto })
   stats: OrderStatsDto;
+}
+
+export class CommercialDashboardQueryDto {
+  @ApiPropertyOptional({ enum: ['all', 'mine'], default: 'all' })
+  @IsOptional()
+  @IsIn(['all', 'mine'])
+  scope?: 'all' | 'mine';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  ownerUserId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  campaignId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  branchId?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  dateFrom?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-31' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  dateTo?: string;
+}
+
+export class DashboardKpisDto {
+  @ApiProperty()
+  totalOrders: number;
+
+  @ApiProperty()
+  activeOrders: number;
+
+  @ApiProperty()
+  draftOrders: number;
+
+  @ApiProperty()
+  confirmedOrders: number;
+
+  @ApiProperty()
+  deliveredOrders: number;
+
+  @ApiProperty()
+  cancelledOrders: number;
+
+  @ApiProperty()
+  pendingDeliveryOrders: number;
+
+  @ApiProperty()
+  pendingPaymentOrders: number;
+
+  @ApiProperty()
+  pendingCustomizationApprovals: number;
+}
+
+export class DashboardSalesCurrencyDto {
+  @ApiProperty()
+  currencyCode: string;
+
+  @ApiProperty()
+  ordersCount: number;
+
+  @ApiProperty()
+  salesTotal: string;
+
+  @ApiProperty()
+  appliedPaidTotal: string;
+
+  @ApiProperty()
+  pendingBalanceTotal: string;
+}
+
+export class DashboardCollectionCurrencyDto {
+  @ApiProperty()
+  currencyCode: string;
+
+  @ApiProperty()
+  paymentsCount: number;
+
+  @ApiProperty()
+  collectedTotal: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  vesEquivalentTotal: string | null;
+}
+
+export class DashboardProductionCountDto {
+  @ApiProperty({ enum: OrderProductionStatus })
+  status: OrderProductionStatus;
+
+  @ApiProperty()
+  count: number;
+}
+
+export class DashboardOwnerSummaryDto {
+  @ApiProperty({ type: OrderActorDto })
+  owner: OrderActorDto;
+
+  @ApiProperty()
+  ordersCount: number;
+
+  @ApiProperty()
+  activeOrdersCount: number;
+
+  @ApiProperty()
+  pendingDeliveryCount: number;
+
+  @ApiProperty()
+  pendingPaymentCount: number;
+}
+
+export class DashboardRecentPaymentDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  orderId: string;
+
+  @ApiProperty()
+  orderNumber: string;
+
+  @ApiProperty()
+  clientName: string;
+
+  @ApiProperty()
+  paymentMethod: string;
+
+  @ApiProperty()
+  currencyCode: string;
+
+  @ApiProperty()
+  amount: string;
+
+  @ApiProperty()
+  orderCurrencyCode: string;
+
+  @ApiProperty()
+  orderCurrencyAmount: string;
+
+  @ApiProperty()
+  paymentDate: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  reference: string | null;
+
+  @ApiProperty()
+  recordedByName: string;
+
+  @ApiProperty()
+  orderOwnerName: string;
+}
+
+export class CommercialDashboardResponseDto {
+  @ApiProperty()
+  tenantName: string;
+
+  @ApiProperty()
+  generatedAt: string;
+
+  @ApiProperty({ type: DashboardKpisDto })
+  kpis: DashboardKpisDto;
+
+  @ApiProperty({ type: [DashboardSalesCurrencyDto] })
+  salesByCurrency: DashboardSalesCurrencyDto[];
+
+  @ApiProperty({ type: [DashboardCollectionCurrencyDto] })
+  collectionsByCurrency: DashboardCollectionCurrencyDto[];
+
+  @ApiProperty({ type: [DashboardProductionCountDto] })
+  productionBreakdown: DashboardProductionCountDto[];
+
+  @ApiProperty({ type: [DashboardOwnerSummaryDto] })
+  byOwner: DashboardOwnerSummaryDto[];
+
+  @ApiProperty({ type: [OrderSummaryDto] })
+  recentOrders: OrderSummaryDto[];
+
+  @ApiProperty({ type: [DashboardRecentPaymentDto] })
+  recentPayments: DashboardRecentPaymentDto[];
+}
+
+export class CourierAgencyQueryDto {
+  @ApiPropertyOptional({ example: 'MRW' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  courier?: string;
+
+  @ApiPropertyOptional({ example: 'Distrito Capital' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  state?: string;
+
+  @ApiPropertyOptional({ example: 'Caracas' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
+}
+
+export class CourierAgencyItemDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  courierCode: string;
+
+  @ApiProperty()
+  code: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  state: string;
+
+  @ApiProperty()
+  city: string;
+
+  @ApiProperty()
+  address: string;
+}
+
+export class CourierAgenciesResponseDto {
+  @ApiProperty({ type: [String] })
+  states: string[];
+
+  @ApiProperty({ type: [String] })
+  cities: string[];
+
+  @ApiProperty({ type: [CourierAgencyItemDto] })
+  agencies: CourierAgencyItemDto[];
 }

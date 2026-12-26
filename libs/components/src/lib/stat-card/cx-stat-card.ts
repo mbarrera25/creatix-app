@@ -11,10 +11,12 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
     </article>
   `,
   styles: [`
-    :host { min-width:0 }
-    .stat-card { min-height:96px; display:flex; align-items:center; gap:12px; padding:16px; border:1px solid var(--cx-border); border-radius:14px; background:var(--cx-surface) }
+    :host { display:block; min-width:0 }
+    .stat-card { height:100%; box-sizing:border-box; min-height:96px; display:flex; align-items:center; gap:12px; padding:16px; border:1px solid var(--cx-border); border-radius:14px; background:var(--cx-surface) }
     .icon { width:39px; height:39px; display:grid; place-items:center; flex-shrink:0; border-radius:11px; color:var(--cx-primary); background:#f1eaff }
+    .icon ::ng-deep svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; display:block }
     .icon.success { color:#059669; background:#dcfce7 }
+    .icon.warning { color:#d97706; background:#fef3c7 }
     .icon.neutral { color:var(--cx-text-secondary); background:#f1f5f9 }
     .icon.info { color:#4f46e5; background:#e0e7ff }
     small { display:block; color:var(--cx-text-secondary); font-size:12px }

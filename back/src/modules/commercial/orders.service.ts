@@ -5,6 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import {
+  CancellationReturnReason,
+  CancellationReturnReasonType,
+} from '../catalogs/cancellation-return-reason.entity';
 import { Currency } from '../catalogs/currency.entity';
 import { CustomizationLocation } from '../catalogs/customization-location.entity';
 import { DeliveryMethod } from '../catalogs/delivery-method.entity';
@@ -34,14 +38,18 @@ import { TenantMembership } from '../tenants/tenant-membership.entity';
 import { Tenant, TenantStatus } from '../tenants/tenant.entity';
 import { User } from '../tenants/user.entity';
 import { Campaign, CampaignStatus } from './campaign.entity';
-import { Client } from './client.entity';
+import { Client, ClientAddressType } from './client.entity';
+import { ClientDeliverySnapshotDto } from './client.dto';
 import { ClientsService } from './clients.service';
+import { CourierAgency } from './courier-agency.entity';
 import {
   CommercialAuthorizationService,
   CommercialPermission,
 } from './commercial-authorization.service';
 import {
+  formatDocumentDisplay,
   normalizeMultilineOptionalText,
+  normalizeOptionalText,
   normalizeTextKey,
 } from './commercial-normalization';
 import {
@@ -50,8 +58,26 @@ import {
   convertMoneyByRate,
   parsePositiveExchangeRate,
 } from './order-decimal';
+import {
+  CustomizationApprovalStatus,
+  OrderLineCustomization,
+} from './order-customization.entity';
 import { OrderCustomizationsService } from './order-customizations.service';
 import {
+  OrderPayment,
+  OrderPaymentRecordStatus,
+} from './order-operations.entity';
+import { OrderOperationsService } from './order-operations.service';
+import {
+  buildNonFiscalReceiptPdf,
+  buildShippingLabelPdf,
+  buildWhatsAppSummaryText,
+} from './order-receipt-pdf';
+import {
+  CommercialDashboardQueryDto,
+  CommercialDashboardResponseDto,
+  CourierAgenciesResponseDto,
+  CourierAgencyQueryDto,
   CreateOrderDto,
   OrderActorDto,
   OrderCatalogQueryDto,
@@ -64,6 +90,7 @@ import {
   OrderListQueryDto,
   OrderOwnerOptionDto,
   OrderPageDto,
+  OrderReceiptDto,
   OrderSummaryDto,
   ReassignOrderOwnerDto,
   ResolvedOrderRateDto,
@@ -95,6 +122,7 @@ export class OrdersService {
     private readonly clients: ClientsService,
     private readonly exchangeRates: ExchangeRatesService,
     private readonly customizations: OrderCustomizationsService,
+    private readonly operations: OrderOperationsService,
   ) {}
 
   async getFormOptions(
@@ -117,6 +145,7 @@ export class OrdersService {
         campaigns,
         techniques,
         locations,
+        cancellationReasons,
         owners,
       ] = await Promise.all([
         manager.getRepository(Branch).find({
@@ -161,6 +190,14 @@ export class OrdersService {
         }),
         manager.getRepository(CustomizationLocation).find({
           where: { tenantId: tenant.id, isActive: true },
+          order: { name: 'ASC' },
+        }),
+        manager.getRepository(CancellationReturnReason).find({
+          where: {
+            tenantId: tenant.id,
+            type: CancellationReturnReasonType.CANCELLATION,
+            isActive: true,
+          },
           order: { name: 'ASC' },
         }),
         this.loadActiveOwners(manager, tenant.id),
@@ -226,6 +263,12 @@ export class OrdersService {
           id: l.id,
           name: l.name,
           code: l.code,
+        })),
+        cancellationReasons: cancellationReasons.map((r) => ({
+          id: r.id,
+          name: r.name,
+          code: r.code,
+          requiresObservations: r.requiresObservations,
         })),
         campaigns: campaigns.map((cp) => ({
           id: cp.id,
@@ -428,6 +471,21 @@ export class OrdersService {
       if (query.status && query.status !== 'all') {
         qb.andWhere('o.status = :status', { status: query.status });
       }
+      if (query.paymentStatus && query.paymentStatus !== 'all') {
+        qb.andWhere('o."paymentStatus" = :paymentStatus', {
+          paymentStatus: query.paymentStatus,
+        });
+      }
+      if (query.productionStatus && query.productionStatus !== 'all') {
+        qb.andWhere('o."productionStatus" = :productionStatus', {
+          productionStatus: query.productionStatus,
+        });
+      }
+      if (query.salesChannelId) {
+        qb.andWhere('o."salesChannelId" = :salesChannelId', {
+          salesChannelId: query.salesChannelId,
+        });
+      }
       if (query.campaignId) {
         qb.andWhere('o."campaignId" = :campaignId', {
           campaignId: query.campaignId,
@@ -444,6 +502,14 @@ export class OrdersService {
           currencyId: query.currencyId,
         });
       }
+      if (query.dateFrom) {
+        const from = this.normalizeDateOnly(query.dateFrom, 'Fecha desde');
+        if (from) qb.andWhere('o."orderDate" >= :dateFrom', { dateFrom: from });
+      }
+      if (query.dateTo) {
+        const to = this.normalizeDateOnly(query.dateTo, 'Fecha hasta');
+        if (to) qb.andWhere('o."orderDate" <= :dateTo', { dateTo: to });
+      }
 
       const rawSearch = query.search?.trim() ?? '';
       if (rawSearch.length > 0) {
@@ -455,10 +521,29 @@ export class OrdersService {
       }
 
       const total = await qb.getCount();
+      switch (query.sort) {
+        case 'oldest':
+          qb.orderBy('o.orderDate', 'ASC')
+            .addOrderBy('o.createdAt', 'ASC')
+            .addOrderBy('o.id', 'ASC');
+          break;
+        case 'total_desc':
+          qb.orderBy('o.totalAmount', 'DESC').addOrderBy('o.createdAt', 'DESC');
+          break;
+        case 'total_asc':
+          qb.orderBy('o.totalAmount', 'ASC').addOrderBy('o.createdAt', 'DESC');
+          break;
+        case 'number':
+          qb.orderBy('o.orderNumber', 'DESC');
+          break;
+        default:
+          qb.orderBy('o.orderDate', 'DESC')
+            .addOrderBy('o.createdAt', 'DESC')
+            .addOrderBy('o.id', 'DESC');
+          break;
+      }
+
       const orders = await qb
-        .orderBy('o.orderDate', 'DESC')
-        .addOrderBy('o.createdAt', 'DESC')
-        .addOrderBy('o.id', 'DESC')
         .skip((page - 1) * pageSize)
         .take(pageSize)
         .getMany();
@@ -481,6 +566,10 @@ export class OrdersService {
           `COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int`,
           'cancelled',
         )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status IN ('CONFIRMED', 'DELIVERED') AND o."balanceAmount" > 0)::int`,
+          'pendingBalance',
+        )
         .where('o."tenantId" = :tenantId', { tenantId: tenant.id })
         .getRawOne<{
           total: number;
@@ -488,6 +577,7 @@ export class OrdersService {
           confirmed: number;
           delivered: number;
           cancelled: number;
+          pendingBalance: number;
         }>();
 
       return {
@@ -502,6 +592,7 @@ export class OrdersService {
           confirmed: Number(statsRow?.confirmed ?? 0),
           delivered: Number(statsRow?.delivered ?? 0),
           cancelled: Number(statsRow?.cancelled ?? 0),
+          pendingBalance: Number(statsRow?.pendingBalance ?? 0),
         },
       };
     });
@@ -521,6 +612,150 @@ export class OrdersService {
       );
       const order = await this.requireOrder(manager, tenant.id, orderId);
       return this.hydrateDetail(manager, tenant.id, order);
+    });
+  }
+
+  async getReceipt(
+    userId: string,
+    tenantId: string | undefined,
+    orderId: string,
+  ): Promise<OrderReceiptDto> {
+    return this.database.transaction(async (manager) => {
+      const { tenant } = await this.requireTenant(
+        manager,
+        userId,
+        tenantId,
+        CommercialPermission.ORDERS_VIEW,
+      );
+      const order = await this.requireOrder(manager, tenant.id, orderId);
+      const detail = await this.hydrateDetail(manager, tenant.id, order);
+      // Nunca exponer archivos privados en el comprobante
+      const sanitized: OrderDetailDto = {
+        ...detail,
+        lines: detail.lines.map((l) => ({
+          ...l,
+          customizations: l.customizations.map((c) => ({
+            ...c,
+            attachments: [],
+          })),
+        })),
+        deliveries: detail.deliveries.map((d) => ({
+          ...d,
+          hasEvidence: false,
+          evidenceFileName: null,
+          evidenceMimeType: null,
+        })),
+      };
+      return {
+        tenantName: tenant.name,
+        orderNumber: sanitized.orderNumber,
+        emittedAt: new Date().toISOString(),
+        whatsappText: buildWhatsAppSummaryText(tenant.name, sanitized),
+        order: sanitized,
+      };
+    });
+  }
+
+  async getReceiptPdf(
+    userId: string,
+    tenantId: string | undefined,
+    orderId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const receipt = await this.getReceipt(userId, tenantId, orderId);
+    const buffer = buildNonFiscalReceiptPdf(receipt.tenantName, receipt.order);
+    return {
+      buffer,
+      fileName: `comprobante-${receipt.orderNumber}.pdf`,
+    };
+  }
+
+  async getShippingLabelPdf(
+    userId: string,
+    tenantId: string | undefined,
+    orderId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const receipt = await this.getReceipt(userId, tenantId, orderId);
+    const buffer = buildShippingLabelPdf(receipt.tenantName, receipt.order);
+    return {
+      buffer,
+      fileName: `etiqueta-envio-${receipt.orderNumber}.pdf`,
+    };
+  }
+
+  async listCourierAgencies(
+    userId: string,
+    tenantId: string | undefined,
+    query: CourierAgencyQueryDto,
+  ): Promise<CourierAgenciesResponseDto> {
+    return this.database.transaction(async (manager) => {
+      const { tenant } = await this.requireTenant(
+        manager,
+        userId,
+        tenantId,
+        CommercialPermission.ORDERS_VIEW,
+      );
+
+      const courier = normalizeOptionalText(query.courier)?.toUpperCase();
+      const stateFilter = normalizeOptionalText(query.state);
+      const cityFilter = normalizeOptionalText(query.city);
+      const searchFilter = normalizeOptionalText(query.search)?.toLowerCase();
+
+      const baseQb = manager
+        .createQueryBuilder(CourierAgency, 'a')
+        .where('(a."tenantId" IS NULL OR a."tenantId" = :tenantId)', {
+          tenantId: tenant.id,
+        })
+        .andWhere('a."isActive" = true');
+
+      if (courier) {
+        baseQb.andWhere('UPPER(a."courierCode") = :courier', { courier });
+      }
+
+      const allForCourier = await baseQb
+        .orderBy('a.state', 'ASC')
+        .addOrderBy('a.city', 'ASC')
+        .addOrderBy('a.name', 'ASC')
+        .getMany();
+
+      const states = Array.from(new Set(allForCourier.map((a) => a.state)));
+      const cityPool = stateFilter
+        ? allForCourier.filter(
+            (a) => a.state.toLowerCase() === stateFilter.toLowerCase(),
+          )
+        : allForCourier;
+      const cities = Array.from(new Set(cityPool.map((a) => a.city)));
+
+      const filtered = allForCourier.filter((a) => {
+        if (
+          stateFilter &&
+          a.state.toLowerCase() !== stateFilter.toLowerCase()
+        ) {
+          return false;
+        }
+        if (cityFilter && a.city.toLowerCase() !== cityFilter.toLowerCase()) {
+          return false;
+        }
+        if (searchFilter) {
+          const hay =
+            `${a.code} ${a.name} ${a.city} ${a.state} ${a.address}`.toLowerCase();
+          if (!hay.includes(searchFilter)) return false;
+        }
+        return true;
+      });
+
+      return {
+        states,
+        cities,
+        agencies: filtered.map((a) => ({
+          id: a.id,
+          courierCode: a.courierCode,
+          code: a.code,
+          name: a.name,
+          state: a.state,
+          city: a.city,
+          address: a.address,
+        })),
+      };
     });
   }
 
@@ -582,6 +817,13 @@ export class OrdersService {
         refs.client.id,
         dto.deliveryAddressId ?? null,
         dto.deliveryContactId ?? null,
+      );
+      await this.applyAgencyAndRecipientToSnapshot(
+        manager,
+        tenant.id,
+        refs.client,
+        deliverySnapshot,
+        dto,
       );
 
       const preparedLines = await this.prepareOrderLines(
@@ -813,10 +1055,23 @@ export class OrdersService {
         );
       }
 
+      const hasAgencyOrRecipientInput =
+        dto.courierAgencyId !== undefined ||
+        dto.courierAgencyName !== undefined ||
+        dto.courierAgencyCode !== undefined ||
+        dto.courierAgencyBranch !== undefined ||
+        dto.courierAgencyState !== undefined ||
+        dto.courierAgencyCity !== undefined ||
+        dto.courierAgencyAddress !== undefined ||
+        dto.recipientName !== undefined ||
+        dto.recipientDocument !== undefined ||
+        dto.recipientPhone !== undefined;
+
       const shouldRefreshDelivery =
         dto.clientId !== undefined ||
         dto.deliveryAddressId !== undefined ||
-        dto.deliveryContactId !== undefined;
+        dto.deliveryContactId !== undefined ||
+        hasAgencyOrRecipientInput;
 
       if (shouldRefreshDelivery) {
         const nextAddressId =
@@ -838,6 +1093,35 @@ export class OrdersService {
           nextAddressId,
           nextContactId,
         );
+        // Preservar datos previos de agencia/destinatario si no vienen en este PATCH
+        if (
+          !hasAgencyOrRecipientInput &&
+          (order.deliverySnapshot?.agencyId ||
+            order.deliverySnapshot?.addressType === ClientAddressType.AGENCY ||
+            order.deliverySnapshot?.recipientDocument ||
+            order.deliverySnapshot?.recipientName)
+        ) {
+          snapshot.addressType = order.deliverySnapshot.addressType;
+          snapshot.courierAgency = order.deliverySnapshot.courierAgency;
+          snapshot.agencyId = order.deliverySnapshot.agencyId;
+          snapshot.agencyCode = order.deliverySnapshot.agencyCode;
+          snapshot.agencyBranch = order.deliverySnapshot.agencyBranch;
+          snapshot.addressLabel = order.deliverySnapshot.addressLabel;
+          snapshot.addressLine = order.deliverySnapshot.addressLine;
+          snapshot.city = order.deliverySnapshot.city;
+          snapshot.state = order.deliverySnapshot.state;
+          snapshot.recipientName = order.deliverySnapshot.recipientName;
+          snapshot.recipientDocument = order.deliverySnapshot.recipientDocument;
+          snapshot.recipientPhone = order.deliverySnapshot.recipientPhone;
+        } else {
+          await this.applyAgencyAndRecipientToSnapshot(
+            manager,
+            tenant.id,
+            refs.client,
+            snapshot,
+            dto,
+          );
+        }
         order.deliverySnapshot = snapshot;
         order.deliveryAddressId = snapshot.addressId;
         order.deliveryContactId = snapshot.contactId;
@@ -1639,22 +1923,25 @@ export class OrdersService {
       ),
     );
 
-    const [stockMap, eventActorsMap, customizationsMap] = await Promise.all([
-      this.loadVariantStockMap(
-        manager,
-        tenantId,
-        lines.map((l) => ({
-          variantId: l.variantId,
-          inventoryControl: l.inventoryControlSnapshot,
-        })),
-      ),
-      this.loadActorsMap(manager, tenantId, eventUserIds),
-      this.customizations.loadCustomizationsForLines(
-        manager,
-        tenantId,
-        lines.map((l) => l.id),
-      ),
-    ]);
+    const [stockMap, eventActorsMap, customizationsMap, payments, deliveries] =
+      await Promise.all([
+        this.loadVariantStockMap(
+          manager,
+          tenantId,
+          lines.map((l) => ({
+            variantId: l.variantId,
+            inventoryControl: l.inventoryControlSnapshot,
+          })),
+        ),
+        this.loadActorsMap(manager, tenantId, eventUserIds),
+        this.customizations.loadCustomizationsForLines(
+          manager,
+          tenantId,
+          lines.map((l) => l.id),
+        ),
+        this.operations.loadPaymentsForOrder(manager, tenantId, order.id),
+        this.operations.loadDeliveriesForOrder(manager, tenantId, order.id),
+      ]);
 
     const lineDtos: OrderLineResponseDto[] = lines.map((l) => {
       const stock = stockMap.get(l.variantId) ?? {
@@ -1708,7 +1995,14 @@ export class OrdersService {
       deliveryMethodSnapshot: order.deliveryMethodSnapshot,
       deliverySnapshot: order.deliverySnapshot,
       notes: order.notes,
+      cancelledAt: order.cancelledAt,
+      cancellationReasonId: order.cancellationReasonId,
+      cancellationReasonNameSnapshot: order.cancellationReasonNameSnapshot,
+      cancellationObservations: order.cancellationObservations,
+      deliveredAt: order.deliveredAt,
       lines: lineDtos,
+      payments,
+      deliveries,
       events: eventDtos,
     };
   }
@@ -2020,6 +2314,538 @@ export class OrdersService {
         : new Date(asOfIso),
       exchangeRateSource: `${latest.provider}_${latest.captureMethod}`,
     };
+  }
+
+  async getDashboard(
+    userId: string,
+    tenantId: string | undefined,
+    query: CommercialDashboardQueryDto,
+  ): Promise<CommercialDashboardResponseDto> {
+    return this.database.transaction(async (manager) => {
+      const { tenant } = await this.requireTenant(
+        manager,
+        userId,
+        tenantId,
+        CommercialPermission.ORDERS_VIEW,
+      );
+
+      const dateFrom = this.normalizeDateOnly(query.dateFrom, 'Fecha desde');
+      const dateTo = this.normalizeDateOnly(query.dateTo, 'Fecha hasta');
+      const effectiveOwnerId =
+        query.scope === 'mine' ? userId : query.ownerUserId || undefined;
+
+      const applyOrderFilters = (
+        qb: ReturnType<EntityManager['createQueryBuilder']>,
+        alias = 'o',
+      ) => {
+        qb.where(`${alias}."tenantId" = :tenantId`, { tenantId: tenant.id });
+        if (effectiveOwnerId) {
+          qb.andWhere(`${alias}."ownerUserId" = :ownerUserId`, {
+            ownerUserId: effectiveOwnerId,
+          });
+        }
+        if (query.campaignId) {
+          qb.andWhere(`${alias}."campaignId" = :campaignId`, {
+            campaignId: query.campaignId,
+          });
+        }
+        if (query.branchId) {
+          qb.andWhere(`${alias}."branchId" = :branchId`, {
+            branchId: query.branchId,
+          });
+        }
+        if (dateFrom) {
+          qb.andWhere(`${alias}."orderDate" >= :dateFrom`, { dateFrom });
+        }
+        if (dateTo) {
+          qb.andWhere(`${alias}."orderDate" <= :dateTo`, { dateTo });
+        }
+      };
+
+      // 1. KPIs de pedidos
+      const kpiQb = manager
+        .createQueryBuilder(Order, 'o')
+        .select('COUNT(*)::int', 'totalOrders')
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status IN ('DRAFT','CONFIRMED'))::int`,
+          'activeOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status = 'DRAFT')::int`,
+          'draftOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status = 'CONFIRMED')::int`,
+          'confirmedOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status = 'DELIVERED')::int`,
+          'deliveredOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int`,
+          'cancelledOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status = 'CONFIRMED')::int`,
+          'pendingDeliveryOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status <> 'CANCELLED' AND o."balanceAmount" > 0)::int`,
+          'pendingPaymentOrders',
+        );
+      applyOrderFilters(kpiQb, 'o');
+
+      // 2. Ventas y saldos por moneda (pedidos no cancelados, sin mezclar monedas)
+      const salesQb = manager
+        .createQueryBuilder(Order, 'o')
+        .select('o."currencyCode"', 'currencyCode')
+        .addSelect('COUNT(*)::int', 'ordersCount')
+        .addSelect('COALESCE(SUM(o."totalAmount"), 0)', 'salesTotal')
+        .addSelect('COALESCE(SUM(o."paidAmount"), 0)', 'appliedPaidTotal')
+        .addSelect(
+          'COALESCE(SUM(CASE WHEN o."balanceAmount" > 0 THEN o."balanceAmount" ELSE 0 END), 0)',
+          'pendingBalanceTotal',
+        );
+      applyOrderFilters(salesQb, 'o');
+      salesQb
+        .andWhere('o.status <> :cancelled', {
+          cancelled: OrderStatus.CANCELLED,
+        })
+        .groupBy('o."currencyCode"')
+        .orderBy('o."currencyCode"', 'ASC');
+
+      // 3. Cobros recibidos por moneda del pago (pagos vigentes POSTED, separado de ventas)
+      const collectionsQb = manager
+        .createQueryBuilder(OrderPayment, 'p')
+        .innerJoin(
+          Order,
+          'o',
+          'o.id = p."orderId" AND o."tenantId" = p."tenantId"',
+        )
+        .select('p."currencyCode"', 'currencyCode')
+        .addSelect('COUNT(*)::int', 'paymentsCount')
+        .addSelect('COALESCE(SUM(p.amount), 0)', 'collectedTotal')
+        .addSelect(
+          'SUM(CASE WHEN p."vesEquivalentAmount" IS NOT NULL THEN p."vesEquivalentAmount" ELSE NULL END)',
+          'vesEquivalentTotal',
+        )
+        .where('p."tenantId" = :tenantId AND p.status = :posted', {
+          tenantId: tenant.id,
+          posted: OrderPaymentRecordStatus.POSTED,
+        });
+      if (effectiveOwnerId) {
+        collectionsQb.andWhere('o."ownerUserId" = :ownerUserId', {
+          ownerUserId: effectiveOwnerId,
+        });
+      }
+      if (query.campaignId) {
+        collectionsQb.andWhere('o."campaignId" = :campaignId', {
+          campaignId: query.campaignId,
+        });
+      }
+      if (query.branchId) {
+        collectionsQb.andWhere('o."branchId" = :branchId', {
+          branchId: query.branchId,
+        });
+      }
+      if (dateFrom) {
+        collectionsQb.andWhere('p."paymentDate" >= :dateFrom', { dateFrom });
+      }
+      if (dateTo) {
+        collectionsQb.andWhere('p."paymentDate" <= :dateTo', { dateTo });
+      }
+      collectionsQb
+        .groupBy('p."currencyCode"')
+        .orderBy('p."currencyCode"', 'ASC');
+
+      // 4. Desglose por estado de producción (pedidos no cancelados)
+      const prodQb = manager
+        .createQueryBuilder(Order, 'o')
+        .select('o."productionStatus"', 'status')
+        .addSelect('COUNT(*)::int', 'count');
+      applyOrderFilters(prodQb, 'o');
+      prodQb
+        .andWhere('o.status <> :cancelled', {
+          cancelled: OrderStatus.CANCELLED,
+        })
+        .groupBy('o."productionStatus"');
+
+      // 5. Personalizaciones pendientes de aprobación en pedidos activos
+      const custQb = manager
+        .createQueryBuilder(OrderLineCustomization, 'c')
+        .innerJoin(
+          Order,
+          'o',
+          'o.id = c."orderId" AND o."tenantId" = c."tenantId"',
+        )
+        .select('COUNT(*)::int', 'pending')
+        .where(
+          `c."tenantId" = :tenantId AND c."approvalStatus" <> :approved AND o.status IN ('DRAFT','CONFIRMED')`,
+          {
+            tenantId: tenant.id,
+            approved: CustomizationApprovalStatus.APPROVED,
+          },
+        );
+      if (effectiveOwnerId) {
+        custQb.andWhere('o."ownerUserId" = :ownerUserId', {
+          ownerUserId: effectiveOwnerId,
+        });
+      }
+      if (query.campaignId) {
+        custQb.andWhere('o."campaignId" = :campaignId', {
+          campaignId: query.campaignId,
+        });
+      }
+      if (query.branchId) {
+        custQb.andWhere('o."branchId" = :branchId', {
+          branchId: query.branchId,
+        });
+      }
+      if (dateFrom) {
+        custQb.andWhere('o."orderDate" >= :dateFrom', { dateFrom });
+      }
+      if (dateTo) {
+        custQb.andWhere('o."orderDate" <= :dateTo', { dateTo });
+      }
+
+      // 6. Carga comercial por responsable
+      const ownerQb = manager
+        .createQueryBuilder(Order, 'o')
+        .select('o."ownerUserId"', 'ownerUserId')
+        .addSelect('COUNT(*)::int', 'ordersCount')
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status IN ('DRAFT','CONFIRMED'))::int`,
+          'activeOrdersCount',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status = 'CONFIRMED')::int`,
+          'pendingDeliveryCount',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.status <> 'CANCELLED' AND o."balanceAmount" > 0)::int`,
+          'pendingPaymentCount',
+        );
+      applyOrderFilters(ownerQb, 'o');
+      ownerQb
+        .andWhere('o.status <> :cancelled', {
+          cancelled: OrderStatus.CANCELLED,
+        })
+        .groupBy('o."ownerUserId"')
+        .orderBy('COUNT(*)', 'DESC');
+
+      // 7. Pedidos recientes
+      const recentOrdersQb = manager.createQueryBuilder(Order, 'o');
+      applyOrderFilters(recentOrdersQb, 'o');
+      recentOrdersQb
+        .orderBy('o."createdAt"', 'DESC')
+        .addOrderBy('o.id', 'DESC')
+        .take(8);
+
+      // 8. Cobros recientes (con actor que registró el pago vs responsable actual del pedido)
+      const recentPaymentsQb = manager
+        .createQueryBuilder(OrderPayment, 'p')
+        .innerJoin(
+          Order,
+          'o',
+          'o.id = p."orderId" AND o."tenantId" = p."tenantId"',
+        )
+        .leftJoin(
+          Client,
+          'cl',
+          'cl.id = o."clientId" AND cl."tenantId" = o."tenantId"',
+        )
+        .select('p.id', 'id')
+        .addSelect('p."orderId"', 'orderId')
+        .addSelect('o."orderNumber"', 'orderNumber')
+        .addSelect('cl."fullName"', 'clientName')
+        .addSelect('p."paymentMethod"', 'paymentMethod')
+        .addSelect('p."currencyCode"', 'currencyCode')
+        .addSelect('p.amount', 'amount')
+        .addSelect('o."currencyCode"', 'orderCurrencyCode')
+        .addSelect('p."orderCurrencyAmount"', 'orderCurrencyAmount')
+        .addSelect('p."paymentDate"', 'paymentDate')
+        .addSelect('p.reference', 'reference')
+        .addSelect('p."recordedByUserId"', 'recordedByUserId')
+        .addSelect('o."ownerUserId"', 'orderOwnerUserId')
+        .where('p."tenantId" = :tenantId AND p.status = :posted', {
+          tenantId: tenant.id,
+          posted: OrderPaymentRecordStatus.POSTED,
+        });
+      if (effectiveOwnerId) {
+        recentPaymentsQb.andWhere('o."ownerUserId" = :ownerUserId', {
+          ownerUserId: effectiveOwnerId,
+        });
+      }
+      if (query.campaignId) {
+        recentPaymentsQb.andWhere('o."campaignId" = :campaignId', {
+          campaignId: query.campaignId,
+        });
+      }
+      if (query.branchId) {
+        recentPaymentsQb.andWhere('o."branchId" = :branchId', {
+          branchId: query.branchId,
+        });
+      }
+      if (dateFrom) {
+        recentPaymentsQb.andWhere('p."paymentDate" >= :dateFrom', { dateFrom });
+      }
+      if (dateTo) {
+        recentPaymentsQb.andWhere('p."paymentDate" <= :dateTo', { dateTo });
+      }
+      recentPaymentsQb
+        .orderBy('p."paymentDate"', 'DESC')
+        .addOrderBy('p."createdAt"', 'DESC')
+        .take(8);
+
+      const [
+        kpiRow,
+        salesRows,
+        collectionRows,
+        prodRows,
+        custRow,
+        ownerRows,
+        recentOrderEntities,
+        recentPaymentRows,
+      ] = await Promise.all([
+        kpiQb.getRawOne<{
+          totalOrders: number;
+          activeOrders: number;
+          draftOrders: number;
+          confirmedOrders: number;
+          deliveredOrders: number;
+          cancelledOrders: number;
+          pendingDeliveryOrders: number;
+          pendingPaymentOrders: number;
+        }>(),
+        salesQb.getRawMany<{
+          currencyCode: string;
+          ordersCount: number;
+          salesTotal: string;
+          appliedPaidTotal: string;
+          pendingBalanceTotal: string;
+        }>(),
+        collectionsQb.getRawMany<{
+          currencyCode: string;
+          paymentsCount: number;
+          collectedTotal: string;
+          vesEquivalentTotal: string | null;
+        }>(),
+        prodQb.getRawMany<{ status: OrderProductionStatus; count: number }>(),
+        custQb.getRawOne<{ pending: number }>(),
+        ownerQb.getRawMany<{
+          ownerUserId: string;
+          ordersCount: number;
+          activeOrdersCount: number;
+          pendingDeliveryCount: number;
+          pendingPaymentCount: number;
+        }>(),
+        recentOrdersQb.getMany(),
+        recentPaymentsQb.getRawMany<{
+          id: string;
+          orderId: string;
+          orderNumber: string;
+          clientName: string | null;
+          paymentMethod: string;
+          currencyCode: string;
+          amount: string;
+          orderCurrencyCode: string;
+          orderCurrencyAmount: string;
+          paymentDate: string;
+          reference: string | null;
+          recordedByUserId: string;
+          orderOwnerUserId: string;
+        }>(),
+      ]);
+
+      const actorIds = Array.from(
+        new Set([
+          ...ownerRows.map((r) => r.ownerUserId),
+          ...recentPaymentRows.flatMap((r) => [
+            r.recordedByUserId,
+            r.orderOwnerUserId,
+          ]),
+        ]),
+      );
+      const [actorsMap, recentOrders] = await Promise.all([
+        this.loadActorsMap(manager, tenant.id, actorIds),
+        this.hydrateSummaries(manager, tenant.id, recentOrderEntities),
+      ]);
+
+      const prodMap = new Map(
+        prodRows.map((r) => [r.status, Number(r.count ?? 0)]),
+      );
+      const productionBreakdown = [
+        OrderProductionStatus.PENDING,
+        OrderProductionStatus.IN_DESIGN,
+        OrderProductionStatus.IN_PRODUCTION,
+        OrderProductionStatus.READY,
+        OrderProductionStatus.NOT_APPLICABLE,
+      ].map((status) => ({
+        status,
+        count: prodMap.get(status) ?? 0,
+      }));
+
+      return {
+        tenantName: tenant.name,
+        generatedAt: new Date().toISOString(),
+        kpis: {
+          totalOrders: Number(kpiRow?.totalOrders ?? 0),
+          activeOrders: Number(kpiRow?.activeOrders ?? 0),
+          draftOrders: Number(kpiRow?.draftOrders ?? 0),
+          confirmedOrders: Number(kpiRow?.confirmedOrders ?? 0),
+          deliveredOrders: Number(kpiRow?.deliveredOrders ?? 0),
+          cancelledOrders: Number(kpiRow?.cancelledOrders ?? 0),
+          pendingDeliveryOrders: Number(kpiRow?.pendingDeliveryOrders ?? 0),
+          pendingPaymentOrders: Number(kpiRow?.pendingPaymentOrders ?? 0),
+          pendingCustomizationApprovals: Number(custRow?.pending ?? 0),
+        },
+        salesByCurrency: salesRows.map((r) => ({
+          currencyCode: r.currencyCode,
+          ordersCount: Number(r.ordersCount ?? 0),
+          salesTotal: Number(r.salesTotal ?? 0).toFixed(2),
+          appliedPaidTotal: Number(r.appliedPaidTotal ?? 0).toFixed(2),
+          pendingBalanceTotal: Number(r.pendingBalanceTotal ?? 0).toFixed(2),
+        })),
+        collectionsByCurrency: collectionRows.map((r) => ({
+          currencyCode: r.currencyCode,
+          paymentsCount: Number(r.paymentsCount ?? 0),
+          collectedTotal: Number(r.collectedTotal ?? 0).toFixed(2),
+          vesEquivalentTotal:
+            r.vesEquivalentTotal !== null && r.vesEquivalentTotal !== undefined
+              ? Number(r.vesEquivalentTotal).toFixed(2)
+              : null,
+        })),
+        productionBreakdown,
+        byOwner: ownerRows.map((r) => ({
+          owner: actorsMap.get(r.ownerUserId) ?? {
+            id: r.ownerUserId,
+            fullName: 'Usuario',
+            initials: 'US',
+            email: '',
+            isActiveMember: false,
+          },
+          ordersCount: Number(r.ordersCount ?? 0),
+          activeOrdersCount: Number(r.activeOrdersCount ?? 0),
+          pendingDeliveryCount: Number(r.pendingDeliveryCount ?? 0),
+          pendingPaymentCount: Number(r.pendingPaymentCount ?? 0),
+        })),
+        recentOrders,
+        recentPayments: recentPaymentRows.map((r) => ({
+          id: r.id,
+          orderId: r.orderId,
+          orderNumber: r.orderNumber,
+          clientName: r.clientName ?? 'Cliente',
+          paymentMethod: r.paymentMethod,
+          currencyCode: r.currencyCode,
+          amount: Number(r.amount ?? 0).toFixed(2),
+          orderCurrencyCode: r.orderCurrencyCode,
+          orderCurrencyAmount: Number(r.orderCurrencyAmount ?? 0).toFixed(2),
+          paymentDate:
+            typeof r.paymentDate === 'string'
+              ? r.paymentDate.slice(0, 10)
+              : new Date(r.paymentDate).toISOString().slice(0, 10),
+          reference: r.reference,
+          recordedByName:
+            actorsMap.get(r.recordedByUserId)?.fullName ?? 'Usuario',
+          orderOwnerName:
+            actorsMap.get(r.orderOwnerUserId)?.fullName ?? 'Usuario',
+        })),
+      };
+    });
+  }
+
+  private async applyAgencyAndRecipientToSnapshot(
+    manager: EntityManager,
+    tenantId: string,
+    client: Client,
+    snapshot: ClientDeliverySnapshotDto,
+    dto: Pick<
+      CreateOrderDto,
+      | 'courierAgencyId'
+      | 'courierAgencyName'
+      | 'courierAgencyCode'
+      | 'courierAgencyBranch'
+      | 'courierAgencyState'
+      | 'courierAgencyCity'
+      | 'courierAgencyAddress'
+      | 'recipientName'
+      | 'recipientDocument'
+      | 'recipientPhone'
+    >,
+  ): Promise<void> {
+    if (dto.courierAgencyId) {
+      const agency = await manager
+        .createQueryBuilder(CourierAgency, 'a')
+        .where(
+          'a.id = :id AND (a."tenantId" IS NULL OR a."tenantId" = :tenantId)',
+          {
+            id: dto.courierAgencyId,
+            tenantId,
+          },
+        )
+        .getOne();
+      if (!agency) {
+        throw new BadRequestException(
+          'La agencia de envíos seleccionada no existe o no está disponible',
+        );
+      }
+      snapshot.addressId = null;
+      snapshot.addressType = ClientAddressType.AGENCY;
+      snapshot.courierAgency = agency.courierCode;
+      snapshot.agencyId = agency.id;
+      snapshot.agencyCode = agency.code;
+      snapshot.agencyBranch = agency.name;
+      snapshot.addressLabel = `${agency.courierCode} ${agency.code} · ${agency.name}`;
+      snapshot.addressLine = agency.address;
+      snapshot.city = agency.city;
+      snapshot.state = agency.state;
+    } else if (
+      normalizeOptionalText(dto.courierAgencyAddress) ||
+      normalizeOptionalText(dto.courierAgencyBranch)
+    ) {
+      const courierName =
+        normalizeOptionalText(dto.courierAgencyName)?.toUpperCase() ?? 'MRW';
+      const branch = normalizeOptionalText(dto.courierAgencyBranch);
+      const code = normalizeOptionalText(dto.courierAgencyCode);
+      const addr = normalizeOptionalText(dto.courierAgencyAddress);
+      snapshot.addressId = null;
+      snapshot.addressType = ClientAddressType.AGENCY;
+      snapshot.courierAgency = courierName;
+      snapshot.agencyId = null;
+      snapshot.agencyCode = code;
+      snapshot.agencyBranch = branch;
+      snapshot.addressLabel = [courierName, code, branch]
+        .filter(Boolean)
+        .join(' · ');
+      snapshot.addressLine = addr ?? branch ?? courierName;
+      snapshot.city = normalizeOptionalText(dto.courierAgencyCity);
+      snapshot.state = normalizeOptionalText(dto.courierAgencyState);
+    }
+
+    const rName = normalizeOptionalText(dto.recipientName);
+    const rDoc = normalizeOptionalText(dto.recipientDocument);
+    const rPhone = normalizeOptionalText(dto.recipientPhone);
+
+    if (
+      rName !== null ||
+      rDoc !== null ||
+      rPhone !== null ||
+      snapshot.addressType === ClientAddressType.AGENCY
+    ) {
+      snapshot.recipientName = rName ?? snapshot.contactName ?? client.fullName;
+      snapshot.recipientDocument =
+        rDoc ??
+        formatDocumentDisplay(client.documentType, client.documentNumber) ??
+        null;
+      snapshot.recipientPhone =
+        rPhone ??
+        snapshot.contactWhatsapp ??
+        snapshot.contactPhone ??
+        client.whatsapp ??
+        client.phone ??
+        null;
+    }
   }
 
   private roundDecimalString(value: string, maxDecimals: number): string {

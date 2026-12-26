@@ -20,6 +20,7 @@ import {
   UpdateCampaignDto,
 } from './campaign.dto';
 import { Campaign, CampaignStatus } from './campaign.entity';
+import { Order } from './order.entity';
 import {
   collapseSpaces,
   normalizeMultilineOptionalText,
@@ -137,8 +138,14 @@ export class CampaignsService {
           inactive: number;
         }>();
 
+      const orderCounts = await this.countOrdersByCampaign(
+        manager,
+        tenant.id,
+        rows.map((r) => r.id),
+      );
+
       return {
-        items: rows.map((row) => this.toDto(row)),
+        items: rows.map((row) => this.toDto(row, orderCounts.get(row.id) ?? 0)),
         total,
         page,
         pageSize,
@@ -167,7 +174,10 @@ export class CampaignsService {
         TenantPermission.OPERATIONS_VIEW,
       );
       const campaign = await this.requireCampaign(manager, tenant.id, id);
-      return this.toDto(campaign);
+      const orderCounts = await this.countOrdersByCampaign(manager, tenant.id, [
+        campaign.id,
+      ]);
+      return this.toDto(campaign, orderCounts.get(campaign.id) ?? 0);
     });
   }
 
@@ -468,7 +478,30 @@ export class CampaignsService {
     throw error;
   }
 
-  private toDto(row: Campaign): CampaignResponseDto {
+  private async countOrdersByCampaign(
+    manager: EntityManager,
+    tenantId: string,
+    campaignIds: string[],
+  ): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    if (!campaignIds.length) return map;
+    const rows = await manager
+      .createQueryBuilder(Order, 'o')
+      .select('o."campaignId"', 'campaignId')
+      .addSelect('COUNT(*)::int', 'total')
+      .where(
+        'o."tenantId" = :tenantId AND o."campaignId" IN (:...campaignIds) AND o.status <> :cancelled',
+        { tenantId, campaignIds, cancelled: 'CANCELLED' },
+      )
+      .groupBy('o."campaignId"')
+      .getRawMany<{ campaignId: string; total: number }>();
+    for (const r of rows) {
+      map.set(r.campaignId, Number(r.total));
+    }
+    return map;
+  }
+
+  private toDto(row: Campaign, ordersCount = 0): CampaignResponseDto {
     return {
       id: row.id,
       tenantId: row.tenantId,
@@ -478,7 +511,7 @@ export class CampaignsService {
       endDate: row.endDate,
       isPermanent: row.isPermanent,
       status: row.status,
-      ordersCount: 0,
+      ordersCount,
       createdByUserId: row.createdByUserId,
       updatedByUserId: row.updatedByUserId,
       createdAt: row.createdAt,

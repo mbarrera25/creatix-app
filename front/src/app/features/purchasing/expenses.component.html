@@ -1,0 +1,499 @@
+<section class="expenses-page">
+  <cx-breadcrumb [items]="breadcrumbs" />
+  <app-purchasing-nav section="expenses" />
+
+  <header class="page-header">
+    <div>
+      <h1>Gastos empresariales</h1>
+      <p class="subtitle">
+        Registra gastos operativos generales del negocio o gastos directos asociados a pedidos sin duplicar compras.
+      </p>
+    </div>
+    @if (canManage()) {
+      <cx-button (click)="openCreate()">＋ Registrar gasto</cx-button>
+    }
+  </header>
+
+  @if (pageData(); as data) {
+    <section class="kpi-grid" aria-label="Indicadores de gastos">
+      <cx-stat-card
+        class="uniform"
+        label="Gastos vigentes"
+        [value]="'' + data.stats.totalPosted"
+        tone="primary"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card
+        class="uniform"
+        label="Total por moneda"
+        [value]="totalsSummaryText()"
+        tone="success"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="20" height="14" x="2" y="5" rx="2" />
+          <path d="M2 10h20" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card
+        class="uniform"
+        label="Generales del negocio"
+        [value]="'' + data.stats.generalCount"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4" />
+        </svg>
+      </cx-stat-card>
+
+      <cx-stat-card
+        class="uniform"
+        label="Asociados a pedido"
+        [value]="'' + data.stats.orderCount"
+        tone="warning"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6M8 13h8M8 17h5" />
+        </svg>
+      </cx-stat-card>
+    </section>
+  }
+
+  <cx-card>
+    <div class="card-pad">
+      <div class="toolbar">
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Buscar por #GST, concepto, proveedor, pedido o referencia…"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchChange($event)"
+        />
+
+        <select [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event); onFilterChange()">
+          <option value="all">Todas las categorías</option>
+          @for (cat of categoryOptions; track cat.value) {
+            <option [value]="cat.value">{{ cat.label }}</option>
+          }
+        </select>
+
+        <select [ngModel]="scopeFilter()" (ngModelChange)="scopeFilter.set($event); onFilterChange()">
+          <option value="all">Todos los alcances</option>
+          <option value="GENERAL">General del negocio</option>
+          <option value="ORDER">Asociado a pedido</option>
+        </select>
+
+        <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); onFilterChange()">
+          <option value="all">Todos los estados</option>
+          <option value="POSTED">Vigentes</option>
+          <option value="CANCELLED">Anulados</option>
+        </select>
+
+        <select [ngModel]="sort()" (ngModelChange)="sort.set($event); onFilterChange()">
+          <option value="recent">Más recientes</option>
+          <option value="-recent">Más antiguos</option>
+          <option value="amount">Mayor monto</option>
+          <option value="-amount">Menor monto</option>
+          <option value="number">Número ascendente</option>
+        </select>
+
+        <button type="button" class="clear-btn" (click)="clearFilters()">Limpiar</button>
+      </div>
+
+      @if (error()) {
+        <p class="error-banner" role="alert">{{ error() }}</p>
+      }
+
+      @if (loading() && !pageData()) {
+        <p class="subtext">Cargando gastos empresariales…</p>
+      } @else if (pageData(); as data) {
+        @if (data.items.length === 0) {
+          <cx-empty-state
+            title="Sin gastos registrados"
+            description="Registra gastos operativos generales o gastos directos de un pedido para mantener tu estructura de costos al día."
+          />
+        } @else {
+          <div class="desktop-table">
+            <cx-table>
+              <table aria-label="Listado de gastos empresariales">
+                <thead>
+                  <tr>
+                    <th scope="col">N° Gasto</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Concepto y categoría</th>
+                    <th scope="col">Alcance</th>
+                    <th scope="col">Método / Ref.</th>
+                    <th scope="col" class="num">Monto</th>
+                    <th scope="col">Estado</th>
+                    @if (canManage()) {
+                      <th scope="col" class="actions-col">Acciones</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of data.items; track item.id) {
+                    <tr [class.cancelled-row]="item.status === 'CANCELLED'">
+                      <td class="mono strong">{{ item.expenseNumber }}</td>
+                      <td class="mono">{{ formatDate(item.expenseDate) }}</td>
+                      <td>
+                        <div class="concept-title">{{ item.concept }}</div>
+                        <div class="subtext">
+                          {{ categoryLabel(item.category) }}
+                          @if (item.supplierName) { · {{ item.supplierName }} }
+                          @if (item.branchName) { · {{ item.branchName }} }
+                        </div>
+                        @if (item.cancellationReason) {
+                          <div class="cancel-note">Anulado: {{ item.cancellationReason }}</div>
+                        }
+                      </td>
+                      <td>
+                        @if (item.scope === 'ORDER' && item.orderId) {
+                          <a class="order-link mono" [routerLink]="['/pedidos', item.orderId]">
+                            Pedido #{{ item.orderNumber }}
+                          </a>
+                        } @else {
+                          <cx-badge tone="neutral">General</cx-badge>
+                        }
+                      </td>
+                      <td>
+                        <div>{{ methodLabel(item.paymentMethod) }}</div>
+                        @if (item.receiptReference) {
+                          <div class="subtext mono">{{ item.receiptReference }}</div>
+                        }
+                      </td>
+                      <td class="num mono">
+                        <strong>{{ formatMoney(item.amount) }} {{ item.currencyCode }}</strong>
+                        @if (item.baseAmount && item.baseCurrencyCode && item.baseCurrencyCode !== item.currencyCode) {
+                          <div class="subtext">≈ {{ formatMoney(item.baseAmount) }} {{ item.baseCurrencyCode }}</div>
+                        }
+                      </td>
+                      <td>
+                        <cx-badge [tone]="item.status === 'POSTED' ? 'success' : 'error'">
+                          {{ item.status === 'POSTED' ? 'Vigente' : 'Anulado' }}
+                        </cx-badge>
+                      </td>
+                      @if (canManage()) {
+                        <td class="actions-col">
+                          @if (rowActions(item).length > 0) {
+                            <cx-action-menu
+                              [menuId]="'exp-' + item.id"
+                              [label]="'Acciones para ' + item.expenseNumber"
+                              [actions]="rowActions(item)"
+                              (selected)="onRowAction($event, item)"
+                            />
+                          } @else {
+                            <span class="subtext">—</span>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          </div>
+
+          <section class="mobile-cards" aria-label="Tarjetas móviles de gastos">
+            @for (item of data.items; track item.id) {
+              <article class="exp-card" [class.cancelled-row]="item.status === 'CANCELLED'">
+                <div class="exp-card-top">
+                  <div>
+                    <strong class="mono">{{ item.expenseNumber }}</strong>
+                    <span class="subtext mono"> · {{ formatDate(item.expenseDate) }}</span>
+                  </div>
+                  <div class="card-right">
+                    <cx-badge [tone]="item.status === 'POSTED' ? 'success' : 'error'">
+                      {{ item.status === 'POSTED' ? 'Vigente' : 'Anulado' }}
+                    </cx-badge>
+                    @if (canManage() && rowActions(item).length > 0) {
+                      <cx-action-menu
+                        [menuId]="'exp-mob-' + item.id"
+                        [label]="'Acciones para ' + item.expenseNumber"
+                        [actions]="rowActions(item)"
+                        (selected)="onRowAction($event, item)"
+                      />
+                    }
+                  </div>
+                </div>
+                <div class="concept-title">{{ item.concept }}</div>
+                <div class="subtext">
+                  {{ categoryLabel(item.category) }}
+                  @if (item.scope === 'ORDER' && item.orderNumber) { · Pedido #{{ item.orderNumber }} } @else { · General }
+                </div>
+                <div class="exp-card-bottom">
+                  <span class="subtext">{{ methodLabel(item.paymentMethod) }}</span>
+                  <div class="num mono">
+                    <strong>{{ formatMoney(item.amount) }} {{ item.currencyCode }}</strong>
+                    @if (item.baseAmount && item.baseCurrencyCode && item.baseCurrencyCode !== item.currencyCode) {
+                      <div class="subtext">≈ {{ formatMoney(item.baseAmount) }} {{ item.baseCurrencyCode }}</div>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+          </section>
+
+          <cx-pagination
+            label="Paginación de gastos"
+            [page]="data.page"
+            [totalPages]="data.totalPages"
+            [summary]="paginationSummary()"
+            [busy]="loading()"
+            (pageChange)="onPageChange($event)"
+          >
+            <label class="page-size">
+              <span>Filas:</span>
+              <select [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)">
+                <option [ngValue]="5">5</option>
+                <option [ngValue]="10">10</option>
+                <option [ngValue]="20">20</option>
+                <option [ngValue]="50">50</option>
+              </select>
+            </label>
+          </cx-pagination>
+        }
+      }
+    </div>
+  </cx-card>
+
+  <!-- Drawer crear / editar gasto (460 px) -->
+  <cx-drawer
+    class="expense-drawer"
+    [open]="drawerOpen()"
+    [title]="editingId() ? 'Editar gasto empresarial' : 'Registrar gasto empresarial'"
+    (closed)="drawerOpen.set(false)"
+  >
+    <div class="drawer-form">
+      <div class="form-grid">
+        <label class="field">
+          <span>Fecha *</span>
+          <input
+            type="date"
+            [ngModel]="formDate()"
+            (ngModelChange)="formDate.set($event); onFormCurrencyOrDateChange()"
+            [disabled]="saving()"
+          />
+        </label>
+
+        <label class="field">
+          <span>Categoría *</span>
+          <select [ngModel]="formCategory()" (ngModelChange)="formCategory.set($event)" [disabled]="saving()">
+            @for (cat of categoryOptions; track cat.value) {
+              <option [value]="cat.value">{{ cat.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field span-2">
+          <span>Concepto / descripción *</span>
+          <input
+            type="text"
+            maxlength="200"
+            placeholder="Ej. Servicio eléctrico del taller, envío urgente..."
+            [ngModel]="formConcept()"
+            (ngModelChange)="formConcept.set($event)"
+            [disabled]="saving()"
+          />
+        </label>
+
+        <div class="field span-2">
+          <span>Alcance del gasto *</span>
+          <div class="scope-toggle">
+            <button
+              type="button"
+              [class.active]="formScope() === 'GENERAL'"
+              (click)="formScope.set('GENERAL'); formOrderId.set('')"
+              [disabled]="saving()"
+            >
+              General del negocio
+            </button>
+            <button
+              type="button"
+              [class.active]="formScope() === 'ORDER'"
+              (click)="formScope.set('ORDER')"
+              [disabled]="saving()"
+            >
+              Asociado a pedido
+            </button>
+          </div>
+        </div>
+
+        @if (formScope() === 'ORDER') {
+          <label class="field span-2">
+            <span>Pedido asociado *</span>
+            <select [ngModel]="formOrderId()" (ngModelChange)="formOrderId.set($event)" [disabled]="saving()">
+              <option value="">Selecciona un pedido…</option>
+              @for (ord of formOptions()?.orders ?? []; track ord.id) {
+                <option [value]="ord.id">
+                  #{{ ord.orderNumber }} · {{ ord.clientName }} ({{ formatMoney(ord.totalAmount) }} {{ ord.currencyCode }})
+                </option>
+              }
+            </select>
+          </label>
+        }
+
+        <label class="field">
+          <span>Moneda *</span>
+          <select
+            [ngModel]="formCurrencyId()"
+            (ngModelChange)="formCurrencyId.set($event); onFormCurrencyOrDateChange()"
+            [disabled]="saving()"
+          >
+            @for (c of formOptions()?.currencies ?? []; track c.id) {
+              <option [value]="c.id">{{ c.code }} — {{ c.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Monto ({{ selectedCurrency()?.code || '' }}) *</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            placeholder="0.00"
+            [ngModel]="formAmount()"
+            (ngModelChange)="formAmount.set($event)"
+            [disabled]="saving()"
+          />
+        </label>
+
+        @if (needsRate()) {
+          <label class="field span-2">
+            <span>Tasa histórica a {{ formOptions()?.baseCurrencyCode }}</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="Ej. 52.40"
+              [ngModel]="formRate()"
+              (ngModelChange)="formRate.set($event)"
+              [disabled]="saving()"
+            />
+            @if (rateHint()) {
+              <small class="hint">{{ rateHint() }}</small>
+            }
+          </label>
+        }
+
+        @if (basePreview() !== null && needsRate() && formOptions()?.baseCurrencyCode) {
+          <div class="equiv-box span-2">
+            <span>Equivalente histórico en {{ formOptions()?.baseCurrencyCode }}</span>
+            <strong class="mono">{{ formatMoney(basePreview()) }} {{ formOptions()?.baseCurrencyCode }}</strong>
+          </div>
+        }
+
+        <label class="field">
+          <span>Método de pago</span>
+          <select [ngModel]="formPaymentMethod()" (ngModelChange)="formPaymentMethod.set($event)" [disabled]="saving()">
+            <option value="">Sin especificar</option>
+            @for (m of methodOptions; track m.value) {
+              <option [value]="m.value">{{ m.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Comprobante / referencia</span>
+          <input
+            type="text"
+            maxlength="120"
+            placeholder="Recibo, factura o ref."
+            [ngModel]="formReceiptRef()"
+            (ngModelChange)="formReceiptRef.set($event)"
+            [disabled]="saving()"
+          />
+        </label>
+
+        <label class="field">
+          <span>Proveedor (opcional)</span>
+          <select [ngModel]="formSupplierId()" (ngModelChange)="formSupplierId.set($event)" [disabled]="saving()">
+            <option value="">Sin proveedor</option>
+            @for (s of formOptions()?.suppliers ?? []; track s.id) {
+              <option [value]="s.id">{{ s.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Sucursal (opcional)</span>
+          <select [ngModel]="formBranchId()" (ngModelChange)="formBranchId.set($event)" [disabled]="saving()">
+            <option value="">Sin sucursal</option>
+            @for (b of formOptions()?.branches ?? []; track b.id) {
+              <option [value]="b.id">{{ b.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field span-2">
+          <span>Notas</span>
+          <textarea
+            rows="3"
+            maxlength="2000"
+            placeholder="Detalles adicionales del gasto..."
+            [ngModel]="formNotes()"
+            (ngModelChange)="formNotes.set($event)"
+            [disabled]="saving()"
+          ></textarea>
+        </label>
+      </div>
+
+      @if (formError()) {
+        <p class="error-text" role="alert">{{ formError() }}</p>
+      }
+    </div>
+
+    <div drawer-footer class="drawer-actions">
+      <cx-button variant="secondary" [disabled]="saving()" (click)="drawerOpen.set(false)">
+        Cancelar
+      </cx-button>
+      <cx-button [disabled]="saving()" (click)="saveExpense()">
+        {{ saving() ? 'Guardando…' : (editingId() ? 'Guardar cambios' : 'Registrar gasto') }}
+      </cx-button>
+    </div>
+  </cx-drawer>
+
+  <!-- Drawer anular gasto -->
+  <cx-drawer
+    class="expense-drawer"
+    [open]="cancelTarget() !== null"
+    title="Anular gasto empresarial"
+    (closed)="cancelTarget.set(null)"
+  >
+    @if (cancelTarget(); as c) {
+      <div class="drawer-form">
+        <p class="cancel-summary">
+          Vas a anular el gasto <strong class="mono">{{ c.expenseNumber }}</strong> ({{ c.concept }}) por
+          <strong class="mono">{{ formatMoney(c.amount) }} {{ c.currencyCode }}</strong>.
+          El registro permanecerá en auditoría pero no sumará en los totales.
+        </p>
+        <label class="field">
+          <span>Motivo de anulación *</span>
+          <textarea
+            rows="3"
+            maxlength="1000"
+            placeholder="Describe por qué se anula este gasto..."
+            [ngModel]="cancelReason()"
+            (ngModelChange)="cancelReason.set($event)"
+            [disabled]="saving()"
+          ></textarea>
+        </label>
+        @if (cancelError()) {
+          <p class="error-text" role="alert">{{ cancelError() }}</p>
+        }
+      </div>
+    }
+    <div drawer-footer class="drawer-actions">
+      <cx-button variant="secondary" [disabled]="saving()" (click)="cancelTarget.set(null)">
+        Cerrar
+      </cx-button>
+      <cx-button [disabled]="saving()" (click)="submitCancel()">
+        {{ saving() ? 'Anulando…' : 'Confirmar anulación' }}
+      </cx-button>
+    </div>
+  </cx-drawer>
+
+  <div class="toast" [class.visible]="!!feedback()" role="status">{{ feedback() }}</div>
+</section>

@@ -1,0 +1,295 @@
+@if (error()) {
+  <cx-card>
+    <div class="card-pad" role="alert">
+      <cx-empty-state title="No se pudo cargar la rentabilidad" [description]="error()" />
+      <div class="center-actions">
+        <cx-button variant="secondary" (click)="load()">Reintentar</cx-button>
+      </div>
+    </div>
+  </cx-card>
+} @else if (loading() && !data()) {
+  <cx-card>
+    <div class="card-pad" role="status">
+      <cx-empty-state title="Calculando rentabilidad del pedido…" />
+    </div>
+  </cx-card>
+} @else if (data(); as d) {
+  <div class="prof-toolbar">
+    <div class="prof-title">
+      <span class="subtext">Moneda de análisis (con snapshots históricos congelados):</span>
+      <strong class="mono">{{ d.analysisCurrencyCode }}</strong>
+      @if (d.isProvisional) {
+        <cx-badge tone="warning">Provisional</cx-badge>
+      } @else {
+        <cx-badge tone="success">Confirmada</cx-badge>
+      }
+    </div>
+    <div class="prof-actions">
+      @if (d.canAnalyzeInBaseCurrency) {
+        <div class="currency-switch" role="group" aria-label="Cambiar moneda de análisis">
+          <button
+            type="button"
+            [class.active]="d.analysisCurrencyMode === 'ORDER'"
+            (click)="switchCurrency('ORDER')"
+          >
+            {{ d.orderCurrencyCode }} (pedido)
+          </button>
+          <button
+            type="button"
+            [class.active]="d.analysisCurrencyMode === 'BASE'"
+            (click)="switchCurrency('BASE')"
+          >
+            {{ d.baseCurrencyCode }} (base)
+          </button>
+        </div>
+      }
+      <cx-button variant="secondary" (click)="goToCosts.emit()">
+        Gestionar costos ({{ d.activeCostsCount }})
+      </cx-button>
+    </div>
+  </div>
+
+  @if (d.statusNotice) {
+    <div
+      class="notice-banner"
+      [class.danger]="d.completenessStatus === 'INCOMPLETE_CONVERSION'"
+      [class.info]="d.completenessStatus === 'NO_COSTS'"
+      role="status"
+    >
+      <span>{{ d.statusNotice }}</span>
+      @if (d.completenessStatus === 'NO_COSTS' || d.completenessStatus === 'PROVISIONAL') {
+        <button type="button" class="banner-link" (click)="goToCosts.emit()">
+          Ir a Costos →
+        </button>
+      }
+    </div>
+  }
+
+  @if (d.marginStatus === 'NEGATIVE' && d.completenessStatus !== 'NO_COSTS') {
+    <div class="notice-banner danger" role="status">
+      <strong>Margen negativo:</strong> los costos acumulados superan la venta neta de este pedido.
+    </div>
+  }
+
+  <section class="prof-kpi-row" aria-label="Indicadores de rentabilidad del pedido">
+    <article class="prof-kpi">
+      <span class="kpi-label">Venta neta (ingreso)</span>
+      <strong class="kpi-value mono">{{ formatMoney(d.netSaleAmount) }} {{ d.analysisCurrencyCode }}</strong>
+      <span class="kpi-sub">
+        {{ d.linesCount }} línea(s) · {{ d.totalUnits }} ud(s).
+        @if (+d.discountAmount > 0) {
+          · Desc. {{ formatMoney(d.discountAmount) }}
+        }
+      </span>
+    </article>
+
+    <article class="prof-kpi">
+      <span class="kpi-label">Costos acumulados</span>
+      @if (d.totalCostAmount !== null) {
+        <strong class="kpi-value mono">{{ formatMoney(d.totalCostAmount) }} {{ d.analysisCurrencyCode }}</strong>
+        <span class="kpi-sub" [class.warn-text]="d.estimatedCostsCount > 0">
+          {{ formatMoney(d.realCostAmount) }} reales
+          @if (+d.estimatedCostAmount > 0) {
+            + {{ formatMoney(d.estimatedCostAmount) }} est.
+          }
+        </span>
+      } @else {
+        <strong class="kpi-value muted">Incompleto</strong>
+        <span class="kpi-sub warn-text">
+          {{ d.completenessStatus === 'NO_COSTS' ? 'Sin costos · no se asume 0,00' : d.unconvertedCostsCount + ' costo(s) sin tasa' }}
+        </span>
+      }
+    </article>
+
+    <article
+      class="prof-kpi"
+      [class.positive]="d.marginStatus === 'POSITIVE'"
+      [class.negative]="d.marginStatus === 'NEGATIVE'"
+    >
+      <span class="kpi-label">{{ d.isProvisional ? 'Utilidad estimada' : 'Utilidad real' }}</span>
+      @if (d.profitAmount !== null) {
+        <strong
+          class="kpi-value mono"
+          [class.pos-text]="+d.profitAmount > 0"
+          [class.neg-text]="+d.profitAmount < 0"
+        >
+          {{ formatSignedMoney(d.profitAmount) }} {{ d.analysisCurrencyCode }}
+        </strong>
+        <span class="kpi-sub">
+          {{ +d.profitAmount > 0 ? (d.isProvisional ? 'Utilidad positiva provisional' : 'Utilidad neta confirmada') : +d.profitAmount < 0 ? 'Pérdida sobre venta neta' : 'Punto de equilibrio' }}
+        </span>
+      } @else {
+        <strong class="kpi-value muted">Pendiente</strong>
+        <span class="kpi-sub">Requiere costos completos en {{ d.analysisCurrencyCode }}</span>
+      }
+    </article>
+
+    <article
+      class="prof-kpi"
+      [class.positive]="d.marginStatus === 'POSITIVE'"
+      [class.negative]="d.marginStatus === 'NEGATIVE'"
+    >
+      <span class="kpi-label">Margen sobre venta</span>
+      <strong
+        class="kpi-value mono"
+        [class.pos-text]="d.marginStatus === 'POSITIVE'"
+        [class.neg-text]="d.marginStatus === 'NEGATIVE'"
+        [class.muted]="!d.marginApplicable"
+      >
+        {{ d.marginApplicable ? d.marginLabel : (d.marginStatus === 'INCOMPLETE' ? 'Pendiente' : 'No aplicable') }}
+      </strong>
+      <span class="kpi-sub">
+        {{ d.marginApplicable ? 'Utilidad / Venta neta × 100' : d.marginLabel }}
+      </span>
+    </article>
+  </section>
+
+  <div class="prof-grid">
+    <cx-card>
+      <div class="card-pad">
+        <h2>Composición de costos y utilidad</h2>
+        @if (barMetrics(); as bar) {
+          <div class="comp-bar" [class.loss-bar]="bar.isLoss" role="img" aria-label="Barra de composición de costos y utilidad">
+            @if (bar.realWidth > 0) {
+              <div class="seg real" [style.width.%]="bar.realWidth">
+                @if (bar.realWidth >= 14) { {{ formatPct(bar.realLabel) }} }
+              </div>
+            }
+            @if (bar.estWidth > 0) {
+              <div class="seg est" [style.width.%]="bar.estWidth">
+                @if (bar.estWidth >= 14) { {{ formatPct(bar.estLabel) }} }
+              </div>
+            }
+            @if (!bar.isLoss && bar.profitWidth > 0) {
+              <div class="seg profit" [style.width.%]="bar.profitWidth">
+                @if (bar.profitWidth >= 14) { {{ formatPct(bar.profitLabel) }} }
+              </div>
+            }
+          </div>
+
+          <div class="legend">
+            <span><i class="dot real"></i>Costos reales ({{ formatMoney(d.realCostAmount) }} {{ d.analysisCurrencyCode }})</span>
+            @if (+d.estimatedCostAmount > 0) {
+              <span><i class="dot est"></i>Costos estimados ({{ formatMoney(d.estimatedCostAmount) }} {{ d.analysisCurrencyCode }})</span>
+            }
+            @if (!bar.isLoss && d.profitAmount !== null) {
+              <span><i class="dot profit"></i>Utilidad ({{ formatMoney(d.profitAmount) }} {{ d.analysisCurrencyCode }})</span>
+            }
+            @if (bar.isLoss && d.profitAmount !== null) {
+              <span><i class="dot loss"></i>Pérdida ({{ formatSignedMoney(d.profitAmount) }} {{ d.analysisCurrencyCode }})</span>
+            }
+          </div>
+        } @else {
+          <p class="subtext">
+            {{ d.completenessStatus === 'NO_COSTS'
+              ? 'Registra al menos un costo en la pestaña Costos para ver la composición porcentual.'
+              : 'La barra de composición aplica cuando existe venta neta mayor que cero y costos convertidos.' }}
+          </p>
+        }
+
+        @if (d.breakdownByType.length) {
+          <div class="breakdown-grid">
+            @for (b of d.breakdownByType; track b.key) {
+              <div class="breakdown-cell">
+                <span class="kpi-label" [class.warn-text]="+b.estimatedAmount > 0 && +b.realAmount === 0">
+                  {{ b.label }} ({{ b.count }})
+                </span>
+                <strong class="mono">{{ formatMoney(b.amount) }} {{ d.analysisCurrencyCode }}</strong>
+                @if (b.shareOfSalePercent !== null) {
+                  <span class="subtext mono">{{ formatPct(b.shareOfSalePercent) }} de la venta</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </cx-card>
+
+    <cx-card>
+      <div class="card-pad">
+        <h2>Desglose financiero separado</h2>
+        <p class="subtext">Ingresos por venta, cobros del cliente y costos se presentan separados para evitar confusión entre caja y utilidad.</p>
+
+        <div class="fin-group">
+          <div class="fin-row">
+            <span>Venta bruta</span>
+            <strong class="mono">{{ formatMoney(d.grossSubtotalAmount) }} {{ d.analysisCurrencyCode }}</strong>
+          </div>
+          @if (+d.discountAmount > 0) {
+            <div class="fin-row">
+              <span>Descuentos aplicados</span>
+              <strong class="mono">-{{ formatMoney(d.discountAmount) }} {{ d.analysisCurrencyCode }}</strong>
+            </div>
+          }
+          <div class="fin-row strong-row">
+            <span>Venta neta (ingreso pactado)</span>
+            <strong class="mono">{{ formatMoney(d.netSaleAmount) }} {{ d.analysisCurrencyCode }}</strong>
+          </div>
+        </div>
+
+        <div class="fin-group">
+          <div class="fin-row">
+            <span>Dinero cobrado al cliente ({{ d.postedPaymentsCount }} abono(s))</span>
+            <strong class="mono pos-text">{{ formatMoney(d.collectedAmount) }} {{ d.analysisCurrencyCode }}</strong>
+          </div>
+          <div class="fin-row">
+            <span>Saldo por cobrar del cliente</span>
+            <strong class="mono" [class.warn-text]="+d.clientBalanceAmount > 0">{{ formatMoney(d.clientBalanceAmount) }} {{ d.analysisCurrencyCode }}</strong>
+          </div>
+        </div>
+
+        <div class="fin-group">
+          <div class="fin-row">
+            <span>Costos reales registrados ({{ d.realCostsCount }})</span>
+            <strong class="mono">{{ formatMoney(d.realCostAmount) }} {{ d.analysisCurrencyCode }}</strong>
+          </div>
+          <div class="fin-row">
+            <span [class.warn-text]="d.estimatedCostsCount > 0">Costos estimados ({{ d.estimatedCostsCount }})</span>
+            <strong class="mono" [class.warn-text]="d.estimatedCostsCount > 0">{{ formatMoney(d.estimatedCostAmount) }} {{ d.analysisCurrencyCode }}</strong>
+          </div>
+          <div class="fin-row strong-row">
+            <span>{{ d.isProvisional ? 'Utilidad provisional' : 'Utilidad neta' }}</span>
+            @if (d.profitAmount !== null) {
+              <strong class="mono" [class.pos-text]="+d.profitAmount > 0" [class.neg-text]="+d.profitAmount < 0">
+                {{ formatSignedMoney(d.profitAmount) }} {{ d.analysisCurrencyCode }}
+                @if (d.marginApplicable) { ({{ d.marginLabel }}) }
+              </strong>
+            } @else {
+              <strong class="muted">Pendiente</strong>
+            }
+          </div>
+        </div>
+      </div>
+    </cx-card>
+  </div>
+
+  @if (d.conversionTrace.length || d.totalsByOriginalCurrency.length > 1) {
+    <cx-card>
+      <div class="card-pad">
+        <h2>Trazabilidad de monedas y tasas históricas</h2>
+        @if (d.totalsByOriginalCurrency.length) {
+          <div class="currency-pills">
+            <span class="subtext">Costos en moneda original (sin mezclar):</span>
+            @for (c of d.totalsByOriginalCurrency; track c.currencyCode) {
+              <span class="cur-pill mono"><strong>{{ formatMoney(c.totalAmount) }} {{ c.currencyCode }}</strong></span>
+            }
+          </div>
+        }
+        @if (d.conversionTrace.length) {
+          <ul class="trace-list">
+            @for (tr of d.conversionTrace; track tr.label + tr.sourceCurrencyCode) {
+              <li>
+                <span>{{ tr.label }}</span>
+                <span class="mono subtext">
+                  {{ tr.sourceCurrencyCode }} → {{ tr.targetCurrencyCode }}:
+                  <strong>{{ tr.rateValue ? formatMoney(tr.rateValue) : 'Sin tasa' }}</strong>
+                  @if (tr.rateSource) { · {{ tr.rateSource }} }
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </cx-card>
+  }
+}

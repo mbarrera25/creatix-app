@@ -32,7 +32,12 @@ export interface ClientAddress {
   label: string;
   addressType: ClientAddressType;
   courierAgency: string | null;
+  agencyId?: string | null;
+  agencyCode?: string | null;
   agencyBranch: string | null;
+  recipientName?: string | null;
+  recipientDocument?: string | null;
+  recipientPhone?: string | null;
   addressLine: string;
   reference: string | null;
   city: string | null;
@@ -131,7 +136,12 @@ export interface ClientAddressPayload {
   label: string;
   addressType: ClientAddressType;
   courierAgency: string | null;
+  agencyId?: string | null;
+  agencyCode?: string | null;
   agencyBranch: string | null;
+  recipientName?: string | null;
+  recipientDocument?: string | null;
+  recipientPhone?: string | null;
   addressLine: string;
   reference: string | null;
   city: string | null;
@@ -159,7 +169,12 @@ export interface ClientDeliverySnapshot {
   addressLabel: string | null;
   addressType: ClientAddressType | null;
   courierAgency: string | null;
+  agencyId?: string | null;
+  agencyCode?: string | null;
   agencyBranch: string | null;
+  recipientName?: string | null;
+  recipientDocument?: string | null;
+  recipientPhone?: string | null;
   addressLine: string | null;
   reference: string | null;
   city: string | null;

@@ -1,0 +1,657 @@
+<cx-breadcrumb [items]="breadcrumbs()" />
+
+@if (error()) {
+  <cx-card>
+    <div role="alert">
+      <cx-empty-state title="No se pudo cargar la ficha del pedido" [description]="error()" />
+    </div>
+    <div class="retry-wrap">
+      <cx-button variant="secondary" (click)="initPage()">Volver a intentar</cx-button>
+    </div>
+  </cx-card>
+} @else if (loading()) {
+  <cx-card>
+    <div role="status"><cx-empty-state title="Cargando ficha integral del pedido…" /></div>
+  </cx-card>
+} @else if (order(); as o) {
+  <cx-card class="hero-card">
+    <div class="hero-top">
+      <div class="hero-title-block">
+        <div class="title-row">
+          <a class="back-btn" [routerLink]="ordersPath" aria-label="Volver al listado de pedidos">←</a>
+          <h1 class="mono">{{ o.orderNumber }}</h1>
+          <cx-badge [tone]="statusTone(o.status)">{{ statusLabel(o.status) }}</cx-badge>
+          <cx-badge [tone]="paymentTone(o.paymentStatus)">Pago: {{ paymentLabel(o.paymentStatus) }}</cx-badge>
+          @if (canManageProduction() && o.status !== 'CANCELLED') {
+            <select
+              #prodSel
+              class="prod-select"
+              aria-label="Estado de producción"
+              [value]="o.productionStatus"
+              [disabled]="saving()"
+              (change)="changeProductionStatus($any(prodSel.value))"
+            >
+              <option value="PENDING">Prod.: Pendiente</option>
+              <option value="IN_DESIGN">Prod.: En diseño</option>
+              <option value="IN_PRODUCTION">Prod.: En producción</option>
+              <option value="READY">Prod.: Listo</option>
+              <option value="NOT_APPLICABLE">Prod.: No aplica</option>
+            </select>
+          } @else {
+            <cx-badge tone="primary">Prod.: {{ productionLabel(o.productionStatus) }}</cx-badge>
+          }
+        </div>
+        <p class="hero-meta">
+          Cliente:
+          <a class="client-link" [routerLink]="[clientsPath, o.clientId]">{{ o.clientName }}</a>
+          · Fecha: <strong class="mono">{{ o.orderDate }}</strong>
+          @if (o.estimatedDeliveryDate) {
+            · Entrega est.: <strong class="mono">{{ o.estimatedDeliveryDate }}</strong>
+          }
+          · Campaña: <strong>{{ o.campaignName || 'Venta directa' }}</strong>
+        </p>
+      </div>
+
+      <div class="hero-actions">
+        <cx-button variant="secondary" [disabled]="pdfDownloading()" (click)="downloadReceiptPdf()">
+          {{ pdfDownloading() ? 'Generando PDF…' : 'PDF no fiscal' }}
+        </cx-button>
+        <cx-button variant="secondary" [disabled]="labelDownloading()" (click)="downloadShippingLabelPdf()">
+          {{ labelDownloading() ? 'Generando etiqueta…' : 'Etiqueta envío (PDF)' }}
+        </cx-button>
+        <cx-button variant="secondary" (click)="copyWhatsAppSummary()">
+          {{ copiedWhatsapp() ? '✓ Copiado WhatsApp' : 'Copiar WhatsApp' }}
+        </cx-button>
+        @if (canManage() && o.status !== 'CANCELLED') {
+          <cx-button variant="secondary" (click)="goToEdit()">Editar pedido</cx-button>
+        }
+        @if (canManage() && o.status === 'DRAFT') {
+          <cx-button [disabled]="saving()" (click)="confirmOrder()">
+            {{ saving() ? 'Confirmando…' : 'Confirmar pedido' }}
+          </cx-button>
+        }
+        @if (canCancel() && (o.status === 'DRAFT' || o.status === 'CONFIRMED')) {
+          <cx-button variant="secondary" [disabled]="saving()" (click)="openCancelDrawer()">
+            Cancelar pedido
+          </cx-button>
+        }
+      </div>
+    </div>
+
+    <div class="actors-bar">
+      <div class="actor-box">
+        <span class="actor-label">Responsable actual</span>
+        <div class="actor-value">
+          <cx-avatar [name]="o.owner.fullName" />
+          <div>
+            <strong>{{ o.owner.fullName }}</strong>
+            <div class="subtext">{{ o.owner.email }}</div>
+          </div>
+          @if (canReassign()) {
+            <cx-button variant="secondary" (click)="openReassignDrawer()">Reasignar</cx-button>
+          }
+        </div>
+      </div>
+
+      <div class="actor-box">
+        <span class="actor-label">Creador original (inmutable)</span>
+        <div class="actor-value">
+          <cx-avatar [name]="o.createdBy.fullName" />
+          <div>
+            <strong>{{ o.createdBy.fullName }}</strong>
+            <div class="subtext">{{ formatDateTime(o.createdAt) }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actor-box">
+        <span class="actor-label">Última actualización</span>
+        <div class="actor-value">
+          <div>
+            <strong>{{ o.updatedBy.fullName }}</strong>
+            <div class="subtext">{{ formatDateTime(o.updatedAt) }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </cx-card>
+
+  @if (o.status === 'CANCELLED' && o.cancellationReasonNameSnapshot) {
+    <div class="cancel-banner" role="status">
+      <strong>Pedido cancelado:</strong> {{ o.cancellationReasonNameSnapshot }}
+      @if (o.cancellationObservations) { · {{ o.cancellationObservations }} }
+      @if (o.cancelledAt) { · {{ formatDateTime(o.cancelledAt) }} }
+    </div>
+  }
+
+  <section class="kpi-row" aria-label="Resumen económico del pedido">
+    <article class="kpi-card">
+      <span class="kpi-label">Total del pedido</span>
+      <strong class="kpi-value mono">{{ formatMoney(o.totalAmount) }} {{ o.currencyCode }}</strong>
+      @if (o.baseCurrencyCode && o.baseTotalAmount && o.baseCurrencyCode !== o.currencyCode) {
+        <span class="kpi-sub mono">
+          Equiv. {{ formatMoney(o.baseTotalAmount) }} {{ o.baseCurrencyCode }}
+          @if (o.exchangeRateValue) {
+            (Tasa {{ formatMoney(o.exchangeRateValue) }})
+          }
+        </span>
+      } @else {
+        <span class="kpi-sub">{{ o.linesCount }} líneas · {{ o.totalUnits }} uds.</span>
+      }
+    </article>
+
+    <article class="kpi-card success">
+      <span class="kpi-label">Total pagado / abonado</span>
+      <strong class="kpi-value mono">{{ formatMoney(o.paidAmount) }} {{ o.currencyCode }}</strong>
+      <span class="kpi-sub">{{ postedPayments().length }} pago(s) vigentes</span>
+    </article>
+
+    <article class="kpi-card" [class.warning]="o.status !== 'CANCELLED' && +o.balanceAmount > 0">
+      <span class="kpi-label">Saldo pendiente</span>
+      <strong class="kpi-value mono">{{ formatMoney(o.balanceAmount) }} {{ o.currencyCode }}</strong>
+      <span class="kpi-sub">
+        {{ o.status === 'CANCELLED' ? 'Pedido cancelado' : +o.balanceAmount > 0 ? 'Pendiente por cobrar' : 'Totalmente cubierto' }}
+      </span>
+    </article>
+  </section>
+
+  <nav class="detail-tabs" aria-label="Secciones de la ficha del pedido">
+    <button type="button" [class.active]="activeTab() === 'summary'" (click)="selectTab('summary')">
+      Resumen
+    </button>
+    <button type="button" [class.active]="activeTab() === 'products'" (click)="selectTab('products')">
+      Productos y diseños ({{ o.lines.length }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'payments'" (click)="selectTab('payments')">
+      Pagos y abonos ({{ o.payments.length }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'deliveries'" (click)="selectTab('deliveries')">
+      Entregas ({{ o.deliveries.length }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'costs'" (click)="selectTab('costs')">
+      Costos@if (costsCount() !== null) { ({{ costsCount() }}) }
+    </button>
+    <button type="button" [class.active]="activeTab() === 'profitability'" (click)="selectTab('profitability')">
+      Rentabilidad
+    </button>
+    <button type="button" [class.active]="activeTab() === 'receipt'" (click)="selectTab('receipt')">
+      Comprobante
+    </button>
+    <button type="button" [class.active]="activeTab() === 'history'" (click)="selectTab('history')">
+      Historial ({{ o.events.length }})
+    </button>
+  </nav>
+
+  @if (activeTab() === 'summary') {
+    <div class="summary-grid">
+      <cx-card>
+        <div class="card-pad">
+          <h2>Datos comerciales</h2>
+          <dl class="info-list">
+            <div>
+              <dt>Cliente</dt>
+              <dd><a class="client-link" [routerLink]="[clientsPath, o.clientId]">{{ o.clientName }}</a></dd>
+            </div>
+            <div>
+              <dt>WhatsApp</dt>
+              <dd class="mono">{{ o.clientWhatsapp || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Sucursal</dt>
+              <dd>{{ o.branchName }}</dd>
+            </div>
+            <div>
+              <dt>Canal de venta</dt>
+              <dd>{{ o.salesChannelName || 'Por definir' }}</dd>
+            </div>
+            <div>
+              <dt>Modalidad de entrega</dt>
+              <dd>{{ o.deliveryMethodName || 'Por definir' }}</dd>
+            </div>
+            <div>
+              <dt>Campaña</dt>
+              <dd>{{ o.campaignName || 'Venta directa' }}</dd>
+            </div>
+            <div>
+              <dt>Moneda</dt>
+              <dd class="mono">{{ o.currencyCode }}</dd>
+            </div>
+            <div>
+              <dt>Personalizaciones</dt>
+              <dd>{{ totalCustomizationsCount() }} configuración(es)</dd>
+            </div>
+          </dl>
+
+          @if (o.notes) {
+            <div class="notes-box">
+              <span class="actor-label">Notas internas del pedido</span>
+              <p>{{ o.notes }}</p>
+            </div>
+          }
+        </div>
+      </cx-card>
+
+      <cx-card>
+        <div class="card-pad">
+          <h2>Snapshot de entrega</h2>
+          @if (o.deliverySnapshot; as snap) {
+            <dl class="info-list">
+              <div>
+                <dt>Tipo de dirección</dt>
+                <dd>{{ snap.addressType === 'AGENCY' ? 'Agencia de envíos' : 'Dirección estándar' }}</dd>
+              </div>
+              @if (snap.courierAgency) {
+                <div>
+                  <dt>Agencia / Sucursal</dt>
+                  <dd>{{ snap.courierAgency }}@if (snap.agencyBranch) { — {{ snap.agencyBranch }} }</dd>
+                </div>
+              }
+              <div>
+                <dt>Dirección</dt>
+                <dd>{{ snap.addressLine || 'Sin dirección especificada' }}</dd>
+              </div>
+              @if (snap.city || snap.state) {
+                <div>
+                  <dt>Ciudad / Estado</dt>
+                  <dd>{{ formatCityState(snap.city, snap.state) }}</dd>
+                </div>
+              }
+              @if (snap.reference) {
+                <div>
+                  <dt>Referencia</dt>
+                  <dd>{{ snap.reference }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Contacto receptor</dt>
+                <dd>
+                  {{ snap.contactName || snap.clientName }}
+                  @if (snap.contactRole) { ({{ snap.contactRole }}) }
+                  @if (snap.contactWhatsapp || snap.contactPhone) {
+                    · <span class="mono">{{ snap.contactWhatsapp || snap.contactPhone }}</span>
+                  }
+                </dd>
+              </div>
+              @if (snap.deliveryNotes) {
+                <div>
+                  <dt>Indicaciones de entrega</dt>
+                  <dd>{{ snap.deliveryNotes }}</dd>
+                </div>
+              }
+            </dl>
+          }
+
+          <div class="economic-breakdown">
+            <h3>Desglose económico</h3>
+            <div class="econ-row"><span>Subtotal bruto</span><span class="mono">{{ formatMoney(o.subtotalAmount) }} {{ o.currencyCode }}</span></div>
+            @if (+o.lineDiscountsTotal > 0) {
+              <div class="econ-row"><span>Descuentos por línea</span><span class="mono">-{{ formatMoney(o.lineDiscountsTotal) }} {{ o.currencyCode }}</span></div>
+            }
+            @if (+o.orderDiscountAmount > 0) {
+              <div class="econ-row"><span>Descuento general</span><span class="mono">-{{ formatMoney(o.orderDiscountAmount) }} {{ o.currencyCode }}</span></div>
+            }
+            <div class="econ-row total"><span>Total neto</span><span class="mono">{{ formatMoney(o.totalAmount) }} {{ o.currencyCode }}</span></div>
+            <div class="econ-row"><span>Pagado / abonado</span><span class="mono">{{ formatMoney(o.paidAmount) }} {{ o.currencyCode }}</span></div>
+            <div class="econ-row balance"><span>Saldo pendiente</span><span class="mono">{{ formatMoney(o.balanceAmount) }} {{ o.currencyCode }}</span></div>
+          </div>
+        </div>
+      </cx-card>
+    </div>
+  } @else if (activeTab() === 'products') {
+    <cx-card>
+      <div class="card-pad">
+        <div class="section-head">
+          <div>
+            <h2>Productos, variantes y diseños</h2>
+            <p class="subtext">Los archivos privados de diseño solo están disponibles mediante descarga autorizada para usuarios de la empresa.</p>
+          </div>
+          @if (canManage() && o.status !== 'CANCELLED') {
+            <cx-button variant="secondary" (click)="goToEdit()">Gestionar líneas / diseños</cx-button>
+          }
+        </div>
+
+        <div class="lines-list">
+          @for (line of o.lines; track line.id) {
+            <article class="line-card">
+              <div class="line-head">
+                <div>
+                  <strong>{{ line.productNameSnapshot }}</strong>
+                  <span class="variant-pill">{{ line.variantLabelSnapshot }}</span>
+                  @if (line.skuSnapshot) {
+                    <span class="subtext mono">SKU: {{ line.skuSnapshot }}</span>
+                  }
+                </div>
+                <div class="line-amounts mono">
+                  <span>{{ line.quantity }} × {{ formatMoney(line.unitPrice) }}</span>
+                  @if (+line.lineDiscountAmount > 0) {
+                    <span class="subtext">Desc. -{{ formatMoney(line.lineDiscountAmount) }}</span>
+                  }
+                  <strong>{{ formatMoney(line.lineSubtotal) }} {{ o.currencyCode }}</strong>
+                </div>
+              </div>
+
+              <div class="line-meta-row">
+                <span>Entregadas: <strong class="mono">{{ line.deliveredQuantity }}</strong> de <strong class="mono">{{ line.quantity }}</strong></span>
+                <span>Pendientes: <strong class="mono">{{ remainingQty(line) }}</strong></span>
+                @if (line.notes) {
+                  <span class="subtext">Nota: {{ line.notes }}</span>
+                }
+              </div>
+
+              @if (line.customizations && line.customizations.length) {
+                <div class="cust-list">
+                  @for (cust of line.customizations; track cust.id) {
+                    <div class="cust-item">
+                      <div class="cust-top">
+                        <div>
+                          <strong>#{{ cust.sequenceNumber }} · {{ cust.techniqueNameSnapshot }} — {{ cust.locationNameSnapshot }}</strong>
+                          <span class="subtext">
+                            @if (cust.widthCm && cust.heightCm) { · {{ cust.widthCm }} × {{ cust.heightCm }} cm }
+                            · {{ cust.printCount }} imp.
+                            @if (cust.unitIndex) { · Unidad #{{ cust.unitIndex }} }
+                          </span>
+                        </div>
+                        <cx-badge [tone]="cust.approvalStatus === 'APPROVED' ? 'success' : cust.approvalStatus === 'CHANGES_REQUESTED' ? 'warning' : 'neutral'">
+                          {{ approvalLabel(cust.approvalStatus) }}
+                        </cx-badge>
+                      </div>
+                      @if (cust.notes) {
+                        <p class="subtext">{{ cust.notes }}</p>
+                      }
+                      @if (cust.attachments.length) {
+                        <div class="attachments-row">
+                          @for (att of cust.attachments; track att.id) {
+                            <button type="button" class="att-chip" (click)="downloadAttachment(line, cust, att)">
+                              {{ att.kind === 'PRINTABLE' ? 'Imprimible' : 'Original' }}: {{ att.originalFileName }} ⬇
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </div>
+    </cx-card>
+  } @else if (activeTab() === 'payments' && options(); as opts) {
+    <app-order-operations-panel
+      mode="payments"
+      [order]="o"
+      [options]="opts"
+      (orderChanged)="reloadOrder()"
+    />
+  } @else if (activeTab() === 'deliveries' && options(); as opts) {
+    <app-order-operations-panel
+      mode="deliveries"
+      [order]="o"
+      [options]="opts"
+      (orderChanged)="reloadOrder()"
+    />
+  } @else if (activeTab() === 'costs') {
+    <app-order-costs-panel
+      [orderId]="o.id"
+      [orderStatus]="o.status"
+      (countChanged)="costsCount.set($event)"
+    />
+  } @else if (activeTab() === 'profitability') {
+    <app-order-profitability-panel
+      [orderId]="o.id"
+      (goToCosts)="selectTab('costs')"
+    />
+  } @else if (activeTab() === 'receipt') {
+    <div class="receipt-layout">
+      <cx-card>
+        <div class="card-pad">
+          <div class="receipt-toolbar">
+            <div>
+              <h2>Comprobante comercial no fiscal</h2>
+              <p class="subtext">Documento informativo de pedido. No sustituye factura fiscal y nunca incluye archivos privados de diseño ni evidencias.</p>
+            </div>
+            <div class="receipt-actions">
+              <cx-button variant="secondary" (click)="copyWhatsAppSummary()">
+                {{ copiedWhatsapp() ? '✓ Copiado para WhatsApp' : 'Copiar para WhatsApp' }}
+              </cx-button>
+              <cx-button [disabled]="pdfDownloading()" (click)="downloadReceiptPdf()">
+                {{ pdfDownloading() ? 'Generando PDF…' : 'Descargar PDF no fiscal' }}
+              </cx-button>
+            </div>
+          </div>
+
+          @if (receiptLoading()) {
+            <cx-empty-state title="Preparando comprobante comercial…" />
+          } @else if (receipt(); as rec) {
+            <article class="receipt-sheet" aria-label="Vista previa del comprobante comercial">
+              <header class="receipt-head">
+                <div>
+                  <span class="receipt-brand">{{ rec.tenantName }}</span>
+                  <h3>Comprobante de pedido {{ rec.orderNumber }}</h3>
+                  <p class="subtext">Emitido: {{ formatDateTime(rec.emittedAt) }}</p>
+                </div>
+                <div class="non-fiscal-pill">DOCUMENTO NO FISCAL</div>
+              </header>
+
+              <div class="receipt-meta-grid">
+                <div>
+                  <span class="actor-label">Cliente</span>
+                  <strong>{{ rec.order.clientName }}</strong>
+                  @if (rec.order.clientWhatsapp) {
+                    <div class="subtext mono">{{ rec.order.clientWhatsapp }}</div>
+                  }
+                </div>
+                <div>
+                  <span class="actor-label">Responsable comercial</span>
+                  <strong>{{ rec.order.owner.fullName }}</strong>
+                  <div class="subtext">{{ rec.order.branchName }}</div>
+                </div>
+                <div>
+                  <span class="actor-label">Entrega</span>
+                  <strong>{{ rec.order.deliveryMethodName || 'Por definir' }}</strong>
+                  @if (rec.order.deliverySnapshot.courierAgency) {
+                    <div class="subtext">{{ rec.order.deliverySnapshot.courierAgency }} {{ rec.order.deliverySnapshot.agencyBranch || '' }}</div>
+                  }
+                </div>
+                <div>
+                  <span class="actor-label">Estado</span>
+                  <strong>{{ statusLabel(rec.order.status) }} · {{ paymentLabel(rec.order.paymentStatus) }}</strong>
+                  <div class="subtext">Fecha pedido: {{ rec.order.orderDate }}</div>
+                </div>
+              </div>
+
+              <cx-table>
+                <table aria-label="Detalle de líneas del comprobante">
+                  <thead>
+                    <tr>
+                      <th scope="col">Producto / Variante</th>
+                      <th scope="col">Cant.</th>
+                      <th scope="col">Precio unit.</th>
+                      <th scope="col">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (line of rec.order.lines; track line.id) {
+                      <tr>
+                        <td>
+                          <strong>{{ line.productNameSnapshot }}</strong> — {{ line.variantLabelSnapshot }}
+                          @if (line.customizations.length) {
+                            <div class="subtext">
+                              Personalizaciones:
+                              @for (c of line.customizations; track c.id; let last = $last) {
+                                {{ c.techniqueNameSnapshot }} ({{ c.locationNameSnapshot }})@if (!last) {, }
+                              }
+                            </div>
+                          }
+                        </td>
+                        <td class="mono">{{ line.quantity }}</td>
+                        <td class="mono">{{ formatMoney(line.unitPrice) }} {{ rec.order.currencyCode }}</td>
+                        <td class="mono"><strong>{{ formatMoney(line.lineSubtotal) }} {{ rec.order.currencyCode }}</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </cx-table>
+
+              <div class="receipt-totals">
+                <div class="econ-row"><span>Subtotal</span><span class="mono">{{ formatMoney(rec.order.subtotalAmount) }} {{ rec.order.currencyCode }}</span></div>
+                @if (+rec.order.discountAmount > 0) {
+                  <div class="econ-row"><span>Descuentos</span><span class="mono">-{{ formatMoney(rec.order.discountAmount) }} {{ rec.order.currencyCode }}</span></div>
+                }
+                <div class="econ-row total"><span>Total</span><span class="mono">{{ formatMoney(rec.order.totalAmount) }} {{ rec.order.currencyCode }}</span></div>
+                <div class="econ-row"><span>Abonos registrados</span><span class="mono">{{ formatMoney(rec.order.paidAmount) }} {{ rec.order.currencyCode }}</span></div>
+                <div class="econ-row balance"><span>Saldo pendiente</span><span class="mono">{{ formatMoney(rec.order.balanceAmount) }} {{ rec.order.currencyCode }}</span></div>
+              </div>
+
+              @if (rec.order.payments.length) {
+                <div class="receipt-section">
+                  <h4>Pagos y abonos aplicados</h4>
+                  <ul class="plain-list">
+                    @for (p of rec.order.payments; track p.id) {
+                      <li>
+                        <span class="mono">{{ p.paymentDate }}</span> · {{ paymentMethodLabel(p.paymentMethod) }} ·
+                        <strong class="mono">{{ formatMoney(p.amount) }} {{ p.currencyCode }}</strong>
+                        @if (p.currencyCode !== rec.order.currencyCode) {
+                          <span class="subtext mono">(equiv. {{ formatMoney(p.orderCurrencyAmount) }} {{ rec.order.currencyCode }})</span>
+                        }
+                        @if (p.reference) { <span class="subtext mono">Ref: {{ p.reference }}</span> }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              <footer class="receipt-foot">
+                Este comprobante resume las condiciones comerciales del pedido. No tiene validez fiscal.
+              </footer>
+            </article>
+          }
+        </div>
+      </cx-card>
+
+      <cx-card>
+        <div class="card-pad">
+          <div class="section-head">
+            <div>
+              <h2>Resumen para WhatsApp</h2>
+              <p class="subtext">Copia el texto y pégalo manualmente en WhatsApp. Creatix no realiza envíos automáticos.</p>
+            </div>
+            <cx-button (click)="copyWhatsAppSummary()">
+              {{ copiedWhatsapp() ? '✓ Copiado' : 'Copiar texto' }}
+            </cx-button>
+          </div>
+          @if (receipt(); as rec) {
+            <pre class="whatsapp-preview">{{ rec.whatsappText }}</pre>
+          } @else {
+            <p class="subtext">Cargando resumen para WhatsApp…</p>
+          }
+        </div>
+      </cx-card>
+    </div>
+  } @else {
+    <cx-card>
+      <div class="card-pad">
+        <div class="section-head">
+          <h2>Historial cronológico del pedido</h2>
+          <span class="mono subtext">{{ o.events.length }} eventos</span>
+        </div>
+        @if (o.events.length) {
+          <ol class="timeline">
+            @for (ev of o.events; track ev.id) {
+              <li class="timeline-item">
+                <div class="timeline-head">
+                  <strong>{{ ev.summary }}</strong>
+                  <span class="subtext mono">{{ formatDateTime(ev.createdAt) }}</span>
+                </div>
+                <div class="subtext">
+                  Por: <strong>{{ ev.actor.fullName }}</strong> · Tipo: <span class="mono">{{ ev.eventType }}</span>
+                </div>
+              </li>
+            }
+          </ol>
+        } @else {
+          <cx-empty-state title="Sin eventos registrados" />
+        }
+      </div>
+    </cx-card>
+  }
+}
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="reassignOpen()"
+  title="Reasignar responsable del pedido"
+  [centered]="true"
+  (closed)="reassignOpen.set(false)"
+>
+  @if (order(); as o) {
+    <div class="drawer-body">
+      <p class="subtext">
+        Pedido <strong>{{ o.orderNumber }}</strong> · El creador original ({{ o.createdBy.fullName }}) se conservará sin cambios.
+      </p>
+      @if (options(); as opts) {
+        <label class="field-label">Nuevo responsable activo *</label>
+        <select #ownerPick class="field-control" data-drawer-focus [value]="reassignOwnerId()" (change)="reassignOwnerId.set(ownerPick.value)">
+          @for (member of opts.owners; track member.id) {
+            <option [value]="member.id">{{ member.fullName }} ({{ member.role }})</option>
+          }
+        </select>
+      }
+      <label class="field-label">Motivo de reasignación (opcional)</label>
+      <input #reasonPick type="text" class="field-control" maxlength="300" [value]="reassignReason()" (input)="reassignReason.set(reasonPick.value)" />
+      @if (reassignError()) {
+        <p class="error" role="alert">{{ reassignError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="reassignOpen.set(false)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitReassign()">
+      {{ saving() ? 'Guardando…' : 'Confirmar reasignación' }}
+    </cx-button>
+  </div>
+</cx-drawer>
+
+<cx-drawer
+  [open]="cancelOpen()"
+  title="Cancelar pedido"
+  [centered]="true"
+  (closed)="cancelOpen.set(false)"
+>
+  @if (order(); as o) {
+    <div class="drawer-body">
+      <p class="subtext">
+        Al cancelar <strong>{{ o.orderNumber }}</strong> se conservará el historial completo. Si existen pagos activos deberás revertirlos primero.
+      </p>
+      @if (options(); as opts) {
+        <label class="field-label">Motivo de cancelación *</label>
+        <select #cancelReasonSel class="field-control" data-drawer-focus [value]="cancelReasonId()" (change)="cancelReasonId.set(cancelReasonSel.value)">
+          @for (reason of opts.cancellationReasons; track reason.id) {
+            <option [value]="reason.id">{{ reason.name }}</option>
+          }
+        </select>
+      }
+      <label class="field-label">
+        Observaciones {{ selectedCancelReason()?.requiresObservations ? '*' : '(opcional)' }}
+      </label>
+      <textarea
+        #cancelObs
+        class="field-control"
+        rows="3"
+        maxlength="600"
+        [value]="cancelObservations()"
+        (input)="cancelObservations.set(cancelObs.value)"
+      ></textarea>
+      @if (cancelError()) {
+        <p class="error" role="alert">{{ cancelError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="cancelOpen.set(false)">Cerrar</cx-button>
+    <cx-button [disabled]="saving() || !cancelReasonId()" (click)="submitCancel()">
+      {{ saving() ? 'Cancelando…' : 'Confirmar cancelación' }}
+    </cx-button>
+  </div>
+</cx-drawer>

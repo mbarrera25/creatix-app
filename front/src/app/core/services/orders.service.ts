@@ -164,6 +164,111 @@ export interface OrderCampaignOption {
   isPermanent: boolean;
 }
 
+export type OrderPaymentMethod =
+  | 'CASH'
+  | 'TRANSFER'
+  | 'PAGO_MOVIL'
+  | 'ZELLE'
+  | 'BINANCE'
+  | 'POS'
+  | 'OTHER';
+
+export type OrderPaymentRecordStatus = 'POSTED' | 'REVERSED';
+export type OrderDeliveryStatus =
+  | 'SCHEDULED'
+  | 'IN_TRANSIT'
+  | 'DELIVERED'
+  | 'FAILED';
+
+export interface OrderCancellationReasonOption {
+  id: string;
+  name: string;
+  code: string;
+  requiresObservations: boolean;
+}
+
+export interface OrderPaymentItem {
+  id: string;
+  orderId: string;
+  paymentMethod: OrderPaymentMethod;
+  currencyId: string;
+  currencyCode: string;
+  amount: string;
+  exchangeRateId: string | null;
+  exchangeRateToOrder: string;
+  orderCurrencyAmount: string;
+  vesExchangeRate: string | null;
+  vesEquivalentAmount: string | null;
+  reference: string | null;
+  paymentDate: string;
+  notes: string | null;
+  status: OrderPaymentRecordStatus;
+  recordedByUserId: string;
+  recordedByName: string;
+  reversedAt: string | null;
+  reversedByUserId: string | null;
+  reversedByName: string | null;
+  reversalReason: string | null;
+  createdAt: string;
+}
+
+export interface OrderDeliveryLineItem {
+  id: string;
+  orderLineId: string;
+  productNameSnapshot: string;
+  variantLabelSnapshot: string;
+  quantity: string;
+}
+
+export interface OrderDeliveryItem {
+  id: string;
+  orderId: string;
+  deliveryNumber: number;
+  deliveryMethodId: string | null;
+  deliveryMethodNameSnapshot: string | null;
+  deliverySnapshot: ClientDeliverySnapshot;
+  scheduledDate: string | null;
+  actualDeliveryDate: string | null;
+  status: OrderDeliveryStatus;
+  trackingNumber: string | null;
+  courierAgency: string | null;
+  logisticsResponsibleUserId: string | null;
+  logisticsResponsibleName: string | null;
+  receivedByName: string | null;
+  notes: string | null;
+  hasEvidence: boolean;
+  evidenceFileName: string | null;
+  evidenceMimeType: string | null;
+  recordedByUserId: string;
+  recordedByName: string;
+  lines: OrderDeliveryLineItem[];
+  createdAt: string;
+}
+
+export interface RecordOrderPaymentPayload {
+  paymentMethod: OrderPaymentMethod;
+  currencyId: string;
+  amount: string;
+  exchangeRateToOrder?: string | null;
+  vesExchangeRate?: string | null;
+  reference?: string | null;
+  paymentDate?: string;
+  notes?: string | null;
+}
+
+export interface RecordOrderDeliveryPayload {
+  status?: OrderDeliveryStatus;
+  scheduledDate?: string | null;
+  actualDeliveryDate?: string | null;
+  trackingNumber?: string | null;
+  courierAgency?: string | null;
+  logisticsResponsibleUserId?: string | null;
+  receivedByName?: string | null;
+  notes?: string | null;
+  idempotencyKey?: string | null;
+  lines: { orderLineId: string; quantity: string }[];
+}
+
 export interface OrderFormOptions {
   currentUserId: string;
   permissions: CommercialPermission[];
@@ -176,6 +281,7 @@ export interface OrderFormOptions {
   baseCurrencyCode: string | null;
   techniques: OrderFormOptionItem[];
   locations: OrderFormOptionItem[];
+  cancellationReasons: OrderCancellationReasonOption[];
   campaigns: OrderCampaignOption[];
   owners: OrderOwnerOption[];
 }
@@ -202,6 +308,16 @@ export interface CreateOrderPayload {
   estimatedDeliveryDate: string | null;
   deliveryAddressId: string | null;
   deliveryContactId: string | null;
+  courierAgencyId?: string | null;
+  courierAgencyName?: string | null;
+  courierAgencyCode?: string | null;
+  courierAgencyBranch?: string | null;
+  courierAgencyState?: string | null;
+  courierAgencyCity?: string | null;
+  courierAgencyAddress?: string | null;
+  recipientName?: string | null;
+  recipientDocument?: string | null;
+  recipientPhone?: string | null;
   ownerUserId?: string | null;
   notes: string | null;
   orderDiscountAmount?: string;
@@ -222,6 +338,16 @@ export interface UpdateOrderPayload {
   estimatedDeliveryDate?: string | null;
   deliveryAddressId?: string | null;
   deliveryContactId?: string | null;
+  courierAgencyId?: string | null;
+  courierAgencyName?: string | null;
+  courierAgencyCode?: string | null;
+  courierAgencyBranch?: string | null;
+  courierAgencyState?: string | null;
+  courierAgencyCity?: string | null;
+  courierAgencyAddress?: string | null;
+  recipientName?: string | null;
+  recipientDocument?: string | null;
+  recipientPhone?: string | null;
   notes?: string | null;
   orderDiscountAmount?: string;
   exchangeRateValue?: string | null;
@@ -316,9 +442,23 @@ export interface OrderDetail extends OrderSummary {
   deliveryMethodSnapshot: OrderDeliveryMethodOption | null;
   deliverySnapshot: ClientDeliverySnapshot;
   notes: string | null;
+  cancelledAt: string | null;
+  cancellationReasonId: string | null;
+  cancellationReasonNameSnapshot: string | null;
+  cancellationObservations: string | null;
+  deliveredAt: string | null;
   lines: OrderLineItem[];
+  payments: OrderPaymentItem[];
+  deliveries: OrderDeliveryItem[];
   events: OrderEventItem[];
 }
+
+export type OrderSortOption =
+  | 'recent'
+  | 'oldest'
+  | 'total_desc'
+  | 'total_asc'
+  | 'number';
 
 export interface OrderListQuery {
   page: number;
@@ -327,7 +467,109 @@ export interface OrderListQuery {
   scope: 'all' | 'mine';
   ownerUserId: string;
   status: '' | OrderStatus;
+  paymentStatus?: '' | OrderPaymentStatus;
+  productionStatus?: '' | OrderProductionStatus;
   campaignId: string;
+  salesChannelId?: string;
+  currencyId?: string;
+  clientId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: OrderSortOption;
+}
+
+export interface OrderReceipt {
+  tenantName: string;
+  orderNumber: string;
+  emittedAt: string;
+  whatsappText: string;
+  order: OrderDetail;
+}
+
+export interface CommercialDashboardQuery {
+  scope?: 'all' | 'mine';
+  ownerUserId?: string;
+  campaignId?: string;
+  branchId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface DashboardSalesCurrency {
+  currencyCode: string;
+  ordersCount: number;
+  salesTotal: string;
+  appliedPaidTotal: string;
+  pendingBalanceTotal: string;
+}
+
+export interface DashboardCollectionCurrency {
+  currencyCode: string;
+  paymentsCount: number;
+  collectedTotal: string;
+  vesEquivalentTotal: string | null;
+}
+
+export interface DashboardOwnerSummary {
+  owner: OrderActor;
+  ordersCount: number;
+  activeOrdersCount: number;
+  pendingDeliveryCount: number;
+  pendingPaymentCount: number;
+}
+
+export interface DashboardRecentPayment {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  clientName: string;
+  paymentMethod: string;
+  currencyCode: string;
+  amount: string;
+  orderCurrencyCode: string;
+  orderCurrencyAmount: string;
+  paymentDate: string;
+  reference: string | null;
+  recordedByName: string;
+  orderOwnerName: string;
+}
+
+export interface CommercialDashboard {
+  tenantName: string;
+  generatedAt: string;
+  kpis: {
+    totalOrders: number;
+    activeOrders: number;
+    draftOrders: number;
+    confirmedOrders: number;
+    deliveredOrders: number;
+    cancelledOrders: number;
+    pendingDeliveryOrders: number;
+    pendingPaymentOrders: number;
+    pendingCustomizationApprovals: number;
+  };
+  salesByCurrency: DashboardSalesCurrency[];
+  collectionsByCurrency: DashboardCollectionCurrency[];
+  productionBreakdown: { status: OrderProductionStatus; count: number }[];
+  byOwner: DashboardOwnerSummary[];
+  recentOrders: OrderSummary[];
+  recentPayments: DashboardRecentPayment[];
+}
+
+export interface CourierAgencyItem {
+  id: string;
+  courierCode: string;
+  code: string;
+  name: string;
+  state: string;
+  city: string;
+  address: string;
+}
+
+export interface CourierAgenciesResponse {
+  states: string[];
+  cities: string[];
+  agencies: CourierAgencyItem[];
 }
 
 export interface OrderPage extends CatalogPage<OrderSummary> {
@@ -338,6 +580,7 @@ export interface OrderPage extends CatalogPage<OrderSummary> {
     confirmed: number;
     delivered: number;
     cancelled: number;
+    pendingBalance: number;
   };
 }
 
@@ -350,6 +593,22 @@ export class OrdersService {
   getFormOptions() {
     return firstValueFrom(
       this.http.get<OrderFormOptions>(`${this.url}/form-options`, this.options()),
+    );
+  }
+
+  getDashboard(query: CommercialDashboardQuery = {}) {
+    return firstValueFrom(
+      this.http.get<CommercialDashboard>(`${this.url}/dashboard`, {
+        ...this.options(),
+        params: {
+          ...(query.scope ? { scope: query.scope } : {}),
+          ...(query.ownerUserId ? { ownerUserId: query.ownerUserId } : {}),
+          ...(query.campaignId ? { campaignId: query.campaignId } : {}),
+          ...(query.branchId ? { branchId: query.branchId } : {}),
+          ...(query.dateFrom ? { dateFrom: query.dateFrom } : {}),
+          ...(query.dateTo ? { dateTo: query.dateTo } : {}),
+        },
+      }),
     );
   }
 
@@ -368,16 +627,80 @@ export class OrdersService {
     );
   }
 
-  list({ status, ownerUserId, campaignId, ...rest }: OrderListQuery) {
+  listCourierAgencies(query: {
+    courier?: string;
+    state?: string;
+    city?: string;
+    search?: string;
+  } = {}) {
+    return firstValueFrom(
+      this.http.get<CourierAgenciesResponse>(`${this.url}/courier-agencies`, {
+        ...this.options(),
+        params: {
+          ...(query.courier ? { courier: query.courier } : {}),
+          ...(query.state ? { state: query.state } : {}),
+          ...(query.city ? { city: query.city } : {}),
+          ...(query.search ? { search: query.search } : {}),
+        },
+      }),
+    );
+  }
+
+  downloadShippingLabelPdf(id: string) {
+    return firstValueFrom(
+      this.http.get(`${this.url}/${id}/shipping-label/pdf`, {
+        ...this.options(),
+        responseType: 'blob',
+      }),
+    );
+  }
+
+  list({
+    status,
+    paymentStatus,
+    productionStatus,
+    ownerUserId,
+    campaignId,
+    salesChannelId,
+    currencyId,
+    clientId,
+    dateFrom,
+    dateTo,
+    sort,
+    ...rest
+  }: OrderListQuery) {
     return firstValueFrom(
       this.http.get<OrderPage>(this.url, {
         ...this.options(),
         params: {
           ...rest,
           ...(status ? { status } : {}),
+          ...(paymentStatus ? { paymentStatus } : {}),
+          ...(productionStatus ? { productionStatus } : {}),
           ...(ownerUserId ? { ownerUserId } : {}),
           ...(campaignId ? { campaignId } : {}),
+          ...(salesChannelId ? { salesChannelId } : {}),
+          ...(currencyId ? { currencyId } : {}),
+          ...(clientId ? { clientId } : {}),
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
+          ...(sort ? { sort } : {}),
         },
+      }),
+    );
+  }
+
+  getReceipt(id: string) {
+    return firstValueFrom(
+      this.http.get<OrderReceipt>(`${this.url}/${id}/receipt`, this.options()),
+    );
+  }
+
+  downloadReceiptPdf(id: string) {
+    return firstValueFrom(
+      this.http.get(`${this.url}/${id}/receipt/pdf`, {
+        ...this.options(),
+        responseType: 'blob',
       }),
     );
   }
@@ -513,6 +836,96 @@ export class OrdersService {
         `${this.url}/${orderId}/lines/${lineId}/customizations/${customizationId}/attachments/${attachmentId}`,
         this.options(),
       ),
+    );
+  }
+
+  recordPayment(orderId: string, payload: RecordOrderPaymentPayload) {
+    return firstValueFrom(
+      this.http.post<OrderPaymentItem>(
+        `${this.url}/${orderId}/payments`,
+        payload,
+        this.options(),
+      ),
+    );
+  }
+
+  reversePayment(orderId: string, paymentId: string, reason: string) {
+    return firstValueFrom(
+      this.http.post<OrderPaymentItem>(
+        `${this.url}/${orderId}/payments/${paymentId}/reverse`,
+        { reason },
+        this.options(),
+      ),
+    );
+  }
+
+  updateProductionStatus(
+    orderId: string,
+    productionStatus: OrderProductionStatus,
+    notes?: string | null,
+  ) {
+    return firstValueFrom(
+      this.http.patch<OrderDetail>(
+        `${this.url}/${orderId}/production-status`,
+        { productionStatus, ...(notes ? { notes } : {}) },
+        this.options(),
+      ),
+    );
+  }
+
+  cancelOrder(orderId: string, reasonId: string, observations?: string | null) {
+    return firstValueFrom(
+      this.http.post<OrderDetail>(
+        `${this.url}/${orderId}/cancel`,
+        { reasonId, ...(observations ? { observations } : {}) },
+        this.options(),
+      ),
+    );
+  }
+
+  recordDelivery(orderId: string, payload: RecordOrderDeliveryPayload) {
+    return firstValueFrom(
+      this.http.post<OrderDeliveryItem>(
+        `${this.url}/${orderId}/deliveries`,
+        payload,
+        this.options(),
+      ),
+    );
+  }
+
+  updateDeliveryStatus(
+    orderId: string,
+    deliveryId: string,
+    status: OrderDeliveryStatus,
+    extra?: { actualDeliveryDate?: string; receivedByName?: string; trackingNumber?: string },
+  ) {
+    return firstValueFrom(
+      this.http.patch<OrderDeliveryItem>(
+        `${this.url}/${orderId}/deliveries/${deliveryId}/status`,
+        { status, ...extra },
+        this.options(),
+      ),
+    );
+  }
+
+  uploadDeliveryEvidence(orderId: string, deliveryId: string, file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return firstValueFrom(
+      this.http.post<OrderDeliveryItem>(
+        `${this.url}/${orderId}/deliveries/${deliveryId}/evidence`,
+        body,
+        this.options(),
+      ),
+    );
+  }
+
+  downloadDeliveryEvidence(orderId: string, deliveryId: string) {
+    return firstValueFrom(
+      this.http.get(`${this.url}/${orderId}/deliveries/${deliveryId}/evidence/download`, {
+        ...this.options(),
+        responseType: 'blob',
+      }),
     );
   }
 

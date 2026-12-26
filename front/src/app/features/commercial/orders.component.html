@@ -3,7 +3,7 @@
 <cx-page-header
   class="stack-on-mobile"
   title="Pedidos"
-  description="Pedidos compartidos de la empresa activa. Filtra por Todos, Mis pedidos o por responsable asignado."
+  description="Pedidos compartidos de la empresa activa. Filtra por Todos, Mis pedidos, responsable, estado comercial, pago, producción o rango de fechas."
 >
   @if (canManage()) {
     <a class="new-order-btn" [routerLink]="newOrderPath">＋ Nuevo pedido</a>
@@ -17,6 +17,9 @@
     </cx-stat-card>
     <cx-stat-card class="compact-mobile uniform" label="Confirmados" tone="success" [value]="list.stats.confirmed">
       <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Pendientes de pago" tone="warning" [value]="list.stats.pendingBalance">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
     </cx-stat-card>
     <cx-stat-card class="compact-mobile uniform" label="Borradores" tone="neutral" [value]="list.stats.draft">
       <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z" /></svg>
@@ -76,7 +79,7 @@
 
     <select
       #statusSel
-      aria-label="Filtrar por estado"
+      aria-label="Filtrar por estado comercial"
       [value]="query().status"
       (change)="filterStatus(statusSel.value)"
     >
@@ -87,10 +90,89 @@
       <option value="CANCELLED">Cancelado</option>
     </select>
 
+    <select
+      #sortSel
+      aria-label="Ordenar pedidos"
+      [value]="query().sort || 'recent'"
+      (change)="changeSort(sortSel.value)"
+    >
+      <option value="recent">Más recientes</option>
+      <option value="oldest">Más antiguos</option>
+      <option value="total_desc">Mayor monto</option>
+      <option value="total_asc">Menor monto</option>
+      <option value="number">Número de pedido</option>
+    </select>
+
+    <cx-button
+      variant="secondary"
+      (click)="showAdvancedFilters.set(!showAdvancedFilters())"
+    >
+      Más filtros{{ activeAdvancedCount() ? ' (' + activeAdvancedCount() + ')' : '' }}
+    </cx-button>
+
     <cx-button variant="secondary" [disabled]="!hasFilters()" (click)="clearFilters()">
       Limpiar
     </cx-button>
   </cx-table-toolbar>
+
+  @if (showAdvancedFilters()) {
+    <div class="advanced-filters" aria-label="Filtros avanzados de pedidos">
+      <label class="filter-item">
+        <span>Estado de pago</span>
+        <select #paySel [value]="query().paymentStatus || ''" (change)="filterPaymentStatus(paySel.value)">
+          <option value="">Todos</option>
+          <option value="UNPAID">Sin pago</option>
+          <option value="PARTIAL">Abono parcial</option>
+          <option value="PAID">Pagado</option>
+          <option value="REFUNDED">Reembolsado</option>
+        </select>
+      </label>
+
+      <label class="filter-item">
+        <span>Producción</span>
+        <select #prodSel [value]="query().productionStatus || ''" (change)="filterProductionStatus(prodSel.value)">
+          <option value="">Todos</option>
+          <option value="PENDING">Pendiente</option>
+          <option value="IN_DESIGN">En diseño</option>
+          <option value="IN_PRODUCTION">En producción</option>
+          <option value="READY">Listo</option>
+          <option value="NOT_APPLICABLE">No aplica</option>
+        </select>
+      </label>
+
+      @if (options(); as opts) {
+        <label class="filter-item">
+          <span>Canal de venta</span>
+          <select #chSel [value]="query().salesChannelId || ''" (change)="filterChannel(chSel.value)">
+            <option value="">Todos</option>
+            @for (ch of opts.salesChannels; track ch.id) {
+              <option [value]="ch.id">{{ ch.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="filter-item">
+          <span>Moneda</span>
+          <select #curSel [value]="query().currencyId || ''" (change)="filterCurrency(curSel.value)">
+            <option value="">Todas</option>
+            @for (cur of opts.currencies; track cur.id) {
+              <option [value]="cur.id">{{ cur.code }} · {{ cur.name }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      <label class="filter-item">
+        <span>Desde</span>
+        <input #fromInp type="date" [value]="query().dateFrom || ''" (change)="filterDateFrom(fromInp.value)" />
+      </label>
+
+      <label class="filter-item">
+        <span>Hasta</span>
+        <input #toInp type="date" [value]="query().dateTo || ''" (change)="filterDateTo(toInp.value)" />
+      </label>
+    </div>
+  }
 
   @if (error()) {
     <div role="alert">
@@ -110,10 +192,10 @@
                 <tr>
                   <th scope="col"># Pedido</th>
                   <th scope="col">Cliente</th>
-                  <th scope="col">Campaña</th>
+                  <th scope="col">Campaña / Canal</th>
                   <th scope="col">Responsable</th>
-                  <th scope="col">Total</th>
-                  <th scope="col">Estado</th>
+                  <th scope="col">Total / Saldo</th>
+                  <th scope="col">Estados</th>
                   <th scope="col" class="actions-column">Acciones</th>
                 </tr>
               </thead>
@@ -121,23 +203,39 @@
                 @for (item of list.items; track item.id) {
                   <tr>
                     <td class="mono">
-                      <a class="order-link" [routerLink]="[ordersPath, item.id, 'editar']">{{ item.orderNumber }}</a>
+                      <a class="order-link" [routerLink]="[ordersPath, item.id]">{{ item.orderNumber }}</a>
                       <div class="subtext">{{ item.orderDate }}</div>
                     </td>
                     <th scope="row">
-                      <strong>{{ item.clientName }}</strong>
+                      <a class="client-link" [routerLink]="[clientsPath, item.clientId]">{{ item.clientName }}</a>
                       <div class="subtext">{{ item.linesCount }} líneas · {{ item.totalUnits }} uds.</div>
                     </th>
-                    <td>{{ item.campaignName || 'Venta directa' }}</td>
+                    <td>
+                      <div>{{ item.campaignName || 'Venta directa' }}</div>
+                      @if (item.salesChannelName) {
+                        <div class="subtext">{{ item.salesChannelName }}</div>
+                      }
+                    </td>
                     <td>
                       <div class="owner-cell">
                         <cx-avatar [name]="item.owner.fullName" />
                         <span>{{ item.owner.fullName }}</span>
                       </div>
                     </td>
-                    <td class="mono"><strong>{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong></td>
+                    <td class="mono">
+                      <strong>{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+                      @if (hasPendingBalance(item)) {
+                        <div class="balance-due">Saldo: {{ formatMoney(item.balanceAmount) }} {{ item.currencyCode }}</div>
+                      } @else if (item.status !== 'CANCELLED') {
+                        <div class="balance-ok">Sin saldo pendiente</div>
+                      }
+                    </td>
                     <td>
-                      <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                      <div class="status-stack">
+                        <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                        <cx-badge [tone]="paymentTone(item.paymentStatus)">{{ paymentLabel(item.paymentStatus) }}</cx-badge>
+                        <span class="prod-tag">{{ productionLabel(item.productionStatus) }}</span>
+                      </div>
                     </td>
                     <td class="actions-column">
                       <cx-action-menu
@@ -159,12 +257,13 @@
             <article class="order-card">
               <div class="card-top">
                 <div>
-                  <a class="order-link mono" [routerLink]="[ordersPath, item.id, 'editar']">{{ item.orderNumber }}</a>
-                  <div class="client-name">{{ item.clientName }}</div>
-                  <div class="subtext">{{ item.campaignName || 'Venta directa' }} · {{ item.linesCount }} líneas</div>
+                  <a class="order-link mono" [routerLink]="[ordersPath, item.id]">{{ item.orderNumber }}</a>
+                  <div class="client-name">
+                    <a class="client-link" [routerLink]="[clientsPath, item.clientId]">{{ item.clientName }}</a>
+                  </div>
+                  <div class="subtext">{{ item.orderDate }} · {{ item.campaignName || 'Venta directa' }} · {{ item.linesCount }} líneas</div>
                 </div>
                 <div class="card-right">
-                  <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
                   <cx-action-menu
                     [menuId]="'order-mob-' + item.id"
                     [label]="'Acciones para ' + item.orderNumber"
@@ -173,12 +272,22 @@
                   />
                 </div>
               </div>
+              <div class="card-badges">
+                <cx-badge [tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</cx-badge>
+                <cx-badge [tone]="paymentTone(item.paymentStatus)">{{ paymentLabel(item.paymentStatus) }}</cx-badge>
+                <span class="prod-tag">{{ productionLabel(item.productionStatus) }}</span>
+              </div>
               <div class="card-bottom">
                 <div class="owner-cell">
                   <cx-avatar [name]="item.owner.fullName" />
                   <span class="subtext">{{ item.owner.fullName }}</span>
                 </div>
-                <strong class="mono">{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+                <div class="card-totals mono">
+                  <strong>{{ formatMoney(item.totalAmount) }} {{ item.currencyCode }}</strong>
+                  @if (hasPendingBalance(item)) {
+                    <div class="balance-due">Saldo: {{ formatMoney(item.balanceAmount) }}</div>
+                  }
+                </div>
               </div>
             </article>
           }

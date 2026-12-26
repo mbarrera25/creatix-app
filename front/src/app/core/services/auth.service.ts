@@ -16,6 +16,7 @@ export class AuthService {
   private readonly router = inject(Router);
   readonly user = signal<AuthResult['user'] | null>(this.restoreUser());
   readonly tenant = signal<AuthResult['tenant']>(this.restoreTenant());
+  private refreshInFlight: Promise<string | null> | null = null;
 
   isAuthenticated() {
     return !!localStorage.getItem('creatix_session');
@@ -69,6 +70,36 @@ export class AuthService {
     } catch {
       return null;
     }
+  }
+
+  getRefreshToken(): string | null {
+    try {
+      return JSON.parse(localStorage.getItem('creatix_session') ?? 'null')?.refreshToken ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  refreshAccessToken(): Promise<string | null> {
+    if (this.refreshInFlight) return this.refreshInFlight;
+    const refreshToken = this.getRefreshToken();
+    if (!refreshToken) return Promise.resolve(null);
+
+    this.refreshInFlight = firstValueFrom(
+      this.http.post<AuthResult>('http://localhost:3000/api/auth/refresh', { refreshToken }),
+    )
+      .then((result) => {
+        this.save(result);
+        return result.accessToken;
+      })
+      .catch(() => {
+        this.logout();
+        return null;
+      })
+      .finally(() => {
+        this.refreshInFlight = null;
+      });
+    return this.refreshInFlight;
   }
 
   async switchTenant(tenantId: string) {

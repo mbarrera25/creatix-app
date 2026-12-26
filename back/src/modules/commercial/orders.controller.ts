@@ -42,6 +42,22 @@ import {
 } from './order-customization.dto';
 import { OrderCustomizationsService } from './order-customizations.service';
 import {
+  CancelOrderDto,
+  MAX_DELIVERY_EVIDENCE_BYTES,
+  OrderDeliveryResponseDto,
+  OrderPaymentResponseDto,
+  RecordOrderDeliveryDto,
+  RecordOrderPaymentDto,
+  ReverseOrderPaymentDto,
+  UpdateOrderDeliveryStatusDto,
+  UpdateOrderProductionStatusDto,
+} from './order-operations.dto';
+import { OrderOperationsService } from './order-operations.service';
+import {
+  CommercialDashboardQueryDto,
+  CommercialDashboardResponseDto,
+  CourierAgenciesResponseDto,
+  CourierAgencyQueryDto,
   CreateOrderDto,
   OrderCatalogQueryDto,
   OrderCatalogVariantOptionDto,
@@ -50,6 +66,7 @@ import {
   OrderListQueryDto,
   OrderOwnerOptionDto,
   OrderPageDto,
+  OrderReceiptDto,
   ReassignOrderOwnerDto,
   ResolvedOrderRateDto,
   ResolveOrderRateQueryDto,
@@ -75,6 +92,7 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly customizations: OrderCustomizationsService,
+    private readonly operations: OrderOperationsService,
   ) {}
 
   @Get('form-options')
@@ -85,6 +103,19 @@ export class OrdersController {
   @ApiOkResponse({ type: OrderFormOptionsResponseDto })
   getFormOptions(@Req() { user }: CommercialRequest) {
     return this.orders.getFormOptions(user.id, user.tenantId);
+  }
+
+  @Get('dashboard')
+  @ApiOperation({
+    summary:
+      'Dashboard comercial con indicadores reales de pedidos, ventas/saldos y cobros por moneda, producción y carga por responsable',
+  })
+  @ApiOkResponse({ type: CommercialDashboardResponseDto })
+  getDashboard(
+    @Req() { user }: CommercialRequest,
+    @Query() query: CommercialDashboardQueryDto,
+  ) {
+    return this.orders.getDashboard(user.id, user.tenantId, query);
   }
 
   @Get('resolve-rate')
@@ -139,6 +170,19 @@ export class OrdersController {
     return this.orders.searchCatalogVariants(user.id, user.tenantId, query);
   }
 
+  @Get('courier-agencies')
+  @ApiOperation({
+    summary:
+      'Lista el catálogo de agencias de envío (MRW, ZOOM) filtrable por estado, ciudad y texto',
+  })
+  @ApiOkResponse({ type: CourierAgenciesResponseDto })
+  listCourierAgencies(
+    @Req() { user }: CommercialRequest,
+    @Query() query: CourierAgencyQueryDto,
+  ) {
+    return this.orders.listCourierAgencies(user.id, user.tenantId, query);
+  }
+
   @Get()
   @ApiOperation({
     summary:
@@ -157,6 +201,60 @@ export class OrdersController {
   })
   find(@Req() { user }: CommercialRequest, @Param('id', uuid) id: string) {
     return this.orders.find(user.id, user.tenantId, id);
+  }
+
+  @Get(':id/receipt')
+  @ApiOperation({
+    summary:
+      'Obtiene los datos del comprobante comercial no fiscal y el resumen copiable para WhatsApp (sin adjuntos privados)',
+  })
+  @ApiOkResponse({ type: OrderReceiptDto })
+  getReceipt(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.orders.getReceipt(user.id, user.tenantId, id);
+  }
+
+  @Get(':id/receipt/pdf')
+  @ApiOperation({
+    summary: 'Descarga el comprobante comercial no fiscal en formato PDF',
+  })
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async getReceiptPdf(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+  ) {
+    const pdf = await this.orders.getReceiptPdf(user.id, user.tenantId, id);
+    const encoded = encodeURIComponent(pdf.fileName);
+    return new StreamableFile(pdf.buffer, {
+      type: 'application/pdf',
+      disposition: `attachment; filename*=UTF-8''${encoded}`,
+    });
+  }
+
+  @Get(':id/shipping-label/pdf')
+  @ApiOperation({
+    summary:
+      'Genera la etiqueta de envío imprimible en PDF (remitente, destinatario con cédula/teléfono y agencia destino)',
+  })
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async getShippingLabelPdf(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+  ) {
+    const pdf = await this.orders.getShippingLabelPdf(
+      user.id,
+      user.tenantId,
+      id,
+    );
+    const encoded = encodeURIComponent(pdf.fileName);
+    return new StreamableFile(pdf.buffer, {
+      type: 'application/pdf',
+      disposition: `attachment; filename*=UTF-8''${encoded}`,
+    });
   }
 
   @Post()
@@ -369,5 +467,176 @@ export class OrdersController {
       customizationId,
       attachmentId,
     );
+  }
+
+  // ===== Pagos y abonos (CREAT-47) =====
+
+  @Post(':id/payments')
+  @ApiOperation({
+    summary:
+      'Registra un pago o abono sobre un pedido con tasa histórica inmutable y control de sobrepago',
+  })
+  @ApiCreatedResponse({ type: OrderPaymentResponseDto })
+  recordPayment(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Body() dto: RecordOrderPaymentDto,
+  ) {
+    return this.operations.recordPayment(user.id, user.tenantId, id, dto);
+  }
+
+  @Post(':id/payments/:paymentId/reverse')
+  @ApiOperation({
+    summary:
+      'Revierte de forma auditada un pago registrado y recalcula el saldo',
+  })
+  @ApiOkResponse({ type: OrderPaymentResponseDto })
+  reversePayment(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Param('paymentId', uuid) paymentId: string,
+    @Body() dto: ReverseOrderPaymentDto,
+  ) {
+    return this.operations.reversePayment(
+      user.id,
+      user.tenantId,
+      id,
+      paymentId,
+      dto,
+    );
+  }
+
+  // ===== Producción y cancelación (CREAT-48) =====
+
+  @Patch(':id/production-status')
+  @ApiOperation({
+    summary:
+      'Actualiza manualmente el estado de producción del pedido con auditoría',
+  })
+  @ApiOkResponse({ type: OrderDetailDto })
+  async updateProductionStatus(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Body() dto: UpdateOrderProductionStatusDto,
+  ) {
+    await this.operations.updateProductionStatus(
+      user.id,
+      user.tenantId,
+      id,
+      dto,
+    );
+    return this.orders.find(user.id, user.tenantId, id);
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({
+    summary:
+      'Cancela un pedido con motivo del catálogo CRX-025 y control de pagos activos',
+  })
+  @ApiOkResponse({ type: OrderDetailDto })
+  async cancelOrder(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Body() dto: CancelOrderDto,
+  ) {
+    await this.operations.cancelOrder(user.id, user.tenantId, id, dto);
+    return this.orders.find(user.id, user.tenantId, id);
+  }
+
+  // ===== Entregas y evidencia privada (CREAT-49) =====
+
+  @Post(':id/deliveries')
+  @ApiOperation({
+    summary:
+      'Registra una entrega total o parcial de líneas del pedido con snapshot de dirección y actor autenticado',
+  })
+  @ApiCreatedResponse({ type: OrderDeliveryResponseDto })
+  recordDelivery(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Body() dto: RecordOrderDeliveryDto,
+  ) {
+    return this.operations.recordDelivery(user.id, user.tenantId, id, dto);
+  }
+
+  @Patch(':id/deliveries/:deliveryId/status')
+  @ApiOperation({
+    summary: 'Actualiza el estado de una entrega programada o en tránsito',
+  })
+  @ApiOkResponse({ type: OrderDeliveryResponseDto })
+  updateDeliveryStatus(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Param('deliveryId', uuid) deliveryId: string,
+    @Body() dto: UpdateOrderDeliveryStatusDto,
+  ) {
+    return this.operations.updateDeliveryStatus(
+      user.id,
+      user.tenantId,
+      id,
+      deliveryId,
+      dto,
+    );
+  }
+
+  @Post(':id/deliveries/:deliveryId/evidence')
+  @ApiOperation({
+    summary: 'Adjunta evidencia privada (foto/PDF) a una entrega del pedido',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiOkResponse({ type: OrderDeliveryResponseDto })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: MAX_DELIVERY_EVIDENCE_BYTES,
+        files: 1,
+        fields: 2,
+        parts: 4,
+      },
+    }),
+  )
+  uploadDeliveryEvidence(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Param('deliveryId', uuid) deliveryId: string,
+    @UploadedFile()
+    file?: {
+      originalname: string;
+      mimetype: string;
+      size: number;
+      buffer: Buffer;
+    },
+  ) {
+    return this.operations.uploadDeliveryEvidence(
+      user.id,
+      user.tenantId,
+      id,
+      deliveryId,
+      file,
+    );
+  }
+
+  @Get(':id/deliveries/:deliveryId/evidence/download')
+  @ApiOperation({
+    summary: 'Descarga autorizada de la evidencia privada de una entrega',
+  })
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async downloadDeliveryEvidence(
+    @Req() { user }: CommercialRequest,
+    @Param('id', uuid) id: string,
+    @Param('deliveryId', uuid) deliveryId: string,
+  ) {
+    const file = await this.operations.downloadDeliveryEvidence(
+      user.id,
+      user.tenantId,
+      id,
+      deliveryId,
+    );
+    const encoded = encodeURIComponent(file.fileName);
+    return new StreamableFile(file.buffer, {
+      type: file.mimeType,
+      disposition: `attachment; filename*=UTF-8''${encoded}`,
+    });
   }
 }

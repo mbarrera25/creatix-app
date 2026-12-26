@@ -1,5 +1,72 @@
 # Changelog
 
+## 2026-12-19 · Sprint 6 · Ola 5 (CRX-075)
+
+- Se implementa la **Ola 5** de Compras, gastos y costos ([ADR-0027](decisions/ADR-0027-rentabilidad-individual-por-pedido.md)):
+  - [Rentabilidad individual por pedido](sprints/sprint-06/CRX-075.md) (`CREAT-64`): endpoint `GET /api/tenants/active/orders/:orderId/costs/profitability` (`ORDER | BASE` con snapshots históricos en `BigInt`, sin asumir costo cero ni mezclar monedas, separando ventas de cobros y manejando márgenes negativos y venta cero) y pestaña **Rentabilidad** (`OrderProfitabilityPanelComponent`) integrada en `/pedidos/:id`.
+
+## 2026-12-19 · Sprint 6 · Ola 4 (CRX-073 y CRX-074)
+
+- Se implementa la **Ola 4** de Compras, gastos y costos ([ADR-0026](decisions/ADR-0026-costos-directos-indirectos-y-estimados-por-pedido.md)):
+  - [Costos directos por pedido](sprints/sprint-06/CRX-073.md) (`CREAT-62`): migración `1775000000000-AddOrderCosts` (`order_costs`), endpoints `/api/tenants/active/orders/:orderId/costs` que consolidan en vivo compras asignadas (`#CMP`) y gastos directos (`#GST`) sin duplicación, más costos manuales directos y consumo de stock manual documentado (`STOCK_MANUAL`), con equivalencias multimoneda exactas en `BigInt` y auditoría `CRX-010`.
+  - [Costos indirectos y estimados](sprints/sprint-06/CRX-074.md) (`CREAT-63`): regla simple por importe para indirectos y estimados (tinta, cinta, electricidad, mano de obra), sustitución trazable de estimados por compra asignada, gasto directo o costo real manual (`POST /:costId/replace` / `replaceEstimatedCostId`) sin doble cómputo, y pestaña **Costos** (`OrderCostsPanelComponent`) con drawers 460 px dentro de la ficha existente `/pedidos/:id`.
+
+## 2026-12-17 · Catálogo de agencias MRW/Zoom Venezuela y etiqueta de envío PDF
+
+- Migración `1774000000000-AddCourierAgenciesCatalog` (44 migraciones vigentes): tabla `courier_agencies` precargada con **258 agencias oficiales de MRW Venezuela** (24 estados, 100 ciudades) y **12 oficinas principales de ZOOM**.
+- Backend: endpoints `GET /api/tenants/active/orders/courier-agencies` y `GET /api/tenants/active/orders/:id/shipping-label/pdf` (etiqueta compacta de 10 × 7 cm sin banners ni texto promocional), más soporte de agencia de destino y datos del destinatario (nombre y apellido, cédula/RIF, teléfono) directamente en el `deliverySnapshot` del pedido sin exigir registrar dirección en el cliente.
+- Frontend: selectores unificados con autocompletador para **Ciudad** y **Agencia destino** + datos del destinatario en `/pedidos/nuevo` y `/pedidos/:id/editar`, con guardado automático previo al descargar **Etiqueta envío (PDF)** y acceso también desde `/pedidos/:id` y pestaña **Entregas**.
+
+## 2026-12-17 · Sprint 6 · Ola 3B (CRX-072 y CRX-076)
+
+- Se implementa la **Ola 3B** de Compras y gastos ([ADR-0025](decisions/ADR-0025-gastos-empresariales-y-cuentas-por-pagar.md)):
+  - [Registro de gastos empresariales](sprints/sprint-06/CRX-072.md) (`CREAT-61`): tablas `expense_document_sequences`/`expenses`, endpoints `/api/tenants/active/expenses` y vista `/compras/gastos` con alcance `GENERAL | ORDER`, tasa histórica, prevención de duplicar compras como gastos, anulación auditada y totales separados por moneda.
+  - [Pagos y cuentas por pagar a proveedores](sprints/sprint-06/CRX-076.md) (`CREAT-65`): tabla `purchase_payments`, endpoints `/api/tenants/active/purchases/:id/payments` (idempotente, multimoneda en `BigInt`, control de sobrepago y referencias duplicadas, reversión auditada) y `/api/tenants/active/payables`, vista `/compras/cuentas-por-pagar`, drawer `PurchasePaymentDrawerComponent` (460 px) y pestañas reales **Pagos** y **Saldos pendientes** en fichas de compra y proveedor.
+- Ajuste de revisión Ola 3A: columna `purchase_order_allocations.baseQuantity` para preservar cantidades exactas en unidad base sin deriva decimal al asignar fracciones de docenas.
+
+## 2026-12-17 · Sprint 6 · Ola 3A (CRX-070 y CRX-071)
+
+- Se implementa la **Ola 3A** de Compras y gastos ([ADR-0024](decisions/ADR-0024-asignacion-de-compras-a-pedidos-y-recepcion-a-inventario.md)):
+  - [Compras asociadas a pedidos](sprints/sprint-06/CRX-070.md) (`CREAT-59`): tabla `purchase_order_allocations`, endpoint `PUT /api/tenants/active/purchases/:id/lines/:lineId/allocations`, drawer `PurchaseAllocationDrawerComponent` y pestaña real **Pedidos asociados** en `/compras/:id` con distribución exacta en `BigInt` sin excedentes, saldo sin asignar visible y sin alterar el estado del pedido.
+  - [Recepción de compras a inventario](sprints/sprint-06/CRX-071.md) (`CREAT-60`): tablas `purchase_receptions`/`purchase_reception_lines`, integración idempotente con `InventoryMovementsService.postSystemMovement` (`PURCHASE_RECEPTION`), reversión compensatoria atómica protegida contra stock negativo (`reverseSystemMovementInTransaction`), drawer `PurchaseReceptionDrawerComponent` (460 px) y pestaña real **Recepción** en `/compras/:id`.
+- Ajustes de revisión Ola 2: márgenes internos uniformes en tarjetas de `/compras/nueva` y `/compras/:id`, y buscador interactivo de catálogo con soporte de plurales y sin acentos.
+
+## 2026-12-17 · Sprint 6 · Ola 2 (CRX-068 y CRX-069)
+
+- Se implementa la **Ola 2** de Compras y gastos ([ADR-0023](decisions/ADR-0023-registro-y-detalle-de-compras.md)):
+  - [Registro de compras](sprints/sprint-06/CRX-068.md) (`CREAT-57`): `/compras/listado`, `/compras/nueva`, `/compras/:id/editar`, `/compras/:id` y `/api/tenants/active/purchases` con numeración secuencial única por empresa (`CMP-XXXX`), proveedor + alta rápida (`SupplierFormDrawerComponent`), sucursal, moneda y tasa histórica, estados independientes de compra/recepción/pago (confirmar no genera stock ni pago), anulación trazable y pestaña **Compras** real en `/compras/proveedores/:id`.
+  - [Detalle de compras y artículos libres](sprints/sprint-06/CRX-069.md) (`CREAT-58`): líneas de producto/variante de catálogo (incluyendo insumos y materias primas) o artículos/servicios libres sin crear catálogo, distinción `GOOD | SERVICE`, destinos (`INVENTORY | ORDER | INTERNAL_CONSUMPTION | UNASSIGNED`), descuentos por línea y generales con aritmética exacta `BigInt` y equivalencia histórica en moneda base (`VES`).
+
+## 2026-12-17 · Sprint 6 · Ola 1 (CRX-066 y CRX-067)
+
+- Se incorpora el módulo `PurchasingModule` y las vistas de **Ola 1** del Sprint 6 ([ADR-0022](decisions/ADR-0022-proveedores-y-contactos.md)):
+  - [Gestión de proveedores](sprints/sprint-06/CRX-066.md) (`CREAT-55`): `/compras/proveedores` y `/api/tenants/active/suppliers` con persona natural/jurídica, documento opcional, detección no bloqueante de duplicados, paginación servidor `5/10/20/50`, desactivación preservando historial y `SupplierFormDrawerComponent` reutilizable para alta rápida.
+  - [Contactos de proveedores](sprints/sprint-06/CRX-067.md) (`CREAT-56`): ficha `/compras/proveedores/:id` y `/api/tenants/active/suppliers/:supplierId/contacts` con múltiples contactos, principal único opcional bajo transacción y auditoría `CRX-010`.
+  - Se añade el acceso **Compras** (`/compras`) al menú inferior flotante de 7 opciones con barra de pestañas `PurchasingNavComponent`.
+
+## 2026-12-16 · Sprint 5 · Ola 6 (CRX-064 y CRX-065) — Cierre del Sprint 5
+
+- Se implementa **Ola 6** de Gestión comercial ([ADR-0021](decisions/ADR-0021-dashboard-comercial-y-cierre-sprint-5.md)):
+  - [Dashboard comercial](sprints/sprint-05/CRX-064.md) (`CREAT-53`): endpoint `GET /api/tenants/active/orders/dashboard` y vista `/dashboard` con indicadores reales de la empresa activa, filtros por alcance/responsable/campaña/sucursal/período, ventas y cobros separados por moneda sin sumar monedas heterogéneas, producción, carga por responsable y alertas operativas reales.
+  - [Validación integral y regresión del Sprint 5](sprints/sprint-05/CRX-065.md) (`CREAT-54`): suite E2E multiusuario A/B, reasignación, aislamiento multi-tenant y regresión de 13 suites E2E (44 pruebas) cubriendo Gestión comercial (Olas 1–6), Catálogos, Productos e Inventario.
+- Ajuste de revisión en Campañas (`/campanas`) y Clientes (`/clientes/:id`): los listados de pedidos asociados ahora se paginan en servidor de 10 en 10 (`cx-pagination`) con acceso **Ver todos en Pedidos →** prefiltrado por `campaignId` o `clientId` en `/pedidos`.
+- Ajustes visuales de revisión: íconos SVG estandarizados y soporte `tone="warning"` directamente en `cx-stat-card`, altura uniforme por fila en `cx-card` y `cx-stat-card` (`height: 100%` y `align-items: stretch`), estilos oficiales de tabla aplicados en Clientes (`/clientes/:id`), Campañas (`/campanas`) y Comprobante (`/pedidos/:id`), botón **Nuevo pedido** unificado con el gradiente oficial, 4 columnas en KPIs de Pedidos y alineación horizontal limpia en Canal de venta y Modalidad de entrega en `/pedidos/nuevo`.
+
+## 2026-12-16 · Sprint 5 · Ola 5 (CRX-061, CRX-062 y CRX-063)
+
+- Se implementa **Ola 5** de Gestión comercial ([ADR-0020](decisions/ADR-0020-listado-ficha-integral-y-comprobante-no-fiscal.md)):
+  - [Listado y filtros de pedidos](sprints/sprint-05/CRX-061.md) (`CREAT-50`): filtros avanzados en servidor (pago, producción, canal, moneda, fechas, ordenamiento), indicador `Pendientes de pago`, 3 badges de estado y enlaces directos a la ficha del pedido y cliente.
+  - [Ficha integral del pedido y agregaciones](sprints/sprint-05/CRX-062.md) (`CREAT-51`): vista dedicada `/pedidos/:id` con 6 pestañas, responsable actual reasignable y creador inmutable, además de agregaciones reales de pedidos y saldos por moneda en Clientes (`/clientes`, `/clientes/:id`) y Campañas (`/campanas`).
+  - [Comprobante comercial PDF no fiscal y resumen WhatsApp](sprints/sprint-05/CRX-063.md) (`CREAT-52`): generación pura de PDF 1.4 (`GET /:id/receipt/pdf`), vista previa y copia manual para WhatsApp (`GET /:id/receipt`) sin envío automático y sin exponer adjuntos privados ni evidencias.
+
+## 2026-12-16 · Sprint 5 · Ola 4 (CRX-058, CRX-059 y CRX-060) y mejoras de sesión/UI
+
+- Se implementa **Ola 4** de Gestión comercial ([ADR-0019](decisions/ADR-0019-pagos-estados-cancelacion-y-entregas.md)):
+  - [Pagos y abonos](sprints/sprint-05/CRX-058.md) (`CREAT-47`): pagos múltiples multimoneda con tasa histórica inmutable, equivalencia `VES`, validación de sobrepago y referencias duplicadas bajo bloqueo `FOR UPDATE`, y reversión auditada sin alterar `ownerUserId`.
+  - [Estados e historial](sprints/sprint-05/CRX-059.md) (`CREAT-48`): separación de estado comercial, pago derivado y producción manual, cancelación controlada con catálogo `CRX-025` (`ADR-0005`) y bloqueo ante abonos activos.
+  - [Gestión de entregas](sprints/sprint-05/CRX-060.md) (`CREAT-49`): entregas parciales y totales por línea con idempotencia, snapshot de dirección/agencia, tracking, responsable logístico opcional y evidencia privada con descarga autorizada.
+- Mejoras transversales: interceptor HTTP de renovación automática de JWT (`authRefreshInterceptor`), visualización de tasa a 2 decimales y tope visual de descuentos en pedidos, y estilos Creatix en el campo Material de Productos.
+
 ## 2026-12-16 · Sprint 5 · Ola 3 (CRX-056 y CRX-057)
 
 - Se implementa **Ola 3** de Gestión comercial ([ADR-0018](decisions/ADR-0018-personalizaciones-adjuntos-descuentos-y-monedas.md)):

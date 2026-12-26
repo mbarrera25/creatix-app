@@ -262,7 +262,22 @@ export class ClientAddressResponseDto {
   courierAgency: string | null;
 
   @ApiPropertyOptional({ nullable: true })
+  agencyId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  agencyCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
   agencyBranch: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  recipientName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  recipientDocument?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  recipientPhone?: string | null;
 
   @ApiProperty()
   addressLine: string;
@@ -699,7 +714,22 @@ export class ClientDeliverySnapshotDto {
   courierAgency: string | null;
 
   @ApiPropertyOptional({ nullable: true })
+  agencyId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  agencyCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
   agencyBranch: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  recipientName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  recipientDocument?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  recipientPhone?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   addressLine: string | null;

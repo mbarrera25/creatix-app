@@ -4,7 +4,9 @@
 .product-fields small { font-weight: 400; color: var(--cx-text-secondary) }
 .error, .product-fields small.error { color: var(--cx-error) }
 
-select {
+select,
+.product-fields input:not([type='checkbox']) {
+  width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 10px 12px;
@@ -14,9 +16,17 @@ select {
   color: var(--cx-dark);
   font: inherit;
   font-weight: 400;
+  box-sizing: border-box;
 }
 
-select:disabled { background: #f8fafc }
+select:focus-visible,
+.product-fields input:not([type='checkbox']):focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: 2px;
+}
+
+select:disabled,
+.product-fields input:not([type='checkbox']):disabled { background: #f8fafc }
 
 .capabilities {
   display: grid;

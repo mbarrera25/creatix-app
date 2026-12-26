@@ -3,7 +3,17 @@
 ## Estado general
 
 - El código, las pruebas y la documentación se versionan en `main`. [Repositorio de Creatix](https://github.com/mbarrera25/creatix-app).
-- Sprint actual: 5, Gestión comercial (Olas 1, 2 y 3 en `IN_REVIEW`).
+- Sprint actual: 6, Proveedores, compras, gastos y costos (Olas 1, 2, 3A, 3B, 4 y 5 en `IN_REVIEW`, Jira: `en revision`).
+- Ola 5 Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-075 · Rentabilidad individual por pedido](sprints/sprint-06/CRX-075.md) (`CREAT-64`) ([ADR-0027](decisions/ADR-0027-rentabilidad-individual-por-pedido.md)).
+- Ola 4 Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-073 · Costos directos por pedido](sprints/sprint-06/CRX-073.md) (`CREAT-62`) y [CRX-074 · Costos indirectos y estimados](sprints/sprint-06/CRX-074.md) (`CREAT-63`) ([ADR-0026](decisions/ADR-0026-costos-directos-indirectos-y-estimados-por-pedido.md)).
+- Ola 3B Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-072 · Registro de gastos empresariales](sprints/sprint-06/CRX-072.md) (`CREAT-61`) y [CRX-076 · Pagos y cuentas por pagar a proveedores](sprints/sprint-06/CRX-076.md) (`CREAT-65`) ([ADR-0025](decisions/ADR-0025-gastos-empresariales-y-cuentas-por-pagar.md)).
+- Ola 3A Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-070 · Compras asociadas a pedidos](sprints/sprint-06/CRX-070.md) (`CREAT-59`) y [CRX-071 · Recepción de compras a inventario](sprints/sprint-06/CRX-071.md) (`CREAT-60`) ([ADR-0024](decisions/ADR-0024-asignacion-de-compras-a-pedidos-y-recepcion-a-inventario.md)).
+- Ola 2 Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-068 · Registro de compras](sprints/sprint-06/CRX-068.md) (`CREAT-57`) y [CRX-069 · Detalle de compras y artículos libres](sprints/sprint-06/CRX-069.md) (`CREAT-58`) ([ADR-0023](decisions/ADR-0023-registro-y-detalle-de-compras.md)).
+- Ola 1 Sprint 6 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-066 · Gestión de proveedores](sprints/sprint-06/CRX-066.md) (`CREAT-55`) y [CRX-067 · Contactos de proveedores](sprints/sprint-06/CRX-067.md) (`CREAT-56`) ([ADR-0022](decisions/ADR-0022-proveedores-y-contactos.md)).
+- Sprint 5, Gestión comercial (**Olas 1 a 6 completas en `IN_REVIEW`**, Jira: `en revision`).
+- Ola 6 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-064 · Dashboard comercial](sprints/sprint-05/CRX-064.md) (`CREAT-53`) y [CRX-065 · Validación integral y regresión del Sprint 5](sprints/sprint-05/CRX-065.md) (`CREAT-54`) ([ADR-0021](decisions/ADR-0021-dashboard-comercial-y-cierre-sprint-5.md)).
+- Ola 5 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-061 · Listado y filtros de pedidos](sprints/sprint-05/CRX-061.md) (`CREAT-50`), [CRX-062 · Ficha integral del pedido y agregaciones](sprints/sprint-05/CRX-062.md) (`CREAT-51`) y [CRX-063 · Comprobante PDF no fiscal y resumen WhatsApp](sprints/sprint-05/CRX-063.md) (`CREAT-52`) ([ADR-0020](decisions/ADR-0020-listado-ficha-integral-y-comprobante-no-fiscal.md)).
+- Ola 4 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-058 · Pagos y abonos](sprints/sprint-05/CRX-058.md) (`CREAT-47`), [CRX-059 · Estados e historial](sprints/sprint-05/CRX-059.md) (`CREAT-48`) y [CRX-060 · Gestión de entregas](sprints/sprint-05/CRX-060.md) (`CREAT-49`) ([ADR-0019](decisions/ADR-0019-pagos-estados-cancelacion-y-entregas.md)).
 - Ola 3 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-056 · Personalizaciones y archivos adjuntos por pedido](sprints/sprint-05/CRX-056.md) (`CREAT-45`) y [CRX-057 · Cálculo de importes, descuentos y monedas](sprints/sprint-05/CRX-057.md) (`CREAT-46`) con múltiples personalizaciones por línea/unidad, límites dimensionales, archivos privados `ORIGINAL`/`PRINTABLE`, descuentos por línea y generales en `BigInt`, y snapshot de tasa de cambio con `ExchangeRatesService` ([ADR-0018](decisions/ADR-0018-personalizaciones-adjuntos-descuentos-y-monedas.md)).
 - Ola 2 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-054 · Modelo y creación de pedidos](sprints/sprint-05/CRX-054.md) (`CREAT-43`) y [CRX-055 · Líneas, productos, variantes y cantidades](sprints/sprint-05/CRX-055.md) (`CREAT-44`) con colaboración multiusuario, creador inmutable, responsable reasignable y soporte de direcciones de agencia de envíos (MRW, Zoom, etc.) ([ADR-0017](decisions/ADR-0017-modelo-de-pedidos-y-colaboracion-multiusuario.md)).
 - Ola 1 Sprint 5 en `IN_REVIEW` (Jira: `en revision`). Incorpora [CRX-051 · Clientes](sprints/sprint-05/CRX-051.md) (`CREAT-40`), [CRX-052 · Direcciones y contactos](sprints/sprint-05/CRX-052.md) (`CREAT-41`) y [CRX-053 · Campañas comerciales](sprints/sprint-05/CRX-053.md) (`CREAT-42`) ([ADR-0016](decisions/ADR-0016-gestion-comercial-clientes-y-campanas.md)).
@@ -36,7 +46,7 @@
 
 - Login con formulario reactivo.
 - Guard de autenticación.
-- Dashboard con datos visuales de demostración.
+- Dashboard comercial real en `/dashboard` conectado a `GET /api/tenants/active/orders/dashboard` (ventas y cobros separados por moneda, carga por responsable, estado de producción, alertas, pedidos y cobros recientes).
 - Rutas protegidas para Inicio, Pedidos, Producción, Inventario, Ventas y Reportes.
 - Layout principal con navegación inferior flotante.
 - Biblioteca inicial de componentes `cx`.

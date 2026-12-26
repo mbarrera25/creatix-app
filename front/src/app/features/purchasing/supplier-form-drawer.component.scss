@@ -1,0 +1,59 @@
+.supplier-form-drawer { --cx-drawer-width: 460px; --cx-drawer-body-flex: 1; }
+
+.editor { display: grid; gap: 14px; }
+.editor-fields { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.field-group { display: grid; gap: 5px; min-width: 0; }
+.field-label { font-size: 12px; font-weight: 700; color: var(--cx-dark); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.doc-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: end; }
+
+input, select, textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--cx-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  box-sizing: border-box;
+}
+textarea { min-height: 80px; resize: vertical; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+
+.duplicate-alert {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12px;
+  display: grid;
+  gap: 8px;
+}
+.duplicate-alert ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.duplicate-alert li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.dup-reasons { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.confirm-body p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--cx-dark); }
+.error { margin: 0; color: var(--cx-error); font-size: 12px; }
+.mono { font-variant-numeric: tabular-nums; }
+
+.drawer-actions { display: flex; justify-content: flex-end; gap: 10px; width: 100%; }
+.drawer-actions button.secondary,
+.drawer-actions button.primary {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.drawer-actions button.secondary { border: 1px solid var(--cx-border); background: #fff; color: var(--cx-dark); }
+.drawer-actions button.primary { border: 0; background: var(--cx-primary); color: #fff; }
+.drawer-actions button.primary.danger { background: var(--cx-error); }
+.drawer-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@media (max-width: 680px) {
+  .field-row, .doc-row { grid-template-columns: 1fr; }
+}

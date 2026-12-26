@@ -227,32 +227,111 @@
     </div>
   } @else if (activeTab() === 'orders') {
     <cx-card>
-      <cx-table>
-        <table aria-label="Pedidos del cliente">
-          <thead>
-            <tr>
-              <th scope="col"># Pedido</th>
-              <th scope="col">Campaña</th>
-              <th scope="col">Responsable</th>
-              <th scope="col">Total</th>
-              <th scope="col">Saldo</th>
-              <th scope="col">Estado</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </cx-table>
-      <cx-empty-state
-        title="Aún no hay pedidos asociados"
-        description="Los pedidos del cliente y su responsable asignado aparecerán aquí al habilitar la gestión de pedidos."
-      />
+      <div class="section-head">
+        <div>
+          <h2>Pedidos del cliente</h2>
+          <p>Historial paginado de pedidos con su responsable actual.</p>
+        </div>
+        <a class="order-link" [routerLink]="[ordersPath]" [queryParams]="{ clientId: item.id }">
+          Ver todos en Pedidos →
+        </a>
+      </div>
+      @if (ordersLoading() && !clientOrders().length) {
+        <cx-empty-state title="Cargando pedidos del cliente…" />
+      } @else if (clientOrders().length) {
+        <cx-table>
+          <table aria-label="Pedidos del cliente">
+            <thead>
+              <tr>
+                <th scope="col"># Pedido</th>
+                <th scope="col">Campaña</th>
+                <th scope="col">Responsable</th>
+                <th scope="col">Total</th>
+                <th scope="col">Saldo</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ord of clientOrders(); track ord.id) {
+                <tr>
+                  <td class="mono">
+                    <a class="order-link" [routerLink]="[ordersPath, ord.id]">{{ ord.orderNumber }}</a>
+                    <div class="subtext">{{ ord.orderDate }}</div>
+                  </td>
+                  <td>{{ ord.campaignName || 'Venta directa' }}</td>
+                  <td>
+                    <div class="owner-cell">
+                      <cx-avatar [name]="ord.owner.fullName" />
+                      <span>{{ ord.owner.fullName }}</span>
+                    </div>
+                  </td>
+                  <td class="mono"><strong>{{ formatMoney(ord.totalAmount) }} {{ ord.currencyCode }}</strong></td>
+                  <td class="mono">{{ formatMoney(ord.balanceAmount) }} {{ ord.currencyCode }}</td>
+                  <td>
+                    <div class="badges">
+                      <cx-badge [tone]="orderStatusTone(ord.status)">{{ orderStatusLabel(ord.status) }}</cx-badge>
+                      <cx-badge [tone]="ord.paymentStatus === 'PAID' ? 'success' : ord.paymentStatus === 'PARTIAL' ? 'warning' : 'neutral'">
+                        {{ paymentStatusLabel(ord.paymentStatus) }}
+                      </cx-badge>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cx-table>
+        <cx-pagination
+          label="Paginación de pedidos del cliente"
+          [page]="clientOrdersPage()"
+          [totalPages]="clientOrdersTotalPages()"
+          [summary]="clientOrdersSummary()"
+          [busy]="ordersLoading()"
+          (pageChange)="loadClientOrders($event)"
+        />
+      } @else {
+        <cx-empty-state
+          title="Aún no hay pedidos asociados"
+          description="Cuando registres pedidos para este cliente aparecerán aquí con su responsable y estado."
+        />
+      }
     </cx-card>
   } @else {
     <cx-card>
-      <cx-empty-state
-        title="Sin pagos ni saldos registrados"
-        description="El historial de abonos y saldos por moneda del cliente se mostrará aquí al habilitar el registro de pagos."
-      />
+      @if (item.totalPurchasedByCurrency.length || item.pendingBalancesByCurrency.length) {
+        <div class="balances-grid">
+          <section class="balance-box">
+            <h3>Total comprado por moneda</h3>
+            @if (item.totalPurchasedByCurrency.length) {
+              @for (tot of item.totalPurchasedByCurrency; track tot.currencyCode) {
+                <div class="balance-row">
+                  <span>{{ tot.currencyCode }}</span>
+                  <strong class="mono">{{ formatMoney(tot.amount) }} {{ tot.currencyCode }}</strong>
+                </div>
+              }
+            } @else {
+              <p class="subtext">Sin compras registradas.</p>
+            }
+          </section>
+          <section class="balance-box">
+            <h3>Saldos pendientes por moneda</h3>
+            @if (item.pendingBalancesByCurrency.length) {
+              @for (pend of item.pendingBalancesByCurrency; track pend.currencyCode) {
+                <div class="balance-row warning">
+                  <span>{{ pend.currencyCode }}</span>
+                  <strong class="mono">{{ formatMoney(pend.amount) }} {{ pend.currencyCode }}</strong>
+                </div>
+              }
+            } @else {
+              <p class="subtext">Sin saldos pendientes.</p>
+            }
+          </section>
+        </div>
+      } @else {
+        <cx-empty-state
+          title="Sin pagos ni saldos registrados"
+          description="Los totales comprados y saldos pendientes por moneda se actualizarán automáticamente con los pedidos del cliente."
+        />
+      }
     </cx-card>
   }
 

@@ -196,6 +196,27 @@ export class Order {
   @Column({ type: 'uuid', nullable: true })
   confirmedByUserId: string | null;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  cancelledByUserId: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  cancellationReasonId: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  cancellationReasonNameSnapshot: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  cancellationObservations: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  deliveredAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  deliveredByUserId: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

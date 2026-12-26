@@ -1,0 +1,338 @@
+@if (mode() === 'payments') {
+  <div class="ops-stack">
+    <section class="kpi-grid">
+      <cx-card>
+        <div class="kpi">
+          <span class="subtext">Total del pedido</span>
+          <strong class="mono">{{ formatMoney(order().totalAmount) }} {{ order().currencyCode }}</strong>
+        </div>
+      </cx-card>
+      <cx-card>
+        <div class="kpi success">
+          <span class="subtext">Importe pagado</span>
+          <strong class="mono">{{ formatMoney(order().paidAmount) }} {{ order().currencyCode }}</strong>
+        </div>
+      </cx-card>
+      <cx-card>
+        <div class="kpi warning">
+          <span class="subtext">Saldo pendiente</span>
+          <strong class="mono">{{ formatMoney(order().balanceAmount) }} {{ order().currencyCode }}</strong>
+        </div>
+      </cx-card>
+    </section>
+
+    <cx-card>
+      <div class="panel-body">
+        <div class="panel-head">
+          <div>
+            <h2>Pagos y abonos registrados</h2>
+            <p class="subtext">Cada abono conserva su tasa histórica inmutable y el usuario que lo registró.</p>
+          </div>
+          @if (canManagePayments() && isOrderPayable()) {
+            <cx-button (click)="openPaymentDrawer()">＋ Registrar pago</cx-button>
+          }
+        </div>
+
+        @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
+        @if (error() && !paymentOpen() && !reverseTarget()) { <p class="error" role="alert">{{ error() }}</p> }
+
+        @if (order().status === 'DRAFT') {
+          <cx-empty-state
+            title="Confirma el pedido para registrar pagos"
+            description="Los pagos y abonos se habilitan una vez confirmado el pedido."
+          />
+        } @else if (order().payments.length) {
+          <div class="records-list">
+            @for (p of order().payments; track p.id) {
+              <article class="record-card" [class.reversed]="p.status === 'REVERSED'">
+                <div class="record-top">
+                  <div>
+                    <div class="badges">
+                      <strong>{{ formatMoney(p.amount) }} {{ p.currencyCode }}</strong>
+                      <cx-badge [tone]="p.status === 'POSTED' ? 'success' : 'error'">
+                        {{ p.status === 'POSTED' ? 'Registrado' : 'Revertido' }}
+                      </cx-badge>
+                      <cx-badge tone="neutral">{{ methodLabel(p.paymentMethod) }}</cx-badge>
+                    </div>
+                    <div class="subtext mono">
+                      Aplicado: {{ formatMoney(p.orderCurrencyAmount) }} {{ order().currencyCode }}
+                      @if (p.currencyId !== order().currencyId) {
+                        · Tasa: {{ formatMoney(p.exchangeRateToOrder) }}
+                      }
+                      @if (p.vesEquivalentAmount) {
+                        · Eq. VES: {{ formatMoney(p.vesEquivalentAmount) }}
+                      }
+                    </div>
+                    <div class="subtext">
+                      Fecha: {{ p.paymentDate }}
+                      @if (p.reference) { · Ref: <span class="mono">{{ p.reference }}</span> }
+                      · Registrado por {{ p.recordedByName }}
+                    </div>
+                    @if (p.status === 'REVERSED') {
+                      <div class="subtext danger-text">
+                        Revertido por {{ p.reversedByName }} · Motivo: {{ p.reversalReason }}
+                      </div>
+                    }
+                  </div>
+                  @if (p.status === 'POSTED' && canReversePayments()) {
+                    <cx-button variant="secondary" (click)="openReverseDrawer(p)">Revertir</cx-button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <cx-empty-state
+            title="Sin pagos registrados"
+            description="Registra abonos parciales o el pago completo del pedido con su método, referencia y tasa histórica."
+          />
+        }
+      </div>
+    </cx-card>
+  </div>
+} @else {
+  <div class="ops-stack">
+    <cx-card>
+      <div class="panel-body">
+        <div class="panel-head">
+          <div>
+            <h2>Entregas del pedido</h2>
+            <p class="subtext">Controla entregas parciales o totales, guía de agencia y evidencia privada.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <cx-button variant="secondary" [disabled]="labelDownloading()" (click)="downloadShippingLabelPdf()">
+              {{ labelDownloading() ? 'Generando etiqueta…' : 'Imprimir etiqueta de envío (PDF)' }}
+            </cx-button>
+            @if (canManageDeliveries() && isOrderDeliverable()) {
+              <cx-button (click)="openDeliveryDrawer()">＋ Registrar entrega</cx-button>
+            }
+          </div>
+        </div>
+
+        @if (order().deliverySnapshot.addressLine || order().deliverySnapshot.recipientName) {
+          <div style="padding: 12px 14px; border-radius: 10px; background: #f5f3ff; border: 1px solid #ddd6fe; display: grid; gap: 4px; font-size: 13px;">
+            <strong style="color: #5b21b6;">
+              Datos de envío · {{ order().deliverySnapshot.courierAgency || order().deliveryMethodName || 'Entrega' }}
+              @if (order().deliverySnapshot.agencyCode) { · Cód. {{ order().deliverySnapshot.agencyCode }} }
+              @if (order().deliverySnapshot.agencyBranch) { · {{ order().deliverySnapshot.agencyBranch }} }
+            </strong>
+            @if (order().deliverySnapshot.addressLine) {
+              <span>
+                @if (order().deliverySnapshot.city) { <strong>{{ order().deliverySnapshot.city }}</strong> — }
+                {{ order().deliverySnapshot.addressLine }}
+              </span>
+            }
+            @if (order().deliverySnapshot.recipientName || order().deliverySnapshot.recipientDocument || order().deliverySnapshot.recipientPhone) {
+              <span class="subtext">
+                Recibe: <strong>{{ order().deliverySnapshot.recipientName || order().clientName }}</strong>
+                @if (order().deliverySnapshot.recipientDocument) { · C.I./RIF: <span class="mono">{{ order().deliverySnapshot.recipientDocument }}</span> }
+                @if (order().deliverySnapshot.recipientPhone) { · Tel: <span class="mono">{{ order().deliverySnapshot.recipientPhone }}</span> }
+              </span>
+            }
+          </div>
+        }
+
+        @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
+        @if (error() && !deliveryOpen()) { <p class="error" role="alert">{{ error() }}</p> }
+
+        @if (pendingLines().length && order().status !== 'CANCELLED') {
+          <div class="pending-box">
+            <strong>Pendiente por entregar:</strong>
+            @for (l of pendingLines(); track l.id) {
+              <span class="subtext">{{ l.productNameSnapshot }} ({{ l.remaining }} uds.)</span>
+            }
+          </div>
+        }
+
+        @if (order().status === 'DRAFT') {
+          <cx-empty-state
+            title="Confirma el pedido para registrar entregas"
+            description="Las entregas se habilitan cuando el pedido está confirmado."
+          />
+        } @else if (order().deliveries.length) {
+          <div class="records-list">
+            @for (d of order().deliveries; track d.id) {
+              <article class="record-card">
+                <div class="record-top">
+                  <div>
+                    <div class="badges">
+                      <strong>Entrega #{{ d.deliveryNumber }}</strong>
+                      <cx-badge [tone]="deliveryTone(d.status)">{{ deliveryStatusLabel(d.status) }}</cx-badge>
+                      @if (d.courierAgency) { <cx-badge tone="neutral">{{ d.courierAgency }}</cx-badge> }
+                    </div>
+                    <div class="subtext">
+                      Registrada por {{ d.recordedByName }}
+                      @if (d.logisticsResponsibleName) { · Logística: {{ d.logisticsResponsibleName }} }
+                      @if (d.receivedByName) { · Recibe: {{ d.receivedByName }} }
+                    </div>
+                    <div class="subtext mono">
+                      @if (d.scheduledDate) { Prevista: {{ d.scheduledDate }} }
+                      @if (d.actualDeliveryDate) { · Real: {{ d.actualDeliveryDate }} }
+                      @if (d.trackingNumber) { · Guía: {{ d.trackingNumber }} }
+                    </div>
+                    @if (d.deliverySnapshot?.addressLine) {
+                      <div class="subtext">
+                        Dirección: {{ d.deliverySnapshot.addressLine }}
+                        @if (d.deliverySnapshot.agencyBranch) { ({{ d.deliverySnapshot.agencyBranch }}) }
+                      </div>
+                    }
+                    <ul class="del-lines">
+                      @for (dl of d.lines; track dl.id) {
+                        <li>{{ dl.quantity }} × {{ dl.productNameSnapshot }} ({{ dl.variantLabelSnapshot }})</li>
+                      }
+                    </ul>
+                  </div>
+
+                  <div class="del-actions">
+                    @if (d.status !== 'DELIVERED' && canManageDeliveries()) {
+                      <cx-button variant="secondary" [disabled]="saving()" (click)="markDelivered(d)">
+                        Marcar entregada
+                      </cx-button>
+                    }
+                    @if (d.hasEvidence) {
+                      <button type="button" class="link-btn" (click)="downloadEvidence(d)">Descargar evidencia</button>
+                    }
+                    @if (canManageDeliveries()) {
+                      <label class="upload-btn">
+                        {{ d.hasEvidence ? 'Cambiar evidencia' : 'Subir evidencia' }}
+                        <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" (change)="onUploadEvidence(d, $event)" />
+                      </label>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <cx-empty-state
+            title="Sin entregas registradas"
+            description="Registra una entrega total o parcial por cantidades, con dirección snapshot y evidencia."
+          />
+        }
+      </div>
+    </cx-card>
+  </div>
+}
+
+<cx-drawer [open]="paymentOpen()" title="Registrar pago / abono" [centered]="true" (closed)="paymentOpen.set(false)">
+  <div class="drawer-form">
+    <label><span>Método de pago *</span>
+      <select #pmSel [value]="payMethod()" (change)="payMethod.set($any(pmSel.value))">
+        <option value="PAGO_MOVIL">Pago Móvil</option>
+        <option value="TRANSFER">Transferencia</option>
+        <option value="CASH">Efectivo</option>
+        <option value="ZELLE">Zelle</option>
+        <option value="BINANCE">Binance / USDT</option>
+        <option value="POS">Punto de venta</option>
+        <option value="OTHER">Otro</option>
+      </select>
+    </label>
+    <div class="grid-2">
+      <label><span>Moneda del pago *</span>
+        <select #pcSel [value]="payCurrencyId()" (change)="payCurrencyId.set(pcSel.value)">
+          @for (cur of options().currencies; track cur.id) {
+            <option [value]="cur.id">{{ cur.code }} ({{ cur.symbol }})</option>
+          }
+        </select>
+      </label>
+      <label><span>Monto *</span>
+        <input #paIn type="number" min="0.01" step="0.01" class="mono" [value]="payAmount()" (input)="payAmount.set(paIn.value)" />
+      </label>
+    </div>
+    @if (payCurrencyDiffers()) {
+      <label><span>Tasa histórica hacia {{ order().currencyCode }} (opcional si existe en Tasas)</span>
+        <input #prIn type="number" min="0.00000001" step="0.01" class="mono" placeholder="Automática por fecha" [value]="payRateToOrder()" (input)="payRateToOrder.set(prIn.value)" />
+      </label>
+    }
+    <div class="grid-2">
+      <label><span>Fecha del pago *</span>
+        <input #pdIn type="date" [value]="payDate()" (input)="payDate.set(pdIn.value)" />
+      </label>
+      <label><span>Referencia</span>
+        <input #prefIn type="text" maxlength="120" placeholder="Últimos 4-8 dígitos..." [value]="payRef()" (input)="payRef.set(prefIn.value)" />
+      </label>
+    </div>
+    <label><span>Notas (opcional)</span>
+      <input #pnIn type="text" maxlength="500" [value]="payNotes()" (input)="payNotes.set(pnIn.value)" />
+    </label>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  </div>
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="paymentOpen.set(false)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitPayment()">{{ saving() ? 'Registrando…' : 'Registrar pago' }}</cx-button>
+  </div>
+</cx-drawer>
+
+<cx-drawer [open]="!!reverseTarget()" title="Revertir pago" [centered]="true" (closed)="reverseTarget.set(null)">
+  @if (reverseTarget(); as p) {
+    <div class="drawer-form">
+      <p class="subtext">Se revertirá el abono de <strong>{{ formatMoney(p.amount) }} {{ p.currencyCode }}</strong> ({{ formatMoney(p.orderCurrencyAmount) }} {{ order().currencyCode }}) y se recalculará el saldo.</p>
+      <label><span>Motivo de la reversión *</span>
+        <input #revIn type="text" maxlength="300" placeholder="Ej. Transferencia duplicada o rechazada" [value]="reverseReason()" (input)="reverseReason.set(revIn.value)" />
+      </label>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="reverseTarget.set(null)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitReverse()">{{ saving() ? 'Revirtiendo…' : 'Confirmar reversión' }}</cx-button>
+  </div>
+</cx-drawer>
+
+<cx-drawer [open]="deliveryOpen()" title="Registrar entrega" [centered]="true" (closed)="deliveryOpen.set(false)">
+  <div class="drawer-form">
+    <div class="grid-2">
+      <label><span>Estado de entrega *</span>
+        <select #dsSel [value]="delStatus()" (change)="delStatus.set($any(dsSel.value))">
+          <option value="DELIVERED">Entregada</option>
+          <option value="IN_TRANSIT">En tránsito</option>
+          <option value="SCHEDULED">Programada</option>
+        </select>
+      </label>
+      <label><span>Responsable logístico (opcional)</span>
+        <select #dlSel [value]="delLogisticsUserId()" (change)="delLogisticsUserId.set(dlSel.value)">
+          <option value="">Sin asignar</option>
+          @for (m of options().owners; track m.id) {
+            <option [value]="m.id">{{ m.fullName }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <div class="grid-2">
+      <label><span>Fecha prevista</span>
+        <input #dscIn type="date" [value]="delScheduledDate()" (input)="delScheduledDate.set(dscIn.value)" />
+      </label>
+      <label><span>Fecha real</span>
+        <input #dacIn type="date" [value]="delActualDate()" (input)="delActualDate.set(dacIn.value)" />
+      </label>
+    </div>
+    <div class="grid-2">
+      <label><span>Agencia / courier</span>
+        <input #dagIn type="text" maxlength="80" placeholder="MRW, Zoom, Motorizado..." [value]="delAgency()" (input)="delAgency.set(dagIn.value)" />
+      </label>
+      <label><span>Guía / Tracking</span>
+        <input #dtrIn type="text" maxlength="120" [value]="delTracking()" (input)="delTracking.set(dtrIn.value)" />
+      </label>
+    </div>
+    <label><span>Recibido por</span>
+      <input #drecIn type="text" maxlength="140" [value]="delReceivedBy()" (input)="delReceivedBy.set(drecIn.value)" />
+    </label>
+    <div class="del-qty-box">
+      <strong>Cantidades a entregar</strong>
+      @for (l of pendingLines(); track l.id) {
+        <label class="qty-row">
+          <span>{{ l.productNameSnapshot }} (pend: {{ l.remaining }})</span>
+          <input #lqIn type="number" min="0" [max]="l.remaining" step="1" class="mono compact" [value]="delLineQty()[l.id] || ''" (input)="setDeliveryLineQty(l.id, lqIn.value)" />
+        </label>
+      }
+    </div>
+    <label><span>Observaciones</span>
+      <input #dnIn type="text" maxlength="500" [value]="delNotes()" (input)="delNotes.set(dnIn.value)" />
+    </label>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  </div>
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="deliveryOpen.set(false)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitDelivery()">{{ saving() ? 'Guardando…' : 'Guardar entrega' }}</cx-button>
+  </div>
+</cx-drawer>

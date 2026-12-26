@@ -9,9 +9,38 @@
     </div>
   </div>
   @if (existingOrder(); as order) {
-    <cx-badge [tone]="order.status === 'CONFIRMED' ? 'success' : order.status === 'CANCELLED' ? 'error' : 'warning'">
-      {{ statusLabel(order.status) }}
-    </cx-badge>
+    <div class="head-statuses">
+      <cx-badge [tone]="order.status === 'CONFIRMED' || order.status === 'DELIVERED' ? 'success' : order.status === 'CANCELLED' ? 'error' : 'warning'">
+        Comercial: {{ statusLabel(order.status) }}
+      </cx-badge>
+      <cx-badge [tone]="order.paymentStatus === 'PAID' ? 'success' : order.paymentStatus === 'PARTIAL' ? 'warning' : 'neutral'">
+        Pago: {{ paymentLabel(order.paymentStatus) }}
+      </cx-badge>
+      @if (canManageProduction() && order.status !== 'CANCELLED') {
+        <select
+          #prodSel
+          class="prod-select"
+          aria-label="Estado de producción"
+          [value]="order.productionStatus"
+          [disabled]="saving()"
+          (change)="changeProductionStatus($any(prodSel.value))"
+        >
+          <option value="PENDING">Prod.: Pendiente</option>
+          <option value="IN_DESIGN">Prod.: En diseño</option>
+          <option value="IN_PRODUCTION">Prod.: En producción</option>
+          <option value="READY">Prod.: Listo</option>
+          <option value="NOT_APPLICABLE">Prod.: No aplica</option>
+        </select>
+      } @else {
+        <cx-badge tone="primary">Prod.: {{ productionLabel(order.productionStatus) }}</cx-badge>
+      }
+      @if (canCancel() && (order.status === 'DRAFT' || order.status === 'CONFIRMED')) {
+        <cx-button variant="secondary" [disabled]="saving()" (click)="openCancelDrawer()">
+          Cancelar pedido
+        </cx-button>
+      }
+      <a class="ficha-link" [routerLink]="[ordersPath, order.id]">Ver ficha</a>
+    </div>
   }
 </header>
 
@@ -28,9 +57,21 @@
   <cx-card><div role="status"><cx-empty-state title="Cargando catálogos y opciones…" /></div></cx-card>
 } @else if (options(); as opts) {
   @if (existingOrder(); as order) {
+    @if (order.status === 'CANCELLED' && order.cancellationReasonNameSnapshot) {
+      <div class="cancel-banner" role="status">
+        <strong>Pedido cancelado:</strong> {{ order.cancellationReasonNameSnapshot }}
+        @if (order.cancellationObservations) { · {{ order.cancellationObservations }} }
+      </div>
+    }
     <nav class="order-tabs" aria-label="Secciones del pedido">
       <button type="button" [class.active]="activeTab() === 'details'" (click)="activeTab.set('details')">
         Detalle y productos
+      </button>
+      <button type="button" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+        Pagos y abonos ({{ order.payments.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'deliveries'" (click)="activeTab.set('deliveries')">
+        Entregas ({{ order.deliveries.length }})
       </button>
       <button type="button" [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">
         Historial ({{ order.events.length }})
@@ -38,7 +79,21 @@
     </nav>
   }
 
-  @if (activeTab() === 'history' && existingOrder(); as order) {
+  @if (activeTab() === 'payments' && existingOrder(); as order) {
+    <app-order-operations-panel
+      mode="payments"
+      [order]="order"
+      [options]="opts"
+      (orderChanged)="reloadOrder()"
+    />
+  } @else if (activeTab() === 'deliveries' && existingOrder(); as order) {
+    <app-order-operations-panel
+      mode="deliveries"
+      [order]="order"
+      [options]="opts"
+      (orderChanged)="reloadOrder()"
+    />
+  } @else if (activeTab() === 'history' && existingOrder(); as order) {
     <cx-card>
       <div class="section-body">
         <div class="section-head">
@@ -148,10 +203,10 @@
 
             <div class="field-stack">
               <cx-select
-                [label]="existingOrder()?.status === 'CONFIRMED' ? 'Canal de venta *' : 'Canal de venta (para confirmar)'"
+                [label]="existingOrder()?.status === 'CONFIRMED' ? 'Canal de venta *' : 'Canal de venta'"
                 formControlName="salesChannelId"
               >
-                <option value="">Sin definir (solo borrador)</option>
+                <option value="">Sin definir (requerido al confirmar)</option>
                 @for (ch of opts.salesChannels; track ch.id) {
                   <option [value]="ch.id">{{ ch.name }}</option>
                 }
@@ -179,10 +234,11 @@
 
             <div class="field-stack">
               <cx-select
-                [label]="existingOrder()?.status === 'CONFIRMED' ? 'Modalidad de entrega *' : 'Modalidad de entrega (para confirmar)'"
+                [label]="existingOrder()?.status === 'CONFIRMED' ? 'Modalidad de entrega *' : 'Modalidad de entrega'"
                 formControlName="deliveryMethodId"
+                (change)="onDeliveryMethodChanged()"
               >
-                <option value="">Sin definir (solo borrador)</option>
+                <option value="">Sin definir (requerido al confirmar)</option>
                 @for (dm of opts.deliveryMethods; track dm.id) {
                   <option [value]="dm.id">{{ dm.name }}</option>
                 }
@@ -193,7 +249,231 @@
             </div>
           </div>
 
-          @if (selectedClient()) {
+          @if (isCourierAgencyMethod()) {
+            <div class="agency-box">
+              <div class="agency-box-head">
+                <div>
+                  <strong>Envío por agencia ({{ detectedCourierCode() === 'ALL' ? (selectedDeliveryMethod()?.name || 'Courier') : detectedCourierCode() }})</strong>
+                  <span class="subtext">No necesitas registrar dirección en el cliente. Selecciona ciudad y agencia destino para la etiqueta de envío.</span>
+                </div>
+                <div class="agency-head-actions">
+                  @if (existingOrder() || selectedClient()) {
+                    <cx-button variant="secondary" [disabled]="labelDownloading() || saving()" (click)="downloadShippingLabel()">
+                      {{ labelDownloading() ? 'Generando…' : 'Etiqueta envío (PDF)' }}
+                    </cx-button>
+                  }
+                  @if (!isReadOnly()) {
+                    <button
+                      type="button"
+                      class="link-btn"
+                      (click)="manualAgencyMode.set(!manualAgencyMode())"
+                    >
+                      {{ manualAgencyMode() ? 'Elegir del catálogo' : '¿Agencia nueva? Ingresar manual' }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              @if (!manualAgencyMode()) {
+                <div class="grid-2">
+                  <div class="field-stack combo-field">
+                    <label class="field-label">Ciudad ({{ agencyCityOptions().length }}) *</label>
+                    <div class="combo-input-wrap">
+                      <input
+                        type="text"
+                        class="text-input combo-input"
+                        placeholder="Buscar o elegir ciudad (Ej. Caracas, Maracay)..."
+                        autocomplete="off"
+                        [value]="citySearch()"
+                        [disabled]="isReadOnly() || loadingAgencies()"
+                        (focus)="cityDropdownOpen.set(true)"
+                        (blur)="cityDropdownOpen.set(false)"
+                        (input)="onCitySearchInput($any($event.target).value)"
+                      />
+                      @if ((citySearch() || agencyCity()) && !isReadOnly()) {
+                        <button
+                          type="button"
+                          class="combo-clear"
+                          aria-label="Limpiar ciudad"
+                          (mousedown)="$event.preventDefault(); clearAgencyCity()"
+                        >×</button>
+                      }
+                    </div>
+                    @if (cityDropdownOpen() && !isReadOnly()) {
+                      <ul class="combo-menu" role="listbox" aria-label="Ciudades disponibles">
+                        <li>
+                          <button
+                            type="button"
+                            class="combo-option"
+                            [class.active]="!agencyCity()"
+                            (mousedown)="$event.preventDefault(); selectAgencyCity('')"
+                          >
+                            <strong>Todas las ciudades</strong>
+                            <span class="combo-badge">{{ agencyCatalog().length }}</span>
+                          </button>
+                        </li>
+                        @for (item of filteredAgencyCities(); track item.city) {
+                          <li>
+                            <button
+                              type="button"
+                              class="combo-option"
+                              [class.active]="agencyCity() === item.city"
+                              (mousedown)="$event.preventDefault(); selectAgencyCity(item.city)"
+                            >
+                              <strong>{{ item.city }}</strong>
+                              <span class="combo-badge">{{ item.count }}</span>
+                            </button>
+                          </li>
+                        } @empty {
+                          <li class="combo-empty">Sin ciudades que coincidan con "{{ citySearch() }}"</li>
+                        }
+                      </ul>
+                    }
+                  </div>
+
+                  <div class="field-stack combo-field">
+                    <label class="field-label">Agencia destino ({{ filteredAgencies().length }}) *</label>
+                    <div class="combo-input-wrap">
+                      <input
+                        type="text"
+                        class="text-input combo-input"
+                        placeholder="Buscar y seleccionar agencia por nombre, código o dirección..."
+                        autocomplete="off"
+                        [value]="agencySearch()"
+                        [disabled]="isReadOnly() || loadingAgencies()"
+                        (focus)="agencyDropdownOpen.set(true)"
+                        (blur)="agencyDropdownOpen.set(false)"
+                        (input)="onAgencySearchInput($any($event.target).value)"
+                      />
+                      @if ((agencySearch() || selectedAgencyId()) && !isReadOnly()) {
+                        <button
+                          type="button"
+                          class="combo-clear"
+                          aria-label="Limpiar agencia"
+                          (mousedown)="$event.preventDefault(); clearSelectedAgency()"
+                        >×</button>
+                      }
+                    </div>
+                    @if (agencyDropdownOpen() && !isReadOnly()) {
+                      <ul class="combo-menu combo-menu-agencies" role="listbox" aria-label="Agencias de destino">
+                        @for (ag of filteredAgencies().slice(0, 60); track ag.id) {
+                          <li>
+                            <button
+                              type="button"
+                              class="combo-option combo-option-agency"
+                              [class.active]="selectedAgencyId() === ag.id"
+                              (mousedown)="$event.preventDefault(); selectAgencyOption(ag)"
+                            >
+                              <div class="combo-agency-head">
+                                <strong>{{ ag.code }} · {{ ag.name }}</strong>
+                                <span class="combo-badge">{{ ag.city }}</span>
+                              </div>
+                              <span class="combo-addr">{{ ag.address }}</span>
+                            </button>
+                          </li>
+                        } @empty {
+                          <li class="combo-empty">No encontramos agencias con "{{ agencySearch() }}"</li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                </div>
+
+                @if (selectedAgency(); as ag) {
+                  <div class="agency-preview">
+                    <strong>{{ ag.courierCode }} {{ ag.code }} · {{ ag.name }}</strong>
+                    <span>{{ ag.city }}, {{ ag.state }} — {{ ag.address }}</span>
+                  </div>
+                }
+              } @else {
+                <div class="grid-3">
+                  <div class="field-stack">
+                    <label class="field-label">Ciudad *</label>
+                    <input
+                      type="text"
+                      class="text-input"
+                      placeholder="Ej. Caracas"
+                      [value]="manualAgencyCity()"
+                      [disabled]="isReadOnly()"
+                      (input)="manualAgencyCity.set($any($event.target).value)"
+                    />
+                  </div>
+                  <div class="field-stack">
+                    <label class="field-label">Código de agencia</label>
+                    <input
+                      type="text"
+                      class="text-input"
+                      placeholder="Ej. 0101000"
+                      [value]="manualAgencyCode()"
+                      [disabled]="isReadOnly()"
+                      (input)="manualAgencyCode.set($any($event.target).value)"
+                    />
+                  </div>
+                  <div class="field-stack">
+                    <label class="field-label">Nombre de agencia *</label>
+                    <input
+                      type="text"
+                      class="text-input"
+                      placeholder="Ej. Los Caobos"
+                      [value]="manualAgencyBranch()"
+                      [disabled]="isReadOnly()"
+                      (input)="manualAgencyBranch.set($any($event.target).value)"
+                    />
+                  </div>
+                </div>
+                <div class="field-stack">
+                  <label class="field-label">Dirección de la agencia *</label>
+                  <input
+                    type="text"
+                    class="text-input"
+                    placeholder="Dirección completa de la sucursal de destino..."
+                    [value]="manualAgencyAddress()"
+                    [disabled]="isReadOnly()"
+                    (input)="manualAgencyAddress.set($any($event.target).value)"
+                  />
+                </div>
+              }
+
+              <div class="recipient-block">
+                <span class="recipient-title">Datos de quien retira en la agencia (para la etiqueta del paquete)</span>
+                <div class="grid-3">
+                  <div class="field-stack">
+                    <label class="field-label">Nombre y apellido *</label>
+                    <input
+                      type="text"
+                      class="text-input"
+                      placeholder="Nombre y apellido del destinatario"
+                      [value]="recipientName()"
+                      [disabled]="isReadOnly()"
+                      (input)="recipientName.set($any($event.target).value)"
+                    />
+                  </div>
+                  <div class="field-stack">
+                    <label class="field-label">Cédula / RIF *</label>
+                    <input
+                      type="text"
+                      class="text-input"
+                      placeholder="Ej. V-24.819.302"
+                      [value]="recipientDocument()"
+                      [disabled]="isReadOnly()"
+                      (input)="recipientDocument.set($any($event.target).value)"
+                    />
+                  </div>
+                  <div class="field-stack">
+                    <label class="field-label">Teléfono *</label>
+                    <input
+                      type="text"
+                      class="text-input"
+                      placeholder="Ej. 0412-555-0192"
+                      [value]="recipientPhone()"
+                      [disabled]="isReadOnly()"
+                      (input)="recipientPhone.set($any($event.target).value)"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          } @else if (selectedClient()) {
             <div class="grid-2">
               <cx-select [label]="selectedDeliveryMethod()?.requiresAddress ? 'Dirección de entrega *' : 'Dirección de entrega (opcional)'" formControlName="deliveryAddressId">
                 <option value="">Sin dirección específica</option>
@@ -359,11 +639,12 @@
                         #discInput
                         type="number"
                         min="0"
+                        [max]="lineGross(line)"
                         step="0.01"
                         class="text-input mono"
                         [value]="line.lineDiscountAmount"
                         [disabled]="isReadOnly()"
-                        (input)="updateLine(line.localId, { lineDiscountAmount: discInput.value })"
+                        (input)="onLineDiscountInput(line, discInput.value)"
                       />
                     </label>
                     <div class="line-sub">
@@ -444,11 +725,12 @@
                 #ordDiscIn
                 type="number"
                 min="0"
+                [max]="netAfterLinesNumeric()"
                 step="0.01"
                 class="compact-input mono"
                 [value]="orderDiscountAmount()"
                 [disabled]="isReadOnly()"
-                (input)="orderDiscountAmount.set(ordDiscIn.value)"
+                (input)="onOrderDiscountInput(ordDiscIn.value)"
               />
             </label>
             <div class="total-row">
@@ -465,7 +747,7 @@
             <div class="rate-box">
               <div class="total-row">
                 <span class="subtext">Tasa ({{ selectedCurrencyCode() }} → {{ opts.baseCurrencyCode }})</span>
-                <strong class="mono">{{ appliedRateValue() || 'Sin tasa' }}</strong>
+                <strong class="mono">{{ formatRate(appliedRateValue()) }}</strong>
               </div>
               @if (appliedRateDate()) {
                 <span class="subtext">Vigencia: {{ formatDateTime(appliedRateDate()!) }} · {{ appliedRateSource() }}</span>
@@ -476,8 +758,8 @@
                   <input
                     #rateIn
                     type="number"
-                    min="0.00000001"
-                    step="0.0001"
+                    min="0.01"
+                    step="0.01"
                     class="compact-input mono"
                     placeholder="Automática"
                     [value]="manualRateOverride()"
@@ -587,6 +869,51 @@
     <cx-button variant="secondary" [disabled]="saving()" (click)="reassignOpen.set(false)">Cancelar</cx-button>
     <cx-button [disabled]="saving()" (click)="submitReassign()">
       {{ saving() ? 'Guardando…' : 'Confirmar reasignación' }}
+    </cx-button>
+  </div>
+</cx-drawer>
+
+<cx-drawer
+  [open]="cancelOpen()"
+  title="Cancelar pedido"
+  [centered]="true"
+  (closed)="cancelOpen.set(false)"
+>
+  @if (options(); as opts) {
+    <div class="reassign-body">
+      <p class="subtext">Selecciona un motivo activo del catálogo de cancelaciones. Si existen abonos vigentes debes revertirlos primero.</p>
+      <label class="field-label">Motivo de cancelación *</label>
+      <select
+        #cancelSel
+        class="text-input"
+        [value]="cancelReasonId()"
+        (change)="cancelReasonId.set(cancelSel.value)"
+      >
+        <option value="">Selecciona un motivo</option>
+        @for (r of opts.cancellationReasons; track r.id) {
+          <option [value]="r.id">{{ r.name }}</option>
+        }
+      </select>
+      <label class="field-label">
+        {{ selectedCancelReason()?.requiresObservations ? 'Observaciones *' : 'Observaciones (opcional)' }}
+      </label>
+      <textarea
+        #cancelObs
+        rows="3"
+        maxlength="500"
+        placeholder="Detalle de la cancelación..."
+        [value]="cancelObservations()"
+        (input)="cancelObservations.set(cancelObs.value)"
+      ></textarea>
+      @if (cancelError()) {
+        <p class="error" role="alert">{{ cancelError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="cancelOpen.set(false)">Volver</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitCancel()">
+      {{ saving() ? 'Cancelando…' : 'Confirmar cancelación' }}
     </cx-button>
   </div>
 </cx-drawer>

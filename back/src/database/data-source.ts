@@ -37,6 +37,7 @@ import {
   ClientAddress,
   ClientContact,
 } from '../modules/commercial/client.entity';
+import { CourierAgency } from '../modules/commercial/courier-agency.entity';
 import { Campaign } from '../modules/commercial/campaign.entity';
 import {
   Order,
@@ -48,6 +49,33 @@ import {
   OrderCustomizationAttachment,
   OrderLineCustomization,
 } from '../modules/commercial/order-customization.entity';
+import {
+  OrderDelivery,
+  OrderDeliveryLine,
+  OrderPayment,
+} from '../modules/commercial/order-operations.entity';
+import {
+  Supplier,
+  SupplierContact,
+} from '../modules/purchasing/supplier.entity';
+import {
+  Purchase,
+  PurchaseDocumentSequence,
+  PurchaseEvent,
+  PurchaseLine,
+} from '../modules/purchasing/purchase.entity';
+import {
+  PurchaseOrderAllocation,
+  PurchaseReception,
+  PurchaseReceptionLine,
+  PurchaseReceptionSequence,
+} from '../modules/purchasing/purchase-operations.entity';
+import {
+  Expense,
+  ExpenseDocumentSequence,
+  PurchasePayment,
+} from '../modules/purchasing/expense-payment.entity';
+import { OrderCost } from '../modules/purchasing/order-cost.entity';
 
 export default new DataSource({
   type: 'postgres',
@@ -90,6 +118,7 @@ export default new DataSource({
     Client,
     ClientAddress,
     ClientContact,
+    CourierAgency,
     Campaign,
     OrderDocumentSequence,
     Order,
@@ -97,6 +126,23 @@ export default new DataSource({
     OrderEvent,
     OrderLineCustomization,
     OrderCustomizationAttachment,
+    OrderPayment,
+    OrderDelivery,
+    OrderDeliveryLine,
+    Supplier,
+    SupplierContact,
+    PurchaseDocumentSequence,
+    Purchase,
+    PurchaseLine,
+    PurchaseEvent,
+    PurchaseOrderAllocation,
+    PurchaseReceptionSequence,
+    PurchaseReception,
+    PurchaseReceptionLine,
+    ExpenseDocumentSequence,
+    Expense,
+    PurchasePayment,
+    OrderCost,
   ],
   migrations: ['src/database/migrations/*.ts'],
   synchronize: false,

@@ -1,0 +1,588 @@
+<cx-breadcrumb [items]="breadcrumbs()" />
+<app-purchasing-nav section="suppliers" />
+
+@if (error()) {
+  <cx-card>
+    <div role="alert">
+      <cx-empty-state title="No se pudo cargar la ficha del proveedor" [description]="error()" />
+    </div>
+    <div class="retry-wrap">
+      <cx-button variant="secondary" (click)="load()">Volver a intentar</cx-button>
+    </div>
+  </cx-card>
+} @else if (supplier(); as item) {
+  <cx-card class="hero-card">
+    <div class="hero">
+      <div class="hero-identity">
+        <cx-avatar [name]="item.name" />
+        <div class="hero-meta">
+          <div class="hero-title-row">
+            <h1>{{ item.name }}</h1>
+            <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+              {{ item.isActive ? 'Activo' : 'Inactivo' }}
+            </cx-badge>
+            <cx-badge tone="primary">
+              {{ item.personType === 'LEGAL' ? 'Persona jurídica' : 'Persona natural' }}
+            </cx-badge>
+          </div>
+          <div class="hero-sub">
+            <span>Doc: <strong class="mono">{{ item.documentDisplay || 'Sin documento' }}</strong></span>
+            @if (item.whatsapp) {
+              <span>WhatsApp: <strong class="mono">{{ item.whatsapp }}</strong></span>
+            }
+            @if (item.phone) {
+              <span>Tel: <strong class="mono">{{ item.phone }}</strong></span>
+            }
+            @if (item.email) {
+              <span>Correo: <strong>{{ item.email }}</strong></span>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (canManage()) {
+        <div class="hero-actions">
+          <cx-button variant="secondary" (click)="editSupplierOpen.set(true)">
+            Editar proveedor
+          </cx-button>
+          <cx-button (click)="openContactForm()">
+            ＋ Nuevo contacto
+          </cx-button>
+        </div>
+      }
+    </div>
+  </cx-card>
+
+  <section class="stats" aria-label="Resumen del proveedor">
+    <cx-stat-card class="compact-mobile uniform" label="Contactos activos" [value]="activeContactsCount()">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 19a7 7 0 0 1 14 0" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Compras registradas" tone="info" [value]="item.purchasesCount">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12zM6 6l-1-3H2" /><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Monedas con saldo" tone="warning" [value]="item.pendingBalancesByCurrency.length">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+    </cx-stat-card>
+  </section>
+
+  <nav class="detail-tabs" aria-label="Secciones de la ficha del proveedor">
+    <button type="button" [class.active]="activeTab() === 'info'" (click)="activeTab.set('info')">
+      Información
+    </button>
+    <button type="button" [class.active]="activeTab() === 'contacts'" (click)="activeTab.set('contacts')">
+      Contactos ({{ activeContactsCount() }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'purchases'" (click)="activeTab.set('purchases')">
+      Compras ({{ item.purchasesCount }})
+    </button>
+    <button type="button" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+      Pagos
+    </button>
+    <button type="button" [class.active]="activeTab() === 'balances'" (click)="activeTab.set('balances')">
+      Saldo pendiente
+    </button>
+  </nav>
+
+  @if (activeTab() === 'info') {
+    <cx-card>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Nombre / Razón social</span>
+          <span class="value">{{ item.name }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Tipo de persona</span>
+          <span class="value">{{ item.personType === 'LEGAL' ? 'Persona jurídica' : 'Persona natural' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Documento / RIF</span>
+          <span class="value mono">{{ item.documentDisplay || 'Sin documento registrado' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">WhatsApp</span>
+          <span class="value mono">{{ item.whatsapp || '—' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Teléfono</span>
+          <span class="value mono">{{ item.phone || '—' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Correo electrónico</span>
+          <span class="value">{{ item.email || '—' }}</span>
+        </div>
+        <div class="info-item full">
+          <span class="label">Dirección</span>
+          <span class="value">{{ item.address || 'Sin dirección registrada.' }}</span>
+        </div>
+        <div class="info-item full">
+          <span class="label">Notas y condiciones comerciales</span>
+          <span class="value">{{ item.notes || 'Sin notas registradas.' }}</span>
+        </div>
+      </div>
+    </cx-card>
+  } @else if (activeTab() === 'contacts') {
+    <cx-card>
+      <div class="section-head">
+        <div>
+          <h2>Contactos del proveedor</h2>
+          <p>Personas de ventas, cobranza o despacho asociadas a este proveedor. El contacto principal es opcional.</p>
+        </div>
+        @if (canManage()) {
+          <cx-button variant="secondary" (click)="openContactForm()">＋ Nuevo contacto</cx-button>
+        }
+      </div>
+
+      @if (item.contacts.length) {
+        <div class="desktop-table">
+          <cx-table>
+            <table aria-label="Contactos del proveedor">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Área / Cargo</th>
+                  <th scope="col">Teléfonos y correo</th>
+                  <th scope="col">Estado</th>
+                  @if (canManage()) {
+                    <th scope="col" class="actions-column">Acciones</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (ct of item.contacts; track ct.id) {
+                  <tr [class.inactive-row]="!ct.isActive">
+                    <th scope="row">
+                      <div class="contact-title">
+                        <strong>{{ ct.name }}</strong>
+                        @if (ct.isPrimary) {
+                          <cx-badge tone="primary">Principal</cx-badge>
+                        }
+                      </div>
+                      @if (ct.notes) {
+                        <div class="subtext">{{ ct.notes }}</div>
+                      }
+                    </th>
+                    <td>{{ ct.roleOrDepartment || '—' }}</td>
+                    <td class="mono">{{ contactChannels(ct) }}</td>
+                    <td>
+                      <cx-badge [tone]="ct.isActive ? 'success' : 'neutral'">
+                        {{ ct.isActive ? 'Activo' : 'Inactivo' }}
+                      </cx-badge>
+                    </td>
+                    @if (canManage()) {
+                      <td class="actions-column">
+                        <cx-action-menu
+                          [menuId]="'sup-ct-' + ct.id"
+                          [label]="'Acciones para ' + ct.name"
+                          [actions]="contactActions(ct)"
+                          (selected)="selectContactAction($event, ct)"
+                        />
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        </div>
+
+        <section class="mobile-cards" aria-label="Lista móvil de contactos">
+          @for (ct of item.contacts; track ct.id) {
+            <article class="contact-card" [class.inactive-row]="!ct.isActive">
+              <div class="card-top">
+                <div>
+                  <div class="contact-title">
+                    <strong>{{ ct.name }}</strong>
+                    @if (ct.isPrimary) { <cx-badge tone="primary">Principal</cx-badge> }
+                  </div>
+                  @if (ct.roleOrDepartment) { <div class="subtext">{{ ct.roleOrDepartment }}</div> }
+                </div>
+                <div class="card-right">
+                  <cx-badge [tone]="ct.isActive ? 'success' : 'neutral'">
+                    {{ ct.isActive ? 'Activo' : 'Inactivo' }}
+                  </cx-badge>
+                  @if (canManage()) {
+                    <cx-action-menu
+                      [menuId]="'sup-ct-mob-' + ct.id"
+                      [label]="'Acciones para ' + ct.name"
+                      [actions]="contactActions(ct)"
+                      (selected)="selectContactAction($event, ct)"
+                    />
+                  }
+                </div>
+              </div>
+              <p class="subtext mono">{{ contactChannels(ct) }}</p>
+              @if (ct.notes) { <p class="subtext">{{ ct.notes }}</p> }
+            </article>
+          }
+        </section>
+      } @else {
+        <cx-empty-state
+          title="Sin contactos registrados"
+          description="Agrega contactos de ventas, despacho o administración para agilizar compras y pagos."
+        />
+      }
+    </cx-card>
+  } @else if (activeTab() === 'purchases') {
+    <cx-card>
+      <div class="section-head">
+        <div>
+          <h2>Compras registradas a este proveedor</h2>
+          <p>Historial paginado de compras asociadas a {{ item.name }}.</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <a class="supplier-link" [routerLink]="purchasesPath" [queryParams]="{ supplierId: item.id }">
+            Ver todas en Compras →
+          </a>
+          @if (canManage()) {
+            <a
+              [routerLink]="newPurchasePath"
+              [queryParams]="{ supplierId: item.id }"
+              style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: var(--cx-gradient); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none;"
+            >
+              ＋ Nueva compra
+            </a>
+          }
+        </div>
+      </div>
+
+      @if (purchasesLoading() && !purchasesPage()) {
+        <p class="subtext">Consultando compras del proveedor…</p>
+      } @else if (purchasesPage(); as pPage) {
+        @if (pPage.items.length === 0) {
+          <cx-empty-state
+            title="Aún no hay compras registradas"
+            description="Registra una compra a este proveedor para ver su historial, recepción y saldo aquí."
+          />
+        } @else {
+          <cx-table>
+            <table aria-label="Compras del proveedor">
+              <thead>
+                <tr>
+                  <th>N.º compra</th>
+                  <th>Fecha</th>
+                  <th>Sucursal</th>
+                  <th style="text-align: right;">Total</th>
+                  <th style="text-align: right;">Saldo</th>
+                  <th>Estados</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of pPage.items; track p.id) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/compras', p.id]" style="font-weight: 700; color: var(--cx-primary); text-decoration: none;" class="mono">
+                        #{{ p.purchaseNumber }}
+                      </a>
+                      @if (p.supplierReference) {
+                        <div class="subtext mono">Ref: {{ p.supplierReference }}</div>
+                      }
+                    </td>
+                    <td class="mono">{{ formatDate(p.purchaseDate) }}</td>
+                    <td>{{ p.branchName }}</td>
+                    <td class="mono" style="text-align: right;">
+                      <strong>{{ formatMoney(p.totalAmount) }} {{ p.currencyCode }}</strong>
+                    </td>
+                    <td class="mono" style="text-align: right;">
+                      {{ formatMoney(p.balanceAmount) }} {{ p.currencyCode }}
+                    </td>
+                    <td>
+                      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                        <cx-badge [tone]="purchaseStatusTone(p.status)">{{ purchaseStatusText(p.status) }}</cx-badge>
+                        @if (p.status !== 'CANCELLED') {
+                          <cx-badge [tone]="receptionTone(p.receptionStatus)">{{ receptionStatusText(p.receptionStatus) }}</cx-badge>
+                          <cx-badge [tone]="paymentTone(p.paymentStatus)">{{ paymentStatusText(p.paymentStatus) }}</cx-badge>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+
+          @if (pPage.totalPages > 1) {
+            <div style="margin-top: 12px;">
+              <cx-pagination
+                label="Paginación de compras del proveedor"
+                [page]="pPage.page"
+                [totalPages]="pPage.totalPages"
+                [summary]="pPage.total + ' compra(s)'"
+                [busy]="purchasesLoading()"
+                (pageChange)="loadSupplierPurchases($event)"
+              />
+            </div>
+          }
+        }
+      } @else {
+        <cx-empty-state
+          title="No se pudieron cargar las compras"
+          description="Intenta recargar la ficha del proveedor."
+        />
+      }
+    </cx-card>
+  } @else if (activeTab() === 'payments') {
+    <cx-card>
+      <div class="section-head">
+        <div>
+          <h2>Pagos realizados a este proveedor</h2>
+          <p>Historial paginado de abonos y liquidaciones registrados para {{ item.name }}.</p>
+        </div>
+      </div>
+
+      @if (supplierPaymentsLoading() && !supplierPaymentsPage()) {
+        <p class="subtext">Consultando pagos del proveedor…</p>
+      } @else if (supplierPaymentsPage(); as spPage) {
+        @if (spPage.items.length === 0) {
+          <cx-empty-state
+            title="Sin pagos registrados"
+            description="Los pagos y abonos aplicados a las compras de este proveedor aparecerán aquí."
+          />
+        } @else {
+          <cx-table>
+            <table aria-label="Pagos al proveedor">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Compra</th>
+                  <th>Método y referencia</th>
+                  <th class="num">Monto pagado</th>
+                  <th class="num">Equivalente compra</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (pay of spPage.items; track pay.id) {
+                  <tr [class.inactive-row]="pay.status === 'REVERSED'">
+                    <td class="mono">{{ formatDate(pay.paymentDate) }}</td>
+                    <td>
+                      <a class="supplier-link mono" [routerLink]="['/compras', pay.purchaseId]">
+                        #{{ pay.purchaseNumber }}
+                      </a>
+                    </td>
+                    <td>
+                      <strong>{{ paymentMethodText(pay.paymentMethod) }}</strong>
+                      @if (pay.reference) {
+                        <div class="subtext mono">Ref: {{ pay.reference }}</div>
+                      }
+                      @if (pay.reversalReason) {
+                        <div class="subtext" style="color: #b91c1c;">Revertido: {{ pay.reversalReason }}</div>
+                      }
+                    </td>
+                    <td class="num mono">{{ formatMoney(pay.amount) }} {{ pay.currencyCode }}</td>
+                    <td class="num mono">
+                      <strong>{{ formatMoney(pay.purchaseCurrencyAmount) }} {{ pay.purchaseCurrencyCode }}</strong>
+                    </td>
+                    <td>
+                      <cx-badge [tone]="pay.status === 'POSTED' ? 'success' : 'error'">
+                        {{ pay.status === 'POSTED' ? 'Registrado' : 'Revertido' }}
+                      </cx-badge>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+
+          @if (spPage.totalPages > 1) {
+            <div style="margin-top: 12px;">
+              <cx-pagination
+                label="Paginación de pagos del proveedor"
+                [page]="spPage.page"
+                [totalPages]="spPage.totalPages"
+                [summary]="spPage.total + ' pago(s)'"
+                [busy]="supplierPaymentsLoading()"
+                (pageChange)="loadSupplierPayments($event)"
+              />
+            </div>
+          }
+        }
+      }
+    </cx-card>
+  } @else {
+    <cx-card>
+      <div class="section-head">
+        <div>
+          <h2>Saldos pendientes por moneda</h2>
+          <p>Compras confirmadas con saldo abierto de {{ item.name }} sin mezclar monedas.</p>
+        </div>
+        <a class="supplier-link" [routerLink]="payablesPath">
+          Ir a Cuentas por pagar →
+        </a>
+      </div>
+
+      @if (supplierPayablesLoading() && !supplierPayablesPage()) {
+        <p class="subtext">Consultando saldos pendientes…</p>
+      } @else if (supplierPayablesPage(); as pbPage) {
+        @if (pbPage.items.length === 0) {
+          <cx-empty-state
+            title="Sin saldos pendientes"
+            description="No hay compras confirmadas con saldo por pagar para este proveedor."
+          />
+        } @else {
+          @if (pbPage.summary.balancesByCurrency.length > 0) {
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+              @for (b of pbPage.summary.balancesByCurrency; track b.currencyCode) {
+                <div style="padding: 10px 14px; border-radius: 10px; border: 1px solid var(--cx-border); background: #f8fafc;">
+                  <div class="subtext">Pendiente en {{ b.currencyCode }} ({{ b.count }})</div>
+                  <strong class="mono" style="font-size: 16px; color: #b45309;">
+                    {{ formatMoney(b.balanceAmount) }} {{ b.currencyCode }}
+                  </strong>
+                </div>
+              }
+            </div>
+          }
+
+          <cx-table>
+            <table aria-label="Compras con saldo pendiente del proveedor">
+              <thead>
+                <tr>
+                  <th>Compra</th>
+                  <th>Fecha</th>
+                  <th class="num">Total</th>
+                  <th class="num">Pagado</th>
+                  <th class="num">Saldo pendiente</th>
+                  <th>Estado</th>
+                  @if (canManage()) {
+                    <th class="num">Acción</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (pb of pbPage.items; track pb.purchaseId) {
+                  <tr>
+                    <td>
+                      <a class="supplier-link mono" [routerLink]="['/compras', pb.purchaseId]">
+                        #{{ pb.purchaseNumber }}
+                      </a>
+                    </td>
+                    <td class="mono">{{ formatDate(pb.purchaseDate) }}</td>
+                    <td class="num mono">{{ formatMoney(pb.totalAmount) }} {{ pb.currencyCode }}</td>
+                    <td class="num mono">{{ formatMoney(pb.paidAmount) }} {{ pb.currencyCode }}</td>
+                    <td class="num mono">
+                      <strong style="color: #b45309;">{{ formatMoney(pb.balanceAmount) }} {{ pb.currencyCode }}</strong>
+                    </td>
+                    <td>
+                      <cx-badge [tone]="paymentTone(pb.paymentStatus)">
+                        {{ paymentStatusText(pb.paymentStatus) }}
+                      </cx-badge>
+                    </td>
+                    @if (canManage()) {
+                      <td class="num">
+                        <cx-button variant="secondary" (click)="openPayablePayment(pb)">
+                          Registrar pago
+                        </cx-button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+
+          @if (pbPage.totalPages > 1) {
+            <div style="margin-top: 12px;">
+              <cx-pagination
+                label="Paginación de saldos pendientes"
+                [page]="pbPage.page"
+                [totalPages]="pbPage.totalPages"
+                [summary]="pbPage.total + ' compra(s)'"
+                [busy]="supplierPayablesLoading()"
+                (pageChange)="loadSupplierPayables($event)"
+              />
+            </div>
+          }
+        }
+      }
+    </cx-card>
+  }
+
+  <app-supplier-form-drawer
+    [open]="editSupplierOpen()"
+    [supplier]="item"
+    (closed)="editSupplierOpen.set(false)"
+    (saved)="onSupplierEdited($event)"
+  />
+
+  <app-purchase-payment-drawer
+    [open]="paymentTarget() !== null"
+    [target]="paymentTarget()"
+    (closed)="paymentTarget.set(null)"
+    (saved)="onSupplierPaymentSaved()"
+  />
+} @else {
+  <cx-card><div role="status"><cx-empty-state title="Cargando ficha del proveedor…" /></div></cx-card>
+}
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<cx-drawer
+  [open]="!!contactEditor()"
+  [title]="contactDrawerTitle()"
+  [centered]="contactEditor()?.kind === 'status'"
+  [class.contact-form-drawer]="contactEditor()?.kind === 'form'"
+  (closed)="contactEditor.set(null)"
+>
+  @if (contactEditor(); as state) {
+    @if (state.kind === 'form') {
+      <form id="supplier-contact-form" class="editor" [formGroup]="contactForm" (ngSubmit)="submitContact()" novalidate>
+        <fieldset class="editor-fields" [disabled]="saving()">
+          <cx-input label="Nombre del contacto *">
+            <input data-drawer-focus formControlName="name" required maxlength="150" placeholder="Ej. Andrea Rojas" />
+          </cx-input>
+          <cx-input label="Cargo o área">
+            <input formControlName="roleOrDepartment" maxlength="80" placeholder="Ej. Ventas mayoristas, Despacho, Cobranzas" />
+          </cx-input>
+          <div class="field-row">
+            <cx-input label="WhatsApp">
+              <input formControlName="whatsapp" maxlength="40" placeholder="+58 412 000 0000" />
+            </cx-input>
+            <cx-input label="Teléfono">
+              <input formControlName="phone" maxlength="40" placeholder="+58 212 000 0000" />
+            </cx-input>
+          </div>
+          <cx-input label="Correo electrónico">
+            <input type="email" formControlName="email" maxlength="160" placeholder="contacto@proveedor.com" />
+          </cx-input>
+          <cx-input label="Notas">
+            <textarea formControlName="notes" maxlength="1000" rows="3" placeholder="Horarios de atención o canal preferido..."></textarea>
+          </cx-input>
+          <label class="switch-row">
+            <span>
+              <strong>Marcar como contacto principal</strong>
+              <small>Opcional. Si existe otro principal activo, será reemplazado automáticamente.</small>
+            </span>
+            <input type="checkbox" role="switch" formControlName="isPrimary" />
+          </label>
+          @if (contactError()) {
+            <p class="error" role="alert">{{ contactError() }}</p>
+          }
+        </fieldset>
+      </form>
+    } @else {
+      <div class="confirm-body">
+        <p>
+          @if (state.item.isActive) {
+            ¿Deseas desactivar a <strong>{{ state.item.name }}</strong>? Conservará su historial y dejará de marcarse como principal.
+          } @else {
+            ¿Deseas reactivar el contacto <strong>{{ state.item.name }}</strong>?
+          }
+        </p>
+        @if (contactError()) {
+          <p class="error" role="alert">{{ contactError() }}</p>
+        }
+      </div>
+    }
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="contactEditor.set(null)">Cancelar</cx-button>
+    @if (contactEditor()?.kind === 'form') {
+      <cx-button type="submit" formId="supplier-contact-form" [disabled]="saving()">
+        {{ saving() ? 'Guardando…' : 'Guardar contacto' }}
+      </cx-button>
+    } @else {
+      <cx-button [disabled]="saving()" (click)="confirmContactStatus()">
+        {{ saving() ? 'Actualizando…' : 'Confirmar' }}
+      </cx-button>
+    }
+  </div>
+</cx-drawer>

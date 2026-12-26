@@ -21,6 +21,7 @@ import {
   CxEmptyState,
   CxInput,
   CxMenuAction,
+  CxPagination,
   CxSelect,
   CxStatCard,
   CxTable,
@@ -34,6 +35,13 @@ import {
   ClientsService,
   clientsRoute,
 } from '../../core/services/clients.service';
+import {
+  OrderPaymentStatus,
+  OrderStatus,
+  OrderSummary,
+  OrdersService,
+  ordersRoute,
+} from '../../core/services/orders.service';
 import { TenantUsersService } from '../../core/services/tenant-users.service';
 import { homeBreadcrumb } from '../../shared/home-breadcrumb';
 import { ClientFormDrawerComponent } from './client-form-drawer.component';
@@ -61,6 +69,7 @@ type SubEditor =
     CxActionMenu,
     CxDrawer,
     CxInput,
+    CxPagination,
     CxSelect,
     CxTable,
     CommercialNavComponent,
@@ -73,10 +82,26 @@ type SubEditor =
 export class ClientDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(ClientsService);
+  private readonly ordersService = inject(OrdersService);
   private readonly users = inject(TenantUsersService);
   private readonly fb = inject(FormBuilder);
 
+  readonly ordersPath = ordersRoute;
   readonly client = signal<ClientDetail | null>(null);
+  readonly clientOrders = signal<OrderSummary[]>([]);
+  readonly clientOrdersPage = signal(1);
+  readonly clientOrdersTotalPages = signal(1);
+  readonly clientOrdersTotal = signal(0);
+  readonly ordersLoading = signal(false);
+
+  readonly clientOrdersSummary = computed(() => {
+    const total = this.clientOrdersTotal();
+    if (!total) return 'Sin pedidos';
+    const page = this.clientOrdersPage();
+    const start = (page - 1) * 10 + 1;
+    const end = Math.min(page * 10, total);
+    return `Mostrando ${start}–${end} de ${total} pedidos`;
+  });
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly canManage = signal(false);
@@ -178,11 +203,90 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     try {
       const detail = await this.service.find(this.clientId);
       this.client.set(detail);
+      void this.loadClientOrders();
     } catch (error) {
       this.error.set(this.messageOf(error));
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async loadClientOrders(page = 1) {
+    if (!this.clientId) return;
+    this.ordersLoading.set(true);
+    try {
+      const res = await this.ordersService.list({
+        page,
+        pageSize: 10,
+        search: '',
+        scope: 'all',
+        ownerUserId: '',
+        status: '',
+        campaignId: '',
+        clientId: this.clientId,
+        sort: 'recent',
+      });
+      this.clientOrders.set(res.items);
+      this.clientOrdersPage.set(res.page);
+      this.clientOrdersTotalPages.set(res.totalPages);
+      this.clientOrdersTotal.set(res.total);
+    } catch {
+      this.clientOrders.set([]);
+      this.clientOrdersPage.set(1);
+      this.clientOrdersTotalPages.set(1);
+      this.clientOrdersTotal.set(0);
+    } finally {
+      this.ordersLoading.set(false);
+    }
+  }
+
+  orderStatusLabel(status: OrderStatus): string {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'Confirmado';
+      case 'DELIVERED':
+        return 'Entregado';
+      case 'CANCELLED':
+        return 'Cancelado';
+      default:
+        return 'Borrador';
+    }
+  }
+
+  orderStatusTone(
+    status: OrderStatus,
+  ): 'success' | 'warning' | 'error' | 'primary' | 'neutral' {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'success';
+      case 'DELIVERED':
+        return 'primary';
+      case 'CANCELLED':
+        return 'error';
+      default:
+        return 'warning';
+    }
+  }
+
+  paymentStatusLabel(status: OrderPaymentStatus): string {
+    switch (status) {
+      case 'PAID':
+        return 'Pagado';
+      case 'PARTIAL':
+        return 'Parcial';
+      case 'REFUNDED':
+        return 'Reembolsado';
+      default:
+        return 'Sin pago';
+    }
+  }
+
+  formatMoney(raw: string): string {
+    const n = Number(raw) || 0;
+    return n.toLocaleString('es-VE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   }
 
   onClientEdited(saved: Client) {

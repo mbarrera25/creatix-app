@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   CxActionMenu,
   CxAvatar,
@@ -25,10 +25,14 @@ import {
   CxTable,
   CxTableToolbar,
 } from '@creatix/components';
+import { clientsRoute } from '../../core/services/clients.service';
 import {
   OrderFormOptions,
   OrderListQuery,
   OrderPage,
+  OrderPaymentStatus,
+  OrderProductionStatus,
+  OrderSortOption,
   OrderStatus,
   OrderSummary,
   OrdersService,
@@ -61,14 +65,17 @@ import { homeBreadcrumb } from '../../shared/home-breadcrumb';
 })
 export class OrdersComponent implements OnInit, OnDestroy {
   private readonly service = inject(OrdersService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   readonly breadcrumbs = [homeBreadcrumb, { label: 'Pedidos' }];
   readonly ordersPath = ordersRoute;
+  readonly clientsPath = clientsRoute;
   readonly newOrderPath = newOrderRoute;
   readonly pageSizes = [10, 20, 50] as const;
 
   readonly options = signal<OrderFormOptions | null>(null);
+  readonly showAdvancedFilters = signal(false);
   readonly query = signal<OrderListQuery>({
     page: 1,
     pageSize: 10,
@@ -76,7 +83,14 @@ export class OrdersComponent implements OnInit, OnDestroy {
     scope: 'all',
     ownerUserId: '',
     status: '',
+    paymentStatus: '',
+    productionStatus: '',
     campaignId: '',
+    salesChannelId: '',
+    currencyId: '',
+    dateFrom: '',
+    dateTo: '',
+    sort: 'recent',
   });
   readonly result = signal<OrderPage | null>(null);
   readonly loading = signal(false);
@@ -107,6 +121,18 @@ export class OrdersComponent implements OnInit, OnDestroy {
     return `Mostrando ${start}–${end} de ${page.total} pedidos`;
   });
 
+  readonly activeAdvancedCount = computed(() => {
+    const q = this.query();
+    let count = 0;
+    if (q.paymentStatus) count++;
+    if (q.productionStatus) count++;
+    if (q.salesChannelId) count++;
+    if (q.currencyId) count++;
+    if (q.dateFrom) count++;
+    if (q.dateTo) count++;
+    return count;
+  });
+
   readonly hasFilters = computed(() => {
     const q = this.query();
     return (
@@ -114,11 +140,29 @@ export class OrdersComponent implements OnInit, OnDestroy {
       q.scope === 'mine' ||
       q.ownerUserId !== '' ||
       q.status !== '' ||
-      q.campaignId !== ''
+      (q.paymentStatus ?? '') !== '' ||
+      (q.productionStatus ?? '') !== '' ||
+      q.campaignId !== '' ||
+      (q.salesChannelId ?? '') !== '' ||
+      (q.currencyId ?? '') !== '' ||
+      (q.clientId ?? '') !== '' ||
+      (q.dateFrom ?? '') !== '' ||
+      (q.dateTo ?? '') !== '' ||
+      (q.sort ?? 'recent') !== 'recent'
     );
   });
 
   ngOnInit() {
+    const params = this.route.snapshot.queryParamMap;
+    const campaignId = params.get('campaignId') ?? '';
+    const clientId = params.get('clientId') ?? '';
+    if (campaignId || clientId) {
+      this.query.update((current) => ({
+        ...current,
+        ...(campaignId ? { campaignId } : {}),
+        ...(clientId ? { clientId } : {}),
+      }));
+    }
     void this.init();
   }
 
@@ -177,8 +221,60 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.changeQuery({ status, page: 1 });
   }
 
+  filterPaymentStatus(value: string) {
+    const valid: OrderPaymentStatus[] = ['UNPAID', 'PARTIAL', 'PAID', 'REFUNDED'];
+    const paymentStatus = valid.includes(value as OrderPaymentStatus)
+      ? (value as OrderPaymentStatus)
+      : '';
+    this.changeQuery({ paymentStatus, page: 1 });
+  }
+
+  filterProductionStatus(value: string) {
+    const valid: OrderProductionStatus[] = [
+      'PENDING',
+      'IN_DESIGN',
+      'IN_PRODUCTION',
+      'READY',
+      'NOT_APPLICABLE',
+    ];
+    const productionStatus = valid.includes(value as OrderProductionStatus)
+      ? (value as OrderProductionStatus)
+      : '';
+    this.changeQuery({ productionStatus, page: 1 });
+  }
+
   filterCampaign(value: string) {
     this.changeQuery({ campaignId: value, page: 1 });
+  }
+
+  filterChannel(value: string) {
+    this.changeQuery({ salesChannelId: value, page: 1 });
+  }
+
+  filterCurrency(value: string) {
+    this.changeQuery({ currencyId: value, page: 1 });
+  }
+
+  filterDateFrom(value: string) {
+    this.changeQuery({ dateFrom: value, page: 1 });
+  }
+
+  filterDateTo(value: string) {
+    this.changeQuery({ dateTo: value, page: 1 });
+  }
+
+  changeSort(value: string) {
+    const valid: OrderSortOption[] = [
+      'recent',
+      'oldest',
+      'total_desc',
+      'total_asc',
+      'number',
+    ];
+    const sort = valid.includes(value as OrderSortOption)
+      ? (value as OrderSortOption)
+      : 'recent';
+    this.changeQuery({ sort, page: 1 });
   }
 
   changePageSize(value: string) {
@@ -195,7 +291,15 @@ export class OrdersComponent implements OnInit, OnDestroy {
       scope: 'all',
       ownerUserId: '',
       status: '',
+      paymentStatus: '',
+      productionStatus: '',
       campaignId: '',
+      salesChannelId: '',
+      currencyId: '',
+      clientId: '',
+      dateFrom: '',
+      dateTo: '',
+      sort: 'recent',
       page: 1,
     });
   }
@@ -206,7 +310,13 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   actions(item: OrderSummary): CxMenuAction[] {
-    const list: CxMenuAction[] = [{ id: 'open', label: 'Abrir / Editar' }];
+    const list: CxMenuAction[] = [
+      { id: 'detail', label: 'Ver ficha integral' },
+      { id: 'receipt', label: 'Comprobante / WhatsApp' },
+    ];
+    if (this.canManage() && item.status !== 'CANCELLED') {
+      list.push({ id: 'edit', label: 'Editar pedido' });
+    }
     if (this.canManage() && item.status === 'DRAFT') {
       list.push({ id: 'confirm', label: 'Confirmar pedido' });
     }
@@ -217,7 +327,17 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   async selectAction(actionId: string, item: OrderSummary) {
-    if (actionId === 'open') {
+    if (actionId === 'detail') {
+      void this.router.navigate([ordersRoute, item.id]);
+      return;
+    }
+    if (actionId === 'receipt') {
+      void this.router.navigate([ordersRoute, item.id], {
+        queryParams: { tab: 'receipt' },
+      });
+      return;
+    }
+    if (actionId === 'edit') {
       void this.router.navigate([ordersRoute, item.id, 'editar']);
       return;
     }
@@ -297,6 +417,53 @@ export class OrdersComponent implements OnInit, OnDestroy {
       default:
         return 'warning';
     }
+  }
+
+  paymentLabel(status: OrderPaymentStatus): string {
+    switch (status) {
+      case 'PAID':
+        return 'Pagado';
+      case 'PARTIAL':
+        return 'Abono parcial';
+      case 'REFUNDED':
+        return 'Reembolsado';
+      default:
+        return 'Sin pago';
+    }
+  }
+
+  paymentTone(
+    status: OrderPaymentStatus,
+  ): 'success' | 'warning' | 'error' | 'primary' | 'neutral' {
+    switch (status) {
+      case 'PAID':
+        return 'success';
+      case 'PARTIAL':
+        return 'warning';
+      case 'REFUNDED':
+        return 'primary';
+      default:
+        return 'neutral';
+    }
+  }
+
+  productionLabel(status: OrderProductionStatus): string {
+    switch (status) {
+      case 'IN_DESIGN':
+        return 'En diseño';
+      case 'IN_PRODUCTION':
+        return 'En producción';
+      case 'READY':
+        return 'Listo';
+      case 'NOT_APPLICABLE':
+        return 'No aplica';
+      default:
+        return 'Pendiente';
+    }
+  }
+
+  hasPendingBalance(item: OrderSummary): boolean {
+    return item.status !== 'CANCELLED' && Number(item.balanceAmount) > 0;
   }
 
   formatMoney(raw: string): string {

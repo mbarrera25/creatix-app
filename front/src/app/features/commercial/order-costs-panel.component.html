@@ -1,0 +1,681 @@
+@if (error()) {
+  <cx-card>
+    <div class="card-pad" role="alert">
+      <cx-empty-state title="No se pudieron cargar los costos del pedido" [description]="error()" />
+      <div class="center-actions">
+        <cx-button variant="secondary" (click)="loadWorkspace()">Reintentar</cx-button>
+      </div>
+    </div>
+  </cx-card>
+} @else if (loading() && !workspace()) {
+  <cx-card>
+    <div class="card-pad" role="status">
+      <cx-empty-state title="Cargando costos asociados al pedido…" />
+    </div>
+  </cx-card>
+} @else if (workspace(); as ws) {
+  @if (ws.summary.hasEstimatedCosts) {
+    <div class="provisional-banner" role="status">
+      <strong>Costos provisionales:</strong>
+      Este pedido tiene {{ ws.summary.estimatedCount }} costo(s) estimado(s) por
+      <strong class="mono">{{ formatMoney(ws.summary.orderCurrencyTotals.estimatedAmount) }} {{ ws.summary.orderCurrencyTotals.currencyCode }}</strong>.
+      Cuando tengas el gasto o compra definitiva, usa <strong>Sustituir por real</strong> para evitar doble cómputo.
+    </div>
+  }
+
+  <section class="costs-kpi-row" aria-label="Resumen de costos del pedido">
+    <article class="cost-kpi">
+      <span class="kpi-label">Costos acumulados</span>
+      <strong class="kpi-value mono">
+        {{ formatMoney(ws.summary.orderCurrencyTotals.totalAmount) }} {{ ws.summary.orderCurrencyTotals.currencyCode }}
+      </strong>
+      <span class="kpi-sub">
+        {{ ws.summary.activeCount }} costo(s) vigente(s)
+        @if (ws.summary.orderCurrencyTotals.unconvertedCount > 0) {
+          · {{ ws.summary.orderCurrencyTotals.unconvertedCount }} sin tasa a {{ ws.order.currencyCode }}
+        }
+      </span>
+    </article>
+
+    <article class="cost-kpi real">
+      <span class="kpi-label">Costos reales</span>
+      <strong class="kpi-value mono">
+        {{ formatMoney(ws.summary.orderCurrencyTotals.realAmount) }} {{ ws.summary.orderCurrencyTotals.currencyCode }}
+      </strong>
+      <span class="kpi-sub">{{ ws.summary.realCount }} registro(s) confirmado(s)</span>
+    </article>
+
+    <article class="cost-kpi" [class.estimated]="ws.summary.hasEstimatedCosts">
+      <span class="kpi-label">Costos estimados</span>
+      <strong class="kpi-value mono">
+        {{ formatMoney(ws.summary.orderCurrencyTotals.estimatedAmount) }} {{ ws.summary.orderCurrencyTotals.currencyCode }}
+      </strong>
+      <span class="kpi-sub">
+        {{ ws.summary.estimatedCount }} pendiente(s) · {{ ws.summary.replacedCount }} sustituido(s)
+      </span>
+    </article>
+
+    <article class="cost-kpi">
+      <span class="kpi-label">Directos vs Indirectos</span>
+      <strong class="kpi-value mono">
+        {{ formatMoney(ws.summary.orderCurrencyTotals.directAmount) }} / {{ formatMoney(ws.summary.orderCurrencyTotals.indirectAmount) }}
+      </strong>
+      <span class="kpi-sub">
+        {{ ws.summary.directCount }} directos · {{ ws.summary.indirectCount }} indirectos ({{ ws.summary.orderCurrencyTotals.currencyCode }})
+      </span>
+    </article>
+  </section>
+
+  @if (ws.summary.totalsByCurrency.length > 1) {
+    <div class="currency-pills" aria-label="Totales originales separados por moneda">
+      <span class="pills-title">Totales originales por moneda (sin mezclar):</span>
+      @for (c of ws.summary.totalsByCurrency; track c.currencyCode) {
+        <span class="cur-pill mono">
+          <strong>{{ formatMoney(c.totalAmount) }} {{ c.currencyCode }}</strong>
+          ({{ formatMoney(c.realAmount) }} real · {{ formatMoney(c.estimatedAmount) }} est.)
+        </span>
+      }
+      @if (ws.summary.baseCurrencyTotals; as baseT) {
+        <span class="cur-pill base mono">
+          Base: <strong>{{ formatMoney(baseT.totalAmount) }} {{ baseT.currencyCode }}</strong>
+        </span>
+      }
+    </div>
+  }
+
+  <cx-card>
+    <div class="card-pad">
+      <div class="costs-head">
+        <div>
+          <h2>Costos asociados a {{ ws.order.orderNumber }}</h2>
+          <p class="subtext">
+            Las compras asignadas y gastos directos aparecen automáticamente con enlace navegable y no se duplican.
+          </p>
+        </div>
+        @if (canMutate()) {
+          <div class="head-actions">
+            <cx-button variant="secondary" (click)="openCreateDrawer('INDIRECT')">
+              + Indirecto / estimado
+            </cx-button>
+            <cx-button (click)="openCreateDrawer('DIRECT')">
+              + Agregar costo manual
+            </cx-button>
+          </div>
+        }
+      </div>
+
+      <div class="toolbar">
+        <input
+          type="search"
+          class="field-control search-input"
+          placeholder="Buscar concepto, #CMP, #GST o nota…"
+          [value]="search()"
+          (input)="onSearchInput($any($event.target).value)"
+        />
+        <select
+          class="field-control"
+          aria-label="Filtrar por origen"
+          [value]="originFilter()"
+          (change)="originFilter.set($any($event.target).value); onFilterChange()"
+        >
+          <option value="ALL">Todos los orígenes</option>
+          <option value="PURCHASE_ALLOCATION">Compras asignadas</option>
+          <option value="EXPENSE">Gastos directos</option>
+          <option value="MANUAL">Registro manual</option>
+          <option value="STOCK_MANUAL">Consumo stock (manual)</option>
+        </select>
+        <select
+          class="field-control"
+          aria-label="Filtrar por clase"
+          [value]="classFilter()"
+          (change)="classFilter.set($any($event.target).value); onFilterChange()"
+        >
+          <option value="ALL">Directos e indirectos</option>
+          <option value="DIRECT">Solo directos</option>
+          <option value="INDIRECT">Solo indirectos</option>
+        </select>
+        <select
+          class="field-control"
+          aria-label="Filtrar por naturaleza"
+          [value]="precisionFilter()"
+          (change)="precisionFilter.set($any($event.target).value); onFilterChange()"
+        >
+          <option value="ALL">Reales y estimados</option>
+          <option value="REAL">Solo reales</option>
+          <option value="ESTIMATED">Solo estimados</option>
+        </select>
+        <label class="toggle-inactive">
+          <input
+            type="checkbox"
+            [checked]="includeInactive()"
+            (change)="includeInactive.set($any($event.target).checked); onFilterChange()"
+          />
+          <span>Ver sustituidos/anulados</span>
+        </label>
+      </div>
+
+      @if (ws.items.length) {
+        <div class="desktop-table-wrap">
+          <table class="costs-table">
+            <thead>
+              <tr>
+                <th>Concepto</th>
+                <th>Origen</th>
+                <th>Tipo de costo</th>
+                <th>Real / Estimado</th>
+                <th>Importe original</th>
+                <th class="num">Equiv. ({{ ws.order.currencyCode }})</th>
+                @if (canMutate()) {
+                  <th class="act">Acciones</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of ws.items; track item.id) {
+                <tr [class.row-inactive]="item.status !== 'ACTIVE'">
+                  <td>
+                    <div class="cell-main">
+                      <strong>{{ item.concept }}</strong>
+                      @if (item.orderLineLabel) {
+                        <span class="subtext">{{ item.orderLineLabel }}</span>
+                      }
+                      @if (item.status === 'REPLACED') {
+                        <span class="replace-note">
+                          Sustituido por {{ item.replacedByLabel || 'costo real' }} (no suma doble)
+                        </span>
+                      } @else if (item.status === 'VOIDED') {
+                        <span class="void-note">Anulado: {{ item.voidReason }}</span>
+                      } @else if (item.notes) {
+                        <span class="subtext">{{ item.notes }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    @if (item.referenceRoute) {
+                      <a class="ref-link mono" [routerLink]="item.referenceRoute">
+                        {{ item.originLabel }} →
+                      </a>
+                    } @else {
+                      <span class="origin-tag">{{ item.originLabel }}</span>
+                    }
+                    <div class="subtext mono">{{ item.costDate }}</div>
+                  </td>
+                  <td>
+                    <div class="badge-stack">
+                      <cx-badge [tone]="item.costClass === 'DIRECT' ? 'primary' : 'neutral'">
+                        {{ costClassLabel(item.costClass) }}
+                      </cx-badge>
+                      <span class="subtext">{{ costTypeLabel(item.costType) }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    @if (item.status === 'ACTIVE') {
+                      <cx-badge [tone]="item.precision === 'REAL' ? 'success' : 'warning'">
+                        {{ item.precision === 'REAL' ? 'Real' : 'Estimado' }}
+                      </cx-badge>
+                    } @else {
+                      <cx-badge tone="neutral">{{ statusLabel(item.status) }}</cx-badge>
+                    }
+                  </td>
+                  <td class="mono">
+                    <div><strong>{{ formatMoney(item.amount) }} {{ item.currencyCode }}</strong></div>
+                    @if (item.exchangeRateValue && item.baseCurrencyCode && item.currencyCode !== item.baseCurrencyCode) {
+                      <div class="subtext">Tasa {{ formatMoney(item.exchangeRateValue) }} {{ item.baseCurrencyCode }}</div>
+                    }
+                  </td>
+                  <td class="num mono">
+                    @if (item.orderCurrencyAmount !== null) {
+                      <strong [class.warn-text]="item.precision === 'ESTIMATED' && item.status === 'ACTIVE'">
+                        {{ formatMoney(item.orderCurrencyAmount) }} {{ item.orderCurrencyCode }}
+                      </strong>
+                    } @else {
+                      <span class="subtext">Sin tasa</span>
+                    }
+                    @if (item.baseAmount && item.baseCurrencyCode && item.baseCurrencyCode !== item.orderCurrencyCode) {
+                      <div class="subtext">{{ formatMoney(item.baseAmount) }} {{ item.baseCurrencyCode }}</div>
+                    }
+                  </td>
+                  @if (canMutate()) {
+                    <td class="act">
+                      @if (item.editable) {
+                        <cx-action-menu
+                          [menuId]="'cost-' + item.id"
+                          [actions]="actionsFor(item)"
+                          (selected)="onItemAction(item, $event)"
+                        />
+                      } @else {
+                        <span class="subtext">—</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mobile-cards">
+          @for (item of ws.items; track item.id) {
+            <article class="cost-card" [class.row-inactive]="item.status !== 'ACTIVE'">
+              <div class="cost-card-top">
+                <div>
+                  <strong>{{ item.concept }}</strong>
+                  <div class="subtext mono">{{ item.costDate }} · {{ costClassLabel(item.costClass) }} · {{ costTypeLabel(item.costType) }}</div>
+                </div>
+                @if (item.status === 'ACTIVE') {
+                  <cx-badge [tone]="item.precision === 'REAL' ? 'success' : 'warning'">
+                    {{ item.precision === 'REAL' ? 'Real' : 'Estimado' }}
+                  </cx-badge>
+                } @else {
+                  <cx-badge tone="neutral">{{ statusLabel(item.status) }}</cx-badge>
+                }
+              </div>
+              <div class="cost-card-meta">
+                <div>
+                  @if (item.referenceRoute) {
+                    <a class="ref-link mono" [routerLink]="item.referenceRoute">{{ item.originLabel }} →</a>
+                  } @else {
+                    <span class="origin-tag">{{ item.originLabel }}</span>
+                  }
+                </div>
+                <div class="mono right">
+                  <strong>{{ formatMoney(item.amount) }} {{ item.currencyCode }}</strong>
+                  @if (item.orderCurrencyAmount !== null && item.currencyCode !== item.orderCurrencyCode) {
+                    <div class="subtext">≈ {{ formatMoney(item.orderCurrencyAmount) }} {{ item.orderCurrencyCode }}</div>
+                  }
+                </div>
+              </div>
+              @if (item.status === 'REPLACED') {
+                <div class="replace-note">Sustituido por {{ item.replacedByLabel || 'costo real' }}</div>
+              } @else if (item.status === 'VOIDED') {
+                <div class="void-note">Anulado: {{ item.voidReason }}</div>
+              }
+              @if (item.editable && canMutate()) {
+                <div class="cost-card-actions">
+                  <button type="button" class="mini-btn" (click)="openEditDrawer(item)">Editar</button>
+                  @if (item.precision === 'ESTIMATED') {
+                    <button type="button" class="mini-btn primary" (click)="openReplaceDrawer(item)">Sustituir por real</button>
+                  }
+                  <button type="button" class="mini-btn danger" (click)="openVoidDrawer(item)">Anular</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+
+        <div class="pagination-bar">
+          <span class="subtext mono">
+            Mostrando {{ ws.items.length }} de {{ ws.total }} costo(s) · Pág. {{ ws.page }} de {{ ws.totalPages }}
+          </span>
+          <div class="pagination-controls">
+            <select
+              class="page-size-select"
+              aria-label="Registros por página"
+              [value]="pageSize()"
+              (change)="onPageSizeChange($any($event.target).value)"
+            >
+              <option value="5">5 / pág.</option>
+              <option value="10">10 / pág.</option>
+              <option value="20">20 / pág.</option>
+              <option value="50">50 / pág.</option>
+            </select>
+            <cx-button variant="secondary" [disabled]="ws.page <= 1" (click)="goPage(ws.page - 1)">Anterior</cx-button>
+            <cx-button variant="secondary" [disabled]="ws.page >= ws.totalPages" (click)="goPage(ws.page + 1)">Siguiente</cx-button>
+          </div>
+        </div>
+      } @else {
+        <cx-empty-state
+          title="Sin costos registrados para este pedido"
+          description="Asigna compras desde Compras, asocia un gasto directo o registra un costo manual / estimado aquí."
+        />
+      }
+    </div>
+  </cx-card>
+
+  <!-- Drawer 460px: Agregar / Editar costo manual -->
+  <cx-drawer
+    [open]="formOpen()"
+    [title]="editingCost() ? 'Editar costo manual' : 'Agregar costo manual'"
+    (closed)="formOpen.set(false)"
+  >
+    <div class="drawer-body">
+      <p class="subtext">
+        Pedido <strong class="mono">{{ ws.order.orderNumber }}</strong> ({{ ws.order.currencyCode }}).
+        Registra costos directos (mano de obra, consumo de stock manual) o indirectos/estimados (tinta, cinta, electricidad).
+      </p>
+
+      <label class="field-label">Concepto *</label>
+      <input
+        type="text"
+        class="field-control"
+        data-drawer-focus
+        maxlength="200"
+        placeholder="Ej. Mano de obra planchado / Tinta y cinta térmica"
+        [value]="formConcept()"
+        (input)="formConcept.set($any($event.target).value)"
+      />
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Clase *</label>
+          <select
+            class="field-control"
+            [value]="formCostClass()"
+            (change)="formCostClass.set($any($event.target).value)"
+          >
+            <option value="DIRECT">Costo directo</option>
+            <option value="INDIRECT">Costo indirecto</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Tipo de costo *</label>
+          <select
+            class="field-control"
+            [value]="formCostType()"
+            (change)="onFormCostTypeChange($any($event.target).value)"
+          >
+            <option value="MATERIALS">Materiales</option>
+            <option value="EXTERNAL_SERVICES">Servicios externos</option>
+            <option value="LABOR">Mano de obra</option>
+            <option value="PACKAGING">Empaques</option>
+            <option value="STOCK_USAGE">Consumo de stock (manual)</option>
+            <option value="CONSUMABLES">Consumibles (tinta, cinta, papel)</option>
+            <option value="INDIRECT_OVERHEAD">Costos indirectos (electricidad, taller)</option>
+            <option value="TRANSPORT">Transporte / envíos</option>
+            <option value="OTHER">Otros</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Naturaleza *</label>
+          <select
+            class="field-control"
+            [value]="formPrecision()"
+            (change)="formPrecision.set($any($event.target).value)"
+          >
+            <option value="REAL">Costo real</option>
+            <option value="ESTIMATED">Costo estimado</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Fecha *</label>
+          <input
+            type="date"
+            class="field-control"
+            [value]="formCostDate()"
+            (change)="formCostDate.set($any($event.target).value); refreshAutoRateHint()"
+          />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Moneda *</label>
+          <select
+            class="field-control"
+            [value]="formCurrencyId()"
+            (change)="formCurrencyId.set($any($event.target).value); refreshAutoRateHint()"
+          >
+            @for (c of ws.currencies; track c.id) {
+              <option [value]="c.id">{{ c.code }} ({{ c.symbol }})</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Importe *</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            class="field-control mono"
+            placeholder="0.00"
+            [value]="formAmount()"
+            (input)="formAmount.set($any($event.target).value)"
+          />
+        </div>
+      </div>
+
+      @if (formAutoRateHint()) {
+        <div class="rate-hint mono">{{ formAutoRateHint() }}</div>
+      }
+
+      @if (showRateOverride()) {
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Tasa base manual (opc.)</label>
+            <input
+              type="number"
+              step="0.0001"
+              class="field-control mono"
+              placeholder="Automática vigente"
+              [value]="formExchangeRate()"
+              (input)="formExchangeRate.set($any($event.target).value)"
+            />
+          </div>
+          <div>
+            <label class="field-label">Tasa a {{ ws.order.currencyCode }} (opc.)</label>
+            <input
+              type="number"
+              step="0.0001"
+              class="field-control mono"
+              placeholder="Automática cruzada"
+              [value]="formOrderRate()"
+              (input)="formOrderRate.set($any($event.target).value)"
+            />
+          </div>
+        </div>
+      }
+
+      @if (ws.order.lines.length) {
+        <label class="field-label">Línea del pedido (opcional)</label>
+        <select
+          class="field-control"
+          [value]="formOrderLineId()"
+          (change)="formOrderLineId.set($any($event.target).value)"
+        >
+          <option value="">Aplica al pedido completo</option>
+          @for (l of ws.order.lines; track l.id) {
+            <option [value]="l.id">L{{ l.lineNumber }} · {{ l.label }} ({{ l.quantity }})</option>
+          }
+        </select>
+      }
+
+      @if (!editingCost() && formPrecision() === 'REAL' && ws.replaceableEstimates.length) {
+        <div class="replace-box">
+          <label class="field-label">¿Sustituye un costo estimado existente? (evita doble cómputo)</label>
+          <select
+            class="field-control"
+            [value]="formReplaceEstimateId()"
+            (change)="formReplaceEstimateId.set($any($event.target).value)"
+          >
+            <option value="">No, es un costo real adicional</option>
+            @for (est of ws.replaceableEstimates; track est.id) {
+              <option [value]="est.id">
+                {{ est.concept }} ({{ formatMoney(est.amount) }} {{ est.currencyCode }})
+              </option>
+            }
+          </select>
+        </div>
+      }
+
+      <label class="field-label">
+        Notas {{ formCostType() === 'STOCK_USAGE' ? '(documenta qué stock propio se usó)' : '(opcional)' }}
+      </label>
+      <textarea
+        class="field-control"
+        rows="3"
+        maxlength="1500"
+        placeholder="Detalle o referencia del cálculo…"
+        [value]="formNotes()"
+        (input)="formNotes.set($any($event.target).value)"
+      ></textarea>
+
+      @if (formError()) {
+        <p class="error" role="alert">{{ formError() }}</p>
+      }
+    </div>
+    <div drawer-footer class="drawer-actions">
+      <cx-button variant="secondary" [disabled]="saving()" (click)="formOpen.set(false)">Cancelar</cx-button>
+      <cx-button [disabled]="saving()" (click)="submitForm()">
+        {{ saving() ? 'Guardando…' : editingCost() ? 'Guardar cambios' : 'Registrar costo' }}
+      </cx-button>
+    </div>
+  </cx-drawer>
+
+  <!-- Drawer 460px: Sustituir estimado por real -->
+  <cx-drawer
+    [open]="replaceOpen()"
+    title="Sustituir costo estimado por real"
+    (closed)="replaceOpen.set(false)"
+  >
+    @if (replaceTarget(); as target) {
+      <div class="drawer-body">
+        <div class="estimate-summary">
+          <span class="kpi-label">Estimado a sustituir (dejará de sumar)</span>
+          <strong>{{ target.concept }}</strong>
+          <span class="mono">{{ formatMoney(target.amount) }} {{ target.currencyCode }}</span>
+        </div>
+
+        <label class="field-label">¿Con qué costo real lo sustituyes? *</label>
+        <select
+          class="field-control"
+          data-drawer-focus
+          [value]="replaceKind()"
+          (change)="onReplaceKindChange($any($event.target).value)"
+        >
+          @if (purchaseSourceOptions().length) {
+            <option value="PURCHASE_ALLOCATION">Compra ya asignada al pedido</option>
+          }
+          @if (expenseSourceOptions().length) {
+            <option value="EXPENSE">Gasto directo ya asociado al pedido</option>
+          }
+          <option value="MANUAL_COST">Registrar nuevo costo real manual</option>
+        </select>
+
+        @if (replaceKind() === 'PURCHASE_ALLOCATION') {
+          <label class="field-label">Compra asignada *</label>
+          <select
+            class="field-control"
+            [value]="replaceSourceId()"
+            (change)="replaceSourceId.set($any($event.target).value)"
+          >
+            @for (opt of purchaseSourceOptions(); track opt.id) {
+              <option [value]="opt.id">{{ opt.label }} ({{ formatMoney(opt.amount) }} {{ opt.currencyCode }})</option>
+            }
+          </select>
+        } @else if (replaceKind() === 'EXPENSE') {
+          <label class="field-label">Gasto directo *</label>
+          <select
+            class="field-control"
+            [value]="replaceSourceId()"
+            (change)="replaceSourceId.set($any($event.target).value)"
+          >
+            @for (opt of expenseSourceOptions(); track opt.id) {
+              <option [value]="opt.id">{{ opt.label }} ({{ formatMoney(opt.amount) }} {{ opt.currencyCode }})</option>
+            }
+          </select>
+        } @else {
+          <label class="field-label">Concepto real *</label>
+          <input
+            type="text"
+            class="field-control"
+            maxlength="200"
+            [value]="replaceConcept()"
+            (input)="replaceConcept.set($any($event.target).value)"
+          />
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Moneda *</label>
+              <select
+                class="field-control"
+                [value]="replaceCurrencyId()"
+                (change)="replaceCurrencyId.set($any($event.target).value)"
+              >
+                @for (c of ws.currencies; track c.id) {
+                  <option [value]="c.id">{{ c.code }} ({{ c.symbol }})</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Importe real *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                class="field-control mono"
+                [value]="replaceAmount()"
+                (input)="replaceAmount.set($any($event.target).value)"
+              />
+            </div>
+          </div>
+          <label class="field-label">Fecha real</label>
+          <input
+            type="date"
+            class="field-control"
+            [value]="replaceCostDate()"
+            (change)="replaceCostDate.set($any($event.target).value)"
+          />
+        }
+
+        <label class="field-label">Notas de sustitución (opcional)</label>
+        <textarea
+          class="field-control"
+          rows="2"
+          maxlength="1000"
+          [value]="replaceNotes()"
+          (input)="replaceNotes.set($any($event.target).value)"
+        ></textarea>
+
+        @if (replaceError()) {
+          <p class="error" role="alert">{{ replaceError() }}</p>
+        }
+      </div>
+    }
+    <div drawer-footer class="drawer-actions">
+      <cx-button variant="secondary" [disabled]="saving()" (click)="replaceOpen.set(false)">Cancelar</cx-button>
+      <cx-button [disabled]="saving()" (click)="submitReplace()">
+        {{ saving() ? 'Sustituyendo…' : 'Confirmar sustitución' }}
+      </cx-button>
+    </div>
+  </cx-drawer>
+
+  <!-- Drawer 460px: Anular costo manual -->
+  <cx-drawer
+    [open]="voidOpen()"
+    title="Anular costo manual"
+    [centered]="true"
+    (closed)="voidOpen.set(false)"
+  >
+    @if (voidTarget(); as target) {
+      <div class="drawer-body">
+        <p class="subtext">
+          El costo <strong>{{ target.concept }}</strong> ({{ formatMoney(target.amount) }} {{ target.currencyCode }})
+          dejará de sumar en el pedido pero conservará su trazabilidad histórica.
+        </p>
+        <label class="field-label">Motivo de anulación *</label>
+        <textarea
+          class="field-control"
+          data-drawer-focus
+          rows="3"
+          maxlength="500"
+          placeholder="Explica por qué se anula este costo…"
+          [value]="voidReason()"
+          (input)="voidReason.set($any($event.target).value)"
+        ></textarea>
+        @if (voidError()) {
+          <p class="error" role="alert">{{ voidError() }}</p>
+        }
+      </div>
+    }
+    <div drawer-footer class="drawer-actions">
+      <cx-button variant="secondary" [disabled]="saving()" (click)="voidOpen.set(false)">Cerrar</cx-button>
+      <cx-button [disabled]="saving() || !voidReason().trim()" (click)="submitVoid()">
+        {{ saving() ? 'Anulando…' : 'Confirmar anulación' }}
+      </cx-button>
+    </div>
+  </cx-drawer>
+}
+
+<div class="status-toast" role="status" [class.visible]="feedback()">{{ feedback() }}</div>

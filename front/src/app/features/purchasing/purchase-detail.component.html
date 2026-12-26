@@ -1,0 +1,662 @@
+<cx-breadcrumb [items]="breadcrumbs()" />
+<app-purchasing-nav section="purchases" />
+
+@if (loading() && !purchase()) {
+  <cx-card>
+    <div class="card-pad">
+      <p class="loading" role="status">Cargando ficha de compra…</p>
+    </div>
+  </cx-card>
+} @else if (error()) {
+  <cx-card>
+    <div class="card-pad">
+      <cx-empty-state title="No se pudo abrir la compra" [description]="error()" />
+      <div class="center-actions">
+        <a class="link-btn" [routerLink]="purchasesPath">Volver a Compras</a>
+      </div>
+    </div>
+  </cx-card>
+} @else if (purchase(); as p) {
+  <div class="detail-stack">
+    <!-- Cabecera integral -->
+    <cx-card>
+      <div class="card-pad">
+      <div class="hero-row">
+        <div class="hero-info">
+          <div class="hero-title-row">
+            <h1 class="mono">Compra #{{ p.purchaseNumber }}</h1>
+            <cx-badge [tone]="statusTone(p.status)">Compra: {{ statusLabel(p.status) }}</cx-badge>
+            @if (p.status !== 'CANCELLED') {
+              <cx-badge [tone]="receptionTone(p.receptionStatus)">{{ receptionLabel(p.receptionStatus) }}</cx-badge>
+              <cx-badge [tone]="paymentTone(p.paymentStatus)">{{ paymentLabel(p.paymentStatus) }}</cx-badge>
+            }
+          </div>
+          <div class="hero-meta">
+            <span>
+              Proveedor:
+              <a class="entity-link" [routerLink]="[suppliersPath, p.supplierId]">{{ p.supplierName }}</a>
+              @if (p.supplierDocument) {
+                <span class="mono">({{ p.supplierDocument }})</span>
+              }
+            </span>
+            <span>Sucursal: <strong>{{ p.branchName }}</strong></span>
+            <span>Fecha: <strong class="mono">{{ formatDate(p.purchaseDate) }}</strong></span>
+            @if (p.supplierReference) {
+              <span>Ref: <strong class="mono">{{ p.supplierReference }}</strong></span>
+            }
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          @if (canManage() && p.status === 'DRAFT') {
+            <cx-button variant="secondary" [disabled]="saving()" (click)="editPurchase()">
+              Editar borrador
+            </cx-button>
+            <cx-button [disabled]="saving()" (click)="confirmPurchase()">
+              {{ saving() ? 'Confirmando…' : 'Confirmar compra' }}
+            </cx-button>
+          }
+          @if (canManage() && hasPendingReception()) {
+            <cx-button [disabled]="saving()" (click)="receptionOpen.set(true)">
+              Registrar recepción
+            </cx-button>
+          }
+          @if (canManage() && canRecordPayment()) {
+            <cx-button [disabled]="saving()" (click)="paymentOpen.set(true)">
+              Registrar pago
+            </cx-button>
+          }
+          @if (canManage() && p.status !== 'CANCELLED') {
+            <cx-button variant="secondary" [disabled]="saving()" (click)="openCancel()">
+              Anular
+            </cx-button>
+          }
+        </div>
+      </div>
+
+      @if (p.status === 'CANCELLED') {
+        <div class="cancel-banner" role="alert">
+          <strong>Compra anulada el {{ formatDateTime(p.cancelledAt) }}</strong>
+          <p>Motivo: {{ p.cancellationReason || 'Sin motivo registrado' }}</p>
+        </div>
+      }
+      </div>
+    </cx-card>
+
+    <!-- 4 KPIs -->
+    <section class="kpis" aria-label="Indicadores de la compra">
+      <cx-stat-card class="uniform" label="Total compra" [value]="formatMoney(p.totalAmount) + ' ' + p.currencyCode">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /></svg>
+      </cx-stat-card>
+      <cx-stat-card class="uniform" label="Pagado" tone="success" [value]="formatMoney(p.paidAmount) + ' ' + p.currencyCode">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+      </cx-stat-card>
+      <cx-stat-card
+        class="uniform"
+        label="Saldo pendiente"
+        [tone]="p.status === 'CONFIRMED' && p.balanceAmount !== '0.00' ? 'warning' : 'neutral'"
+        [value]="formatMoney(p.balanceAmount) + ' ' + p.currencyCode"
+      >
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2" /><path d="M2 10h20" /></svg>
+      </cx-stat-card>
+      <cx-stat-card class="uniform" label="Cantidades recibidas" tone="primary" [value]="p.receivedUnits + ' / ' + p.totalUnits + ' uds.'">
+        <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5M12 22V12" /></svg>
+      </cx-stat-card>
+    </section>
+
+    <!-- 5 Pestañas de la ficha -->
+    <nav class="detail-tabs" aria-label="Secciones de la ficha de compra">
+      <button type="button" [class.active]="activeTab() === 'detail'" (click)="activeTab.set('detail')">
+        Detalle ({{ p.lines.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'reception'" (click)="activeTab.set('reception')">
+        Recepción ({{ p.receptions.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
+        Pedidos asociados ({{ p.allocations.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+        Pagos ({{ p.payments.length }})
+      </button>
+      <button type="button" [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">
+        Historial ({{ p.events.length }})
+      </button>
+    </nav>
+
+    <!-- Tab: Detalle -->
+    @if (activeTab() === 'detail') {
+      <cx-card>
+        <div class="card-pad">
+        <div class="tab-head">
+          <h2>Líneas de la compra</h2>
+          <span class="subtext">Snapshots comerciales y precios históricos conservados</span>
+        </div>
+
+        @if (p.lines.length === 0) {
+          <cx-empty-state title="Compra sin líneas" description="Edita el borrador para agregar productos de catálogo o artículos libres." />
+        } @else {
+          <cx-table>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Descripción / Producto</th>
+                  <th>Tipo</th>
+                  <th class="num">Cantidad</th>
+                  <th>Unidad</th>
+                  <th class="num">Precio unit.</th>
+                  <th class="num">Desc.</th>
+                  <th class="num">Total</th>
+                  <th>Destino</th>
+                  @if (canManage() && p.status !== 'CANCELLED') {
+                    <th class="num">Pedidos</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of p.lines; track l.id) {
+                  <tr>
+                    <td class="mono">{{ l.lineNumber }}</td>
+                    <td>
+                      <div class="line-desc">
+                        <strong>{{ l.descriptionSnapshot }}</strong>
+                        <cx-badge [tone]="l.itemType === 'CATALOG' ? 'primary' : 'neutral'">
+                          {{ l.itemType === 'CATALOG' ? 'Catálogo' : 'Libre' }}
+                        </cx-badge>
+                      </div>
+                      @if (l.variantLabelSnapshot || l.productCodeSnapshot || l.skuSnapshot) {
+                        <div class="subtext">
+                          @if (l.productCodeSnapshot) { <span class="mono">{{ l.productCodeSnapshot }}</span> · }
+                          {{ l.variantLabelSnapshot }}
+                          @if (l.skuSnapshot) { · SKU <span class="mono">{{ l.skuSnapshot }}</span> }
+                        </div>
+                      }
+                    </td>
+                    <td>{{ l.lineKind === 'SERVICE' ? 'Servicio' : 'Bien' }}</td>
+                    <td class="num mono">
+                      {{ l.quantity }}
+                      @if (l.baseQuantity && l.baseUnitSymbol) {
+                        <div class="subtext">({{ l.baseQuantity }} {{ l.baseUnitSymbol }})</div>
+                      }
+                      @if (l.receivedQuantity !== '0') {
+                        <div class="subtext">Rec: {{ l.receivedQuantity }}</div>
+                      }
+                    </td>
+                    <td>{{ l.unitSymbolSnapshot }}</td>
+                    <td class="num mono">{{ formatMoney(l.unitPrice) }} {{ p.currencyCode }}</td>
+                    <td class="num mono">{{ formatMoney(l.lineDiscountAmount) }} {{ p.currencyCode }}</td>
+                    <td class="num mono">
+                      <strong>{{ formatMoney(l.lineSubtotal) }} {{ p.currencyCode }}</strong>
+                      @if (l.baseLineSubtotal && p.baseCurrencyCode && p.baseCurrencyCode !== p.currencyCode) {
+                        <div class="subtext">≈ {{ formatMoney(l.baseLineSubtotal) }} {{ p.baseCurrencyCode }}</div>
+                      }
+                    </td>
+                    <td>
+                      {{ destLabel(l.destination) }}
+                      @if (l.assignedQuantity !== '0') {
+                        <div class="subtext">Asig: {{ l.assignedQuantity }}/{{ l.quantity }}</div>
+                      }
+                    </td>
+                    @if (canManage() && p.status !== 'CANCELLED') {
+                      <td class="num">
+                        <button type="button" class="inline-action" (click)="openAllocation(l)">
+                          {{ l.assignedQuantity !== '0' ? 'Ajustar' : 'Distribuir' }}
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        }
+
+        <div class="breakdown-grid">
+          <div class="notes-col">
+            <h3>Observaciones y referencia cambiaria</h3>
+            <p class="notes-text">{{ p.notes || 'Sin observaciones registradas.' }}</p>
+            <div class="rate-meta">
+              <span>Moneda: <strong class="mono">{{ p.currencyCode }}</strong></span>
+              @if (p.exchangeRateValue && p.baseCurrencyCode && p.baseCurrencyCode !== p.currencyCode) {
+                <span>
+                  Tasa histórica: <strong class="mono">{{ formatMoney(p.exchangeRateValue) }} {{ p.baseCurrencyCode }}</strong>
+                  @if (p.exchangeRateSource) { ({{ p.exchangeRateSource }}) }
+                </span>
+              }
+              <span>Registrado por: <strong>{{ p.createdBy.fullName }}</strong></span>
+            </div>
+          </div>
+
+          <div class="totals-col">
+            <div class="tot-row"><span>Subtotal bruto</span><span class="mono">{{ formatMoney(p.subtotalAmount) }} {{ p.currencyCode }}</span></div>
+            <div class="tot-row"><span>Descuentos en líneas</span><span class="mono text-success">-{{ formatMoney(p.lineDiscountsTotal) }} {{ p.currencyCode }}</span></div>
+            <div class="tot-row"><span>Descuento general</span><span class="mono text-success">-{{ formatMoney(p.purchaseDiscountAmount) }} {{ p.currencyCode }}</span></div>
+            <div class="tot-row grand"><span>Total compra</span><strong class="mono">{{ formatMoney(p.totalAmount) }} {{ p.currencyCode }}</strong></div>
+            @if (p.baseTotalAmount && p.baseCurrencyCode && p.baseCurrencyCode !== p.currencyCode) {
+              <div class="tot-row sub"><span>Equivalencia {{ p.baseCurrencyCode }}</span><span class="mono">{{ formatMoney(p.baseTotalAmount) }} {{ p.baseCurrencyCode }}</span></div>
+            }
+          </div>
+        </div>
+        </div>
+      </cx-card>
+    }
+
+    <!-- Tab: Recepción (Ola 3A) -->
+    @if (activeTab() === 'reception') {
+      <cx-card>
+        <div class="card-pad">
+          <div class="tab-head">
+            <div>
+              <h2>Recepciones físicas en Inventario</h2>
+              <span class="subtext">Cada recepción genera una entrada idempotente en el motor de Inventario. Artículos libres y servicios no generan stock.</span>
+            </div>
+            @if (canManage() && hasPendingReception()) {
+              <cx-button [disabled]="saving()" (click)="receptionOpen.set(true)">
+                ＋ Registrar recepción
+              </cx-button>
+            }
+          </div>
+
+          @if (p.receptions.length === 0) {
+            <cx-empty-state
+              title="Sin recepciones registradas"
+              [description]="p.status !== 'CONFIRMED' ? 'Confirma la compra primero para registrar recepciones físicas.' : (hasPendingReception() ? 'Registra una recepción total o parcial para ingresar los productos al almacén.' : 'Esta compra no contiene líneas con control de inventario pendientes de recepción.')"
+            />
+          } @else {
+            <div class="receptions-list">
+              @for (rec of p.receptions; track rec.id) {
+                <article class="rec-item" [class.reversed]="rec.status === 'REVERSED'">
+                  <div class="rec-head">
+                    <div class="rec-title-row">
+                      <strong class="mono">#{{ rec.receptionNumber }}</strong>
+                      <cx-badge [tone]="rec.status === 'POSTED' ? 'success' : 'error'">
+                        {{ rec.status === 'POSTED' ? 'Registrada' : 'Revertida' }}
+                      </cx-badge>
+                      @if (rec.inventoryMovementNumber) {
+                        <cx-badge tone="primary">Mov: {{ rec.inventoryMovementNumber }}</cx-badge>
+                      }
+                      @if (rec.reversalMovementNumber) {
+                        <cx-badge tone="neutral">Rev: {{ rec.reversalMovementNumber }}</cx-badge>
+                      }
+                    </div>
+                    @if (canManage() && rec.status === 'POSTED') {
+                      <cx-button variant="secondary" [disabled]="saving()" (click)="openReverseReception(rec)">
+                        Revertir recepción
+                      </cx-button>
+                    }
+                  </div>
+
+                  <div class="rec-meta">
+                    <span>Almacén: <strong>{{ rec.warehouseName }}</strong></span>
+                    <span>Fecha: <strong class="mono">{{ formatDate(rec.receptionDate) }}</strong></span>
+                    @if (rec.reference) {
+                      <span>Ref: <strong class="mono">{{ rec.reference }}</strong></span>
+                    }
+                    <span>Registrada por: <strong>{{ rec.createdBy.fullName }}</strong></span>
+                  </div>
+
+                  <ul class="rec-lines">
+                    @for (rl of rec.lines; track rl.id) {
+                      <li>
+                        <span>
+                          <strong>{{ rl.descriptionSnapshot }}</strong>
+                          @if (rl.variantLabelSnapshot) { — {{ rl.variantLabelSnapshot }} }
+                        </span>
+                        <span class="mono"><strong>+{{ rl.quantity }} {{ rl.unitSymbolSnapshot }}</strong></span>
+                      </li>
+                    }
+                  </ul>
+
+                  @if (rec.status === 'REVERSED' && rec.reversalReason) {
+                    <p class="rev-note">Revertida el {{ formatDateTime(rec.reversedAt) }} · Motivo: {{ rec.reversalReason }}</p>
+                  }
+                </article>
+              }
+            </div>
+          }
+        </div>
+      </cx-card>
+    }
+
+    <!-- Tab: Pedidos asociados (Ola 3A) -->
+    @if (activeTab() === 'orders') {
+      <cx-card>
+        <div class="card-pad">
+          <div class="tab-head">
+            <div>
+              <h2>Pedidos asociados a esta compra</h2>
+              <span class="subtext">Distribución exacta de cantidades e importes entre pedidos sin modificar su estado automáticamente.</span>
+            </div>
+          </div>
+
+          @if (p.allocations.length === 0) {
+            <cx-empty-state
+              title="Sin pedidos asociados"
+              description="Desde la pestaña Detalle pulsa “Distribuir” en cualquier línea para asignar cantidades e importes a uno o varios pedidos."
+            />
+          } @else {
+            <cx-table>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Cliente</th>
+                    <th>Línea comprada</th>
+                    <th class="num">Cant. asignada</th>
+                    <th class="num">Costo imputado</th>
+                    @if (canManage() && p.status !== 'CANCELLED') {
+                      <th class="num">Acción</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of p.allocations; track a.id) {
+                    <tr>
+                      <td>
+                        <a class="entity-link mono" [routerLink]="['/pedidos', a.orderId]">
+                          {{ a.orderNumber }} →
+                        </a>
+                        @if (a.orderLineLabel) {
+                          <div class="subtext">{{ a.orderLineLabel }}</div>
+                        }
+                      </td>
+                      <td>{{ a.clientName }}</td>
+                      <td>
+                        #{{ a.purchaseLineNumber }} · {{ a.purchaseLineDescription }}
+                      </td>
+                      <td class="num mono">
+                        @if (a.baseQuantity && a.purchaseLineBaseUnitSymbol) {
+                          <strong>{{ a.baseQuantity }} {{ a.purchaseLineBaseUnitSymbol }}</strong>
+                          <div class="subtext">{{ a.quantity }} {{ a.purchaseLineUnitSymbol }}</div>
+                        } @else {
+                          {{ a.quantity }} {{ a.purchaseLineUnitSymbol }}
+                        }
+                      </td>
+                      <td class="num mono">
+                        <strong>{{ formatMoney(a.allocatedAmount) }} {{ a.currencyCode }}</strong>
+                        @if (a.baseAllocatedAmount && a.baseCurrencyCode && a.baseCurrencyCode !== a.currencyCode) {
+                          <div class="subtext">≈ {{ formatMoney(a.baseAllocatedAmount) }} {{ a.baseCurrencyCode }}</div>
+                        }
+                      </td>
+                      @if (canManage() && p.status !== 'CANCELLED') {
+                        <td class="num">
+                          @if (lineById(a.purchaseLineId); as pLine) {
+                            <button type="button" class="inline-action" (click)="openAllocation(pLine)">
+                              Ajustar
+                            </button>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          }
+        </div>
+      </cx-card>
+    }
+
+    <!-- Tab: Pagos (Ola 3B) -->
+    @if (activeTab() === 'payments') {
+      <cx-card>
+        <div class="card-pad">
+          <div class="tab-head">
+            <div>
+              <h2>Pagos y abonos al proveedor</h2>
+              <span class="subtext">
+                Registra pagos totales o parciales en cualquier moneda habilitada con tasa histórica inmutable.
+              </span>
+            </div>
+            @if (canManage() && canRecordPayment()) {
+              <cx-button [disabled]="saving()" (click)="paymentOpen.set(true)">
+                ＋ Registrar pago
+              </cx-button>
+            }
+          </div>
+
+          @if (p.payments.length === 0) {
+            <cx-empty-state
+              title="Sin pagos registrados"
+              [description]="p.status !== 'CONFIRMED' ? 'Confirma la compra primero para habilitar el registro de pagos.' : 'Esta compra está registrada a crédito sin pagos todavía. Pulsa Registrar pago para abonar total o parcialmente.'"
+            />
+          } @else {
+            <cx-table>
+              <table aria-label="Pagos registrados en la compra">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Método y referencia</th>
+                    <th class="num">Monto pagado</th>
+                    <th class="num">Equivalente compra</th>
+                    <th>Estado</th>
+                    <th>Registrado por</th>
+                    @if (canManage()) {
+                      <th class="num">Acción</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (pay of p.payments; track pay.id) {
+                    <tr [style.opacity]="pay.status === 'REVERSED' ? 0.65 : 1">
+                      <td class="mono">{{ formatDate(pay.paymentDate) }}</td>
+                      <td>
+                        <strong>{{ paymentMethodText(pay.paymentMethod) }}</strong>
+                        @if (pay.reference) {
+                          <div class="subtext mono">Ref: {{ pay.reference }}</div>
+                        }
+                        @if (pay.notes) {
+                          <div class="subtext">{{ pay.notes }}</div>
+                        }
+                        @if (pay.reversalReason) {
+                          <div class="subtext" style="color: #b91c1c;">
+                            Revertido: {{ pay.reversalReason }}
+                          </div>
+                        }
+                      </td>
+                      <td class="num mono">
+                        {{ formatMoney(pay.amount) }} {{ pay.currencyCode }}
+                        @if (pay.currencyCode !== pay.purchaseCurrencyCode) {
+                          <div class="subtext">
+                            Tasa: {{ formatMoney(pay.exchangeRateValue) }}
+                          </div>
+                        }
+                      </td>
+                      <td class="num mono">
+                        <strong>{{ formatMoney(pay.purchaseCurrencyAmount) }} {{ pay.purchaseCurrencyCode }}</strong>
+                        @if (pay.baseEquivalentAmount && pay.baseCurrencyCode && pay.baseCurrencyCode !== pay.purchaseCurrencyCode) {
+                          <div class="subtext">
+                            ≈ {{ formatMoney(pay.baseEquivalentAmount) }} {{ pay.baseCurrencyCode }}
+                          </div>
+                        }
+                      </td>
+                      <td>
+                        <cx-badge [tone]="pay.status === 'POSTED' ? 'success' : 'error'">
+                          {{ pay.status === 'POSTED' ? 'Registrado' : 'Revertido' }}
+                        </cx-badge>
+                      </td>
+                      <td>
+                        <div>{{ pay.recordedBy.fullName }}</div>
+                        <div class="subtext mono">{{ formatDateTime(pay.createdAt) }}</div>
+                      </td>
+                      @if (canManage()) {
+                        <td class="num">
+                          @if (pay.status === 'POSTED') {
+                            <button type="button" class="inline-action" (click)="openReversePayment(pay)">
+                              Revertir
+                            </button>
+                          } @else {
+                            <span class="subtext">—</span>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cx-table>
+          }
+        </div>
+      </cx-card>
+    }
+
+    <!-- Tab: Historial -->
+    @if (activeTab() === 'history') {
+      <cx-card>
+        <div class="card-pad">
+        <div class="tab-head">
+          <h2>Historial y auditoría</h2>
+          <span class="subtext">Trazabilidad inmutable de eventos y actores</span>
+        </div>
+
+        @if (p.events.length === 0) {
+          <cx-empty-state title="Sin eventos registrados" description="Aún no hay eventos para esta compra." />
+        } @else {
+          <ul class="timeline">
+            @for (ev of p.events; track ev.id) {
+              <li>
+                <div class="ev-dot" aria-hidden="true"></div>
+                <div class="ev-body">
+                  <div class="ev-top">
+                    <strong>{{ ev.summary }}</strong>
+                    <span class="mono subtext">{{ formatDateTime(ev.createdAt) }}</span>
+                  </div>
+                  <div class="subtext">Por {{ ev.actor.fullName }}</div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+        </div>
+      </cx-card>
+    }
+  </div>
+}
+
+<cx-drawer
+  [open]="cancelOpen()"
+  title="Anular compra"
+  (closed)="cancelOpen.set(false)"
+>
+  <div class="confirm-body">
+    @if (purchase(); as current) {
+      <p><strong>#{{ current.purchaseNumber }}</strong> · {{ current.supplierName }}</p>
+    }
+    <p>Se conservará el historial de la compra y su auditoría, quedando inhabilitada para recepciones o pagos futuros.</p>
+    <label class="field-label">
+      <span>Motivo de anulación *</span>
+      <textarea
+        rows="3"
+        maxlength="1000"
+        placeholder="Describe el motivo de la anulación..."
+        [ngModel]="cancelReason()"
+        (ngModelChange)="cancelReason.set($event)"
+      ></textarea>
+    </label>
+    @if (cancelError()) {
+      <p class="error" role="alert">{{ cancelError() }}</p>
+    }
+  </div>
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="cancelOpen.set(false)">Cerrar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitCancel()">
+      {{ saving() ? 'Anulando…' : 'Confirmar anulación' }}
+    </cx-button>
+  </div>
+</cx-drawer>
+
+<app-purchase-allocation-drawer
+  [open]="allocationLine() !== null"
+  [purchase]="purchase()"
+  [line]="allocationLine()"
+  (closed)="allocationLine.set(null)"
+  (saved)="onAllocationsSaved($event)"
+/>
+
+<app-purchase-reception-drawer
+  [open]="receptionOpen()"
+  [purchase]="purchase()"
+  (closed)="receptionOpen.set(false)"
+  (saved)="onReceptionSaved($event)"
+/>
+
+<app-purchase-payment-drawer
+  [open]="paymentOpen()"
+  [target]="paymentDrawerTarget()"
+  (closed)="paymentOpen.set(false)"
+  (saved)="onPaymentSaved($event)"
+/>
+
+<cx-drawer
+  [open]="reversePaymentTarget() !== null"
+  title="Revertir pago al proveedor"
+  (closed)="reversePaymentTarget.set(null)"
+>
+  <div class="confirm-body">
+    @if (reversePaymentTarget(); as pay) {
+      <p>
+        <strong>{{ formatMoney(pay.amount) }} {{ pay.currencyCode }}</strong>
+        ({{ formatMoney(pay.purchaseCurrencyAmount) }} {{ pay.purchaseCurrencyCode }}) ·
+        {{ paymentMethodText(pay.paymentMethod) }}
+      </p>
+    }
+    <p>
+      El pago quedará marcado como revertido conservando su trazabilidad y el saldo pendiente de la compra se recalculará automáticamente.
+    </p>
+    <label class="field-label">
+      <span>Motivo de reversión *</span>
+      <textarea
+        rows="3"
+        maxlength="1000"
+        placeholder="Ej. Pago devuelto por el banco o error de referencia..."
+        [ngModel]="reversePaymentReason()"
+        (ngModelChange)="reversePaymentReason.set($event)"
+      ></textarea>
+    </label>
+    @if (reversePaymentError()) {
+      <p class="error" role="alert">{{ reversePaymentError() }}</p>
+    }
+  </div>
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="reversePaymentTarget.set(null)">Cerrar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitReversePayment()">
+      {{ saving() ? 'Revirtiendo…' : 'Confirmar reversión' }}
+    </cx-button>
+  </div>
+</cx-drawer>
+
+<cx-drawer
+  [open]="reverseTarget() !== null"
+  title="Revertir recepción"
+  (closed)="reverseTarget.set(null)"
+>
+  <div class="confirm-body">
+    @if (reverseTarget(); as target) {
+      <p><strong>#{{ target.receptionNumber }}</strong> · {{ target.warehouseName }}</p>
+    }
+    <p>Se generará un movimiento compensatorio de reversión en Inventario. La operación será rechazada automáticamente si el stock ingresado ya fue consumido y generaría saldo negativo.</p>
+    <label class="field-label">
+      <span>Motivo de reversión *</span>
+      <textarea
+        rows="3"
+        maxlength="1000"
+        placeholder="Ej. Error en conteo físico o almacén equivocado..."
+        [ngModel]="reverseReason()"
+        (ngModelChange)="reverseReason.set($event)"
+      ></textarea>
+    </label>
+    @if (reverseError()) {
+      <p class="error" role="alert">{{ reverseError() }}</p>
+    }
+  </div>
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="reverseTarget.set(null)">Cerrar</cx-button>
+    <cx-button [disabled]="saving()" (click)="submitReverseReception()">
+      {{ saving() ? 'Revirtiendo…' : 'Confirmar reversión' }}
+    </cx-button>
+  </div>
+</cx-drawer>
+
+<div class="status-message" [class.visible]="!!feedback()" role="status" aria-live="polite">
+  {{ feedback() }}
+</div>

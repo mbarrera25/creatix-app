@@ -1,0 +1,257 @@
+<cx-breadcrumb [items]="breadcrumbs" />
+<app-purchasing-nav section="suppliers" />
+
+<cx-page-header
+  class="stack-on-mobile"
+  title="Proveedores"
+  description="Directorio de proveedores de insumos, textiles, talleres externos y servicios de la empresa activa."
+>
+  @if (canManage()) {
+    <cx-button [disabled]="loading() || saving()" (click)="openCreate()">
+      <span aria-hidden="true">＋</span> Nuevo proveedor
+    </cx-button>
+  }
+</cx-page-header>
+
+@if (permissionError() && !error()) {
+  <p class="inline-alert" role="alert">{{ permissionError() }}</p>
+}
+
+@if (result(); as list) {
+  <section class="stats" aria-label="Resumen de proveedores">
+    <cx-stat-card class="compact-mobile uniform" label="Total proveedores" [value]="list.stats.total">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Activos" tone="success" [value]="list.stats.active">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+    </cx-stat-card>
+    <cx-stat-card class="compact-mobile uniform" label="Inactivos" tone="neutral" [value]="list.stats.inactive">
+      <svg icon viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M8.5 12h7" /></svg>
+    </cx-stat-card>
+  </section>
+}
+
+<cx-card>
+  <cx-table-toolbar>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+      <input
+        #searchQuery
+        type="search"
+        aria-label="Buscar proveedor"
+        placeholder="Buscar por nombre, documento, teléfono o correo..."
+        maxlength="120"
+        [value]="query().search"
+        [disabled]="saving()"
+        (input)="search(searchQuery.value)"
+      />
+    </label>
+
+    <select
+      #statusFilter
+      aria-label="Filtrar por estado"
+      [value]="query().status"
+      [disabled]="saving()"
+      (change)="filterStatus(statusFilter.value)"
+    >
+      <option value="all">Estado: Todos</option>
+      <option value="active">Activos</option>
+      <option value="inactive">Inactivos</option>
+    </select>
+
+    <select
+      #typeFilter
+      aria-label="Filtrar por tipo de persona"
+      [value]="query().personType"
+      [disabled]="saving()"
+      (change)="filterPersonType(typeFilter.value)"
+    >
+      <option value="all">Tipo: Todos</option>
+      <option value="LEGAL">Jurídica</option>
+      <option value="NATURAL">Natural</option>
+    </select>
+
+    <select
+      #sortSelect
+      aria-label="Ordenar proveedores"
+      [value]="query().sort"
+      [disabled]="saving()"
+      (change)="changeSort(sortSelect.value)"
+    >
+      <option value="name">Nombre (A–Z)</option>
+      <option value="-name">Nombre (Z–A)</option>
+      <option value="recent">Más recientes</option>
+      <option value="-recent">Más antiguos</option>
+    </select>
+
+    <cx-button variant="secondary" [disabled]="saving() || !hasFilters()" (click)="clearFilters()">
+      Limpiar
+    </cx-button>
+  </cx-table-toolbar>
+
+  @if (error()) {
+    <div role="alert">
+      <cx-empty-state title="No se pudieron cargar los proveedores" [description]="error()" />
+    </div>
+    <cx-button class="retry" variant="secondary" (click)="load()">Volver a intentar</cx-button>
+  } @else if (result(); as list) {
+    @if (loading()) {
+      <p class="loading" role="status">Consultando proveedores…</p>
+    }
+    <div [attr.aria-busy]="loading()">
+      @if (list.items.length) {
+        <div class="desktop-table">
+          <cx-table>
+            <table aria-label="Proveedores">
+              <thead>
+                <tr>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col">Documento</th>
+                  <th scope="col">Teléfono / Correo</th>
+                  <th scope="col">Contacto principal</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="actions-column">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of list.items; track item.id) {
+                  <tr>
+                    <th scope="row">
+                      <a class="supplier-link" [routerLink]="[suppliersPath, item.id]">{{ item.name }}</a>
+                      <div class="subtext">
+                        {{ personTypeLabel(item.personType) }} · {{ item.contactsCount }} contacto(s)
+                      </div>
+                    </th>
+                    <td class="mono">{{ item.documentDisplay || 'Sin documento' }}</td>
+                    <td>
+                      <div class="mono">{{ item.whatsapp || item.phone || '—' }}</div>
+                      @if (item.email) {
+                        <div class="subtext">{{ item.email }}</div>
+                      }
+                    </td>
+                    <td>
+                      @if (item.primaryContactName) {
+                        <div><strong>{{ item.primaryContactName }}</strong></div>
+                        @if (item.primaryContactPhone) {
+                          <div class="subtext mono">{{ item.primaryContactPhone }}</div>
+                        }
+                      } @else {
+                        <span class="subtext">Sin principal definido</span>
+                      }
+                    </td>
+                    <td>
+                      <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+                        {{ item.isActive ? 'Activo' : 'Inactivo' }}
+                      </cx-badge>
+                    </td>
+                    <td class="actions-column">
+                      <cx-action-menu
+                        [menuId]="'supplier-' + item.id"
+                        [label]="'Acciones para ' + item.name"
+                        [actions]="actions(item)"
+                        (selected)="selectAction($event, item)"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cx-table>
+        </div>
+
+        <section class="mobile-cards" aria-label="Lista móvil de proveedores">
+          @for (item of list.items; track item.id) {
+            <article class="supplier-card">
+              <div class="card-top">
+                <div>
+                  <a class="supplier-link" [routerLink]="[suppliersPath, item.id]">{{ item.name }}</a>
+                  <div class="subtext">
+                    {{ personTypeLabel(item.personType) }}
+                    @if (item.documentDisplay) { · <span class="mono">{{ item.documentDisplay }}</span> }
+                  </div>
+                </div>
+                <div class="card-right">
+                  <cx-badge [tone]="item.isActive ? 'success' : 'neutral'">
+                    {{ item.isActive ? 'Activo' : 'Inactivo' }}
+                  </cx-badge>
+                  <cx-action-menu
+                    [menuId]="'supplier-mob-' + item.id"
+                    [label]="'Acciones para ' + item.name"
+                    [actions]="actions(item)"
+                    (selected)="selectAction($event, item)"
+                  />
+                </div>
+              </div>
+              <div class="card-bottom">
+                <div class="subtext mono">{{ item.whatsapp || item.phone || item.email || 'Sin contacto directo' }}</div>
+                <div class="subtext">{{ item.contactsCount }} contacto(s)</div>
+              </div>
+            </article>
+          }
+        </section>
+      } @else {
+        <cx-empty-state
+          [title]="list.stats.total ? 'No hay proveedores que coincidan' : 'Aún no hay proveedores registrados'"
+          [description]="list.stats.total ? 'Prueba cambiando los filtros o el término de búsqueda.' : 'Registra tu primer proveedor de insumos, prendas, talleres externos o servicios.'"
+        />
+      }
+
+      <cx-pagination
+        label="Paginación de proveedores"
+        [page]="list.page"
+        [totalPages]="list.totalPages"
+        [summary]="summary()"
+        [busy]="loading() || saving()"
+        (pageChange)="changeQuery({ page: $event })"
+      >
+        <label class="page-size">
+          Por página
+          <select #ps [value]="query().pageSize" (change)="changePageSize(ps.value)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      </cx-pagination>
+    </div>
+  } @else {
+    <div role="status"><cx-empty-state title="Cargando proveedores…" /></div>
+  }
+</cx-card>
+
+<div class="status-message" role="status" [class.visible]="feedback()">{{ feedback() }}</div>
+
+<app-supplier-form-drawer
+  [open]="formDrawerOpen()"
+  [supplier]="editingSupplier()"
+  (closed)="formDrawerOpen.set(false)"
+  (saved)="onSupplierSaved($event)"
+/>
+
+<cx-drawer
+  [open]="!!statusTarget()"
+  [title]="statusTarget()?.isActive ? 'Desactivar proveedor' : 'Activar proveedor'"
+  [centered]="true"
+  (closed)="statusTarget.set(null)"
+>
+  @if (statusTarget(); as target) {
+    <div class="confirm-body">
+      <p>
+        @if (target.isActive) {
+          ¿Deseas desactivar a <strong>{{ target.name }}</strong>? Se conservarán sus contactos y cualquier historial de compras asociado, pero dejará de aparecer para nuevas operaciones.
+        } @else {
+          ¿Deseas reactivar a <strong>{{ target.name }}</strong> para volver a utilizarlo en compras y gastos?
+        }
+      </p>
+      @if (statusError()) {
+        <p class="error" role="alert">{{ statusError() }}</p>
+      }
+    </div>
+  }
+  <div drawer-footer class="drawer-actions">
+    <cx-button variant="secondary" [disabled]="saving()" (click)="statusTarget.set(null)">Cancelar</cx-button>
+    <cx-button [disabled]="saving()" (click)="confirmStatus()">
+      {{ saving() ? 'Actualizando…' : (statusTarget()?.isActive ? 'Desactivar' : 'Activar') }}
+    </cx-button>
+  </div>
+</cx-drawer>
