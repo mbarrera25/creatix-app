@@ -6,7 +6,18 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
-  app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:4200', credentials: true });
+  const rawCorsOrigin = process.env.CORS_ORIGIN?.trim();
+  const corsOrigins = rawCorsOrigin
+    ? rawCorsOrigin
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : [];
+  app.enableCors({
+    origin: corsOrigins.length > 0 ? corsOrigins : ['http://localhost:4200'],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 

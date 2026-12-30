@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 · Configuración de CORS multi-origen en backend (`CORS_ORIGIN`)
+
+- Se actualiza `app.enableCors()` en `back/src/main.ts` para leer orígenes separados por comas desde `CORS_ORIGIN` (por defecto `['http://localhost:4200']`), con `credentials: true` y métodos `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, sin modificar el resto del `bootstrap`.
+
 ## 2026-12-26 · Centralización de `environment` en frontend
 
 - Se crean `front/src/environments/environment.ts` y `front/src/environments/environment.development.ts` con `apiUrl: 'http://localhost:3000/api'` y se configura `fileReplacements` en `front/angular.json` para desarrollo.

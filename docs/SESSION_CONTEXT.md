@@ -1,5 +1,13 @@
 # Contexto de la última sesión
 
+## 2026-12-26 · Configuración de CORS multi-origen en backend (`CORS_ORIGIN`)
+
+Se actualizó `app.enableCors()` en `back/src/main.ts` sin alterar el resto del `bootstrap`:
+
+- Lee orígenes permitidos desde `process.env.CORS_ORIGIN` separados por comas (haciendo `.trim()` y filtrando vacíos), con `['http://localhost:4200']` como valor por defecto.
+- Habilita `credentials: true` y métodos `['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']`.
+- **Verificación:** `nest build` (exit code 0), `eslint src/main.ts` (0 errores en el código agregado; persiste 1 advertencia/error Prettier preexistente en `ValidationPipe`), pruebas unitarias `jest --runInBand` (**11/11 suites, 43/43 pruebas**), reconstrucción de la imagen `creatix-back` y recreación de `creatix-back-1` + reinicio de `creatix-front-1` conservando `creatix-postgres-1`, `http://localhost:3000/api/health` = `ok`, `http://localhost:4200/` = HTTP `200`, y preflight `OPTIONS /api/health` (`Origin: http://localhost:4200`) devolviendo HTTP `204` con `Access-Control-Allow-Origin: http://localhost:4200`, `Access-Control-Allow-Credentials: true` y `Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS`.
+
 ## 2026-12-26 · Centralización de `environment` en frontend
 
 Se creó la configuración de entornos en Angular (`front/src/environments/`) y se reemplazaron todas las URLs hardcodeadas en los servicios y componentes del frontend para consumir `environment.apiUrl`:

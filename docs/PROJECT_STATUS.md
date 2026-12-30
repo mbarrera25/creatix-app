@@ -80,7 +80,7 @@
 - PostgreSQL conserva la combinación única y las elecciones de cada variante, además de los límites decimales en la asociación de personalización. [ADR-0009](decisions/ADR-0009-variantes-y-dimensiones.md).
 - La API de Productos conserva reservas de identificadores, sirve imágenes WebP de catálogo bajo autorización y guarda componentes por tenant con referencias a producto, variante y equivalencia de Consumo. Las tres funcionalidades registran la auditoría en la transacción. [ADR-0010](decisions/ADR-0010-identificadores-imagenes-y-componentes.md).
 
-- API NestJS con prefijo `/api`.
+- API NestJS con prefijo `/api` y CORS configurable mediante `CORS_ORIGIN` (lista separada por comas, por defecto `http://localhost:4200`, con `credentials: true` y métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS`).
 - El backend programa tasas mediante `@nestjs/schedule` y coordina la actualización con un bloqueo de sesión PostgreSQL. [ADR-0004](decisions/ADR-0004-sincronizacion-de-tasas-de-cambio.md).
 - Swagger.
 - Login, refresh y logout.

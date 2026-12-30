@@ -30,7 +30,7 @@ Configuración relevante:
 - Swagger en `/docs`.
 - `synchronize: false`.
 - Migraciones controladas por TypeORM.
-- CORS configurable mediante `FRONTEND_URL`.
+- CORS configurable mediante `CORS_ORIGIN` (lista separada por comas, por defecto `http://localhost:4200`, con `credentials: true` y métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS`).
 - Validación global con `ValidationPipe`.
 
 ## Frontend
